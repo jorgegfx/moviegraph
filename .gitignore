@@ -1,0 +1,12 @@
+# data and outputs never go to git (licensing: MovieLens, Wikipedia-derived outputs)
+data/
+*.parquet
+*.npy
+*.db
+.env
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+node_modules/
+.next/

@@ -1,0 +1,9 @@
+# Wikidata genre QID -> top-level genre (~25). Fill in during milestone 1.
+# Example:
+# Q130232: drama          # drama film
+# Q188473: action         # action film
+# Q471839: science fiction
+top_level: [action, adventure, animation, biography, comedy, crime, documentary, drama,
+            family, fantasy, film noir, history, horror, musical, mystery, romance,
+            science fiction, sport, thriller, war, western]
+mapping: {}

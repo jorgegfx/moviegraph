@@ -1,0 +1,26 @@
+{
+  "name": "moviegraph-web",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "check:contracts": "node scripts/check-contracts.mjs"
+  },
+  "dependencies": {
+    "next": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "@huggingface/transformers": "latest",
+    "@neondatabase/serverless": "latest",
+    "graphology": "latest",
+    "sigma": "latest"
+  },
+  "devDependencies": {
+    "typescript": "latest",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "ajv": "latest"
+  }
+}

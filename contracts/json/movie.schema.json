@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "movie/{qid}.json",
+  "type": "object",
+  "required": ["qid", "title", "year", "genres", "overview", "wikipedia_url", "cluster_id", "same_series", "candidates"],
+  "properties": {
+    "qid": {"type": "string", "pattern": "^Q[0-9]+$"},
+    "title": {"type": "string"},
+    "year": {"type": "integer"},
+    "genres": {"type": "array", "items": {"type": "string"}},
+    "overview": {"type": "string"},
+    "wikipedia_url": {"type": "string"},
+    "tmdb_id": {"type": ["string", "null"]},
+    "imdb_id": {"type": ["string", "null"]},
+    "cluster_id": {"type": "integer"},
+    "same_series": {
+      "type": "array",
+      "items": {"type": "object", "required": ["qid", "title", "year"]}
+    },
+    "candidates": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["qid", "title", "year", "score", "block_scores", "reason_text", "reason_labels"],
+        "properties": {
+          "qid": {"type": "string"},
+          "score": {"type": "number"},
+          "block_scores": {
+            "type": "object",
+            "required": ["plot", "genre", "themes", "director", "writer_style", "cast", "era"],
+            "additionalProperties": {"type": "number"}
+          },
+          "reason_text": {"type": ["string", "null"]},
+          "reason_labels": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}

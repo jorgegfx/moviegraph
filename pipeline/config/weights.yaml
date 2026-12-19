@@ -1,0 +1,40 @@
+version: 1                     # bump on any change; recorded in pipeline_runs
+active_variant: hand_built     # hand_built | llm_embedding | hybrid
+
+variants:
+  hand_built:                  # A: seven weighted blocks
+    blocks:
+      plot:         { weight: 0.40, model: bge_base }
+      genre:        { weight: 0.15 }
+      themes:       { weight: 0.15, svd_dims: 128 }
+      director:     { weight: 0.10, min_films: 2, svd_dims: 64 }
+      writer_style: { weight: 0.10, exclude_self: true }
+      cast:         { weight: 0.05, top_n: 5, min_films: 3, svd_dims: 64 }
+      era:          { weight: 0.05 }
+  llm_embedding:               # B: one embedding of the movie document
+    blocks:
+      movie_doc:    { weight: 1.00, model: bge_small }
+  hybrid:                      # C: B instead of plot, plus hand-built signals
+    blocks:
+      movie_doc:    { weight: 0.60, model: bge_small }
+      genre:        { weight: 0.15 }
+      director:     { weight: 0.10 }
+      writer_style: { weight: 0.10 }
+      era:          { weight: 0.05 }
+
+missing_block: redistribute
+
+similars:
+  candidates: 50               # stored per movie, re-weighted in the browser
+  shown: 20
+  rerank: { cosine: 0.9, popularity: 0.1 }   # popularity = log(pageviews)
+  exclude_same_series: true
+
+reasons:
+  llm_top_n: 5
+  catalog_top_n: 10000
+  evidence_blocks: 2
+
+graph:
+  edges_per_movie: 5
+  map_top_n: 2000

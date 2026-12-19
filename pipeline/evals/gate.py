@@ -1,0 +1,27 @@
+"""Eval gate: a run is published only if every check passes (thresholds from docs/spec.md)."""
+
+THRESHOLDS = {
+    "co_rating_vs_random": 3.0,
+    "genre_coherence": 0.80,
+    "coverage": 0.99,
+    "dbcv": 0.30,
+    "noise_share_max": 0.25,
+    "largest_cluster_share_max": 0.10,
+    "cluster_name_fit": 0.90,
+    "reason_faithfulness": 0.95,
+    "judge_human_agreement": 0.90,
+    "search_ndcg10": 0.60,
+    "search_grounding": 1.00,
+}
+
+
+def passes(scores: dict[str, float]) -> tuple[bool, list[str]]:
+    failures = []
+    for key, limit in THRESHOLDS.items():
+        if key not in scores:
+            failures.append(f"{key}: missing")
+            continue
+        ok = scores[key] <= limit if key.endswith("_max") else scores[key] >= limit
+        if not ok:
+            failures.append(f"{key}: {scores[key]} vs {limit}")
+    return not failures, failures

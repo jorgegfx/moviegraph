@@ -1,0 +1,16 @@
+name: pipeline-ci
+on:
+  push: { paths: ["pipeline/**", "contracts/**"] }
+  pull_request: { paths: ["pipeline/**", "contracts/**"] }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: pipeline } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --extra dev
+      - run: uv run ruff check src tests
+      - run: uv run pytest -q
+      - run: uv run moviegraph prompts   # every prompt file parses
+      # Prompt changes: the eval harness scores a saved sample of outputs (the full LLM jobs need the local GPU).

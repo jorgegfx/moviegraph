@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "required": ["supported", "unsupported_claims"],
+  "additionalProperties": false,
+  "properties": {
+    "supported": {"type": "boolean"},
+    "unsupported_claims": {"type": "array", "items": {"type": "string"}}
+  }
+}

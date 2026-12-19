@@ -1,0 +1,12 @@
+# Prompts refer to these keys, never to model names, so swapping a model never touches a prompt.
+llm:
+  backend: ollama              # ollama | vllm (OpenAI-compatible)
+  host_env: OLLAMA_HOST
+  parallel: 4                  # match OLLAMA_NUM_PARALLEL
+  models:
+    reasons_model:  "<12-14B instruct model tag>"   # fill in after the 500-item benchmark
+    summary_model:  "<7-14B instruct model tag>"
+    judge_model:    "<12-14B instruct model tag>"
+embeddings:
+  bge_small: BAAI/bge-small-en-v1.5   # also used by web/ via transformers.js; must match
+  bge_base:  BAAI/bge-base-en-v1.5

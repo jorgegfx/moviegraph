@@ -1,0 +1,292 @@
+# Similar movies — data pipeline spec
+
+Dec 13, 2026 · @Jorge Gonzalez
+
+## Overview
+
+An offline pipeline turns movie metadata and Wikipedia text into vectors and precomputed tables, and a public demo site serves them. It is built as an AI Engineer portfolio piece, so it pairs classic hand-built features with LLM embeddings, retrieval and evals. It produces four things.
+
+- **Groups:** every movie gets a cluster ID and every cluster gets a human-readable name (e.g. "90s neo-noir crime").
+- **Similars:** every movie gets a ranked list of its top 20 most similar movies, each with a score and a one-sentence reason that an LLM writes from what the two movies actually share.
+- **Search:** a natural-language query such as "slow-burn sci-fi like Arrival" returns matching movies, retrieved from the movie vectors and reranked by an LLM (RAG).
+- **Graph:** movies are nodes linked to their top 5 similars, so the site can show an explorable map of how films connect, colored by cluster.
+
+**Goals**
+
+- Clicking a movie on the site shows its similar movies in under 100 ms, served from precomputed data.
+- Browsing by cluster shows coherent, named groups.
+- A natural-language search returns relevant results in under 3 seconds.
+- LLM embeddings are measured against the hand-built features on the same evals, and the better setup ships.
+- Every LLM output (reasons, cluster names, search results) has an automated eval with a pass threshold.
+- A public demo site anyone can try in 10 seconds, plus a write-up of the results.
+- Feature weights are configurable, so "similar" can be retuned without code changes.
+
+**Non-goals (v1)**
+
+- Personalized recommendations from user history.
+- Real-time updates; the pipeline runs as a batch job.
+- A production-grade website; the demo site is a thin layer over the precomputed data and one search endpoint.
+
+## Data sources and ingestion
+
+Wikidata and Wikipedia are the only public data sources; both allow ML use and republishing with attribution. MovieLens serves evaluation only.
+
+| Source | Provides | Role |
+| --- | --- | --- |
+| Wikidata (SPARQL) | QID, title, year, genres, directors, screenwriters, cast, country, runtime, film series (P179), IMDb and TMDB IDs | Primary structured data; CC0 |
+| English Wikipedia | Lead paragraph, Plot and Reception sections | Plot text, display text and the critics signal; CC BY-SA |
+| Wikimedia pageviews API | Monthly views per article | Popularity and the catalog cutoff |
+| MovieLens | User ratings, links to IMDb IDs | Evaluation only; kept local, never published |
+
+**Ingestion rules**
+
+- Canonical key: the Wikidata QID (`qid`). All sources join on it; MovieLens joins through the IMDb ID stored in Wikidata.
+- Catalog: films only (Wikidata instance of film), limited to the \~10k with the most English Wikipedia pageviews over the last 12 months.
+- Keep films whose Wikipedia article has a Plot section of 100+ words; drop the rest as too thin to embed.
+- Crew: director(s), screenwriter(s), and the first 5 cast members listed in Wikidata.
+- Plot text: the Wikipedia Plot section. Display text: the article’s first paragraph.
+- Reception: the Wikipedia Reception or Critical response section, cut to 600 words, takes the place of user reviews. Films without one of 100+ words get no reception summary and are left out of search.
+- Access: Wikidata through SPARQL in batches of \~500 QIDs and Wikipedia through its REST API, both with a descriptive User-Agent as Wikimedia requires. Raw pulls land in `data/raw/` as Parquet; `data/` is git-ignored.
+- Posters: none. Each movie links out to its TMDB and IMDb pages using the IDs stored in Wikidata.
+- Licensing: see Data licensing below.
+
+## Feature engineering
+
+Each movie vector is a weighted concatenation of per-feature blocks; each block is L2-normalized first so no block wins just by having more dimensions.
+
+| Block | Encoding | Dims (approx.) | Default weight |
+| --- | --- | --- | --- |
+| Plot | Sentence-transformer embedding of plot text (`all-mpnet-base-v2` or `bge-base`) | 768 | 0.40 |
+| Genre | Multi-hot over Wikidata genres, mapped to \~25 top-level genres | 20 | 0.15 |
+| Keywords | 8–12 themes the local LLM extracts from the plot, TF-IDF reduced with SVD | 128 | 0.15 |
+| Director | TF-IDF over director IDs (min 2 films) | sparse → 64 via SVD | 0.10 |
+| Writer style | Mean plot embedding of all films by the movie's writer(s) | 768 | 0.10 |
+| Cast | TF-IDF over top-5 cast IDs (min 3 films) | sparse → 64 via SVD | 0.05 |
+| Era | Release decade, scaled 0–1 | 1 | 0.05 |
+
+Combination:
+
+```latex
+v = \left[\, \sqrt{w_1}\,\hat{b}_1 \;\Vert\; \sqrt{w_2}\,\hat{b}_2 \;\Vert\; \cdots \;\Vert\; \sqrt{w_k}\,\hat{b}_k \,\right], \qquad \hat{b}_i = \frac{b_i}{\lVert b_i \rVert}, \qquad \sum_i w_i = 1
+```
+
+Here ‖ means concatenation. Taking the square root of each weight makes the cosine similarity of two movie vectors equal the weighted sum of their per-block cosine similarities, so each weight is exactly that block's share of the score.
+
+- Weights live in `config/weights.yaml`; changing them reruns the pipeline from the combine step.
+- Missing block (e.g. no writer credited): zero vector, and that block's weight is redistributed proportionally.
+- Writer style excludes the movie itself from the average to avoid self-similarity leakage.
+- Per-block similarities are kept, because they power the "why similar" reasons in the output.
+
+**LLM embeddings vs. hand-built features**
+
+The pipeline runs with three vector setups, and the evaluation table decides which one ships. This comparison is the headline result of the write-up.
+
+| Variant | Vector | What it tests |
+| --- | --- | --- |
+| A. Hand-built | The seven weighted blocks above | Classic recsys baseline |
+| B. LLM embedding | One open-model embedding of a “movie document”: title, plot, keywords, genres, crew and a reception summary | Whether one LLM embedding captures similarity without feature design |
+| C. Hybrid | B in place of the plot block, plus the genre, crew and era blocks from A | Whether hand-built signals still add value on top of B |
+
+- Reception summary: a local LLM condenses each film’s Wikipedia Reception section into about 80 words on tone, pacing and themes (“slow, quiet, melancholy”), because the raw section is long and full of box-office detail. Films without a Reception section use plot text only. Search reuses this summary.
+- Models: everything runs locally on open models. Movie documents are embedded with a small model such as `bge-small`, so the site can embed search queries with the same model; `bge-base` is the larger comparison. Model versions are recorded in `pipeline_runs`.
+- Cost: no API fees for the pipeline. Embeddings and LLM outputs are cached by content hash, so reruns only process new or changed movies.
+
+## Similarity and clustering
+
+Similars and groups are computed independently from the same vectors: similars use exact nearest neighbors in the full space, groups use clustering in a reduced space.
+
+**Similars (powers "pick a movie, see similars")**
+
+1. Cosine similarity on the full weighted vectors. At \~45k movies, exact brute-force kNN in batches is fast enough (FAISS `IndexFlatIP` or NumPy); no approximate index needed.
+2. Keep the top 50 candidates per movie with their per-block scores, excluding itself and other entries in the same Wikidata film series (P179). The site re-weights these with the user’s sliders and shows the top 20. Sequels and franchise entries go in a separate "Same series" row on the movie page.
+3. Popularity re-rank: final score = 0.9 × cosine + 0.1 × normalized log(vote count), so obscure near-duplicates don't crowd out well-known matches. Tunable.
+4. Reason: the top two blocks by weighted contribution, plus shared keywords, cast and crew, go to an LLM as evidence. It writes one sentence of at most 25 words that may cite only that evidence, e.g. “Both are patient heist dramas built on a cat-and-mouse between a cop and a thief.” Reasons are generated locally with a 7–9B open model for the top 5 similars of the 10k most popular movies (about 50k sentences) and cached; every other pair shows short labels ("same director").
+
+**Groups (powers browsing by cluster)**
+
+1. UMAP to 10 dimensions (cosine metric, `n_neighbors=30`).
+2. HDBSCAN (`min_cluster_size=15`); movies labeled noise get assigned to their nearest cluster as "soft" members for display.
+3. Two levels: broad clusters (\~30–60) for navigation, sub-clusters inside each for finer groups.
+4. Naming: for each cluster, send the top TF-IDF keywords, dominant genres, and the 10 most popular titles to an LLM; it returns a 2–5 word name and a one-line description. Names are cached and only regenerated when membership changes by more than 20%.
+5. A separate 2D UMAP projection is stored for a map view on the site.
+
+## Natural-language search (RAG)
+
+Search is the one live AI feature: the query is embedded at request time, matched against movie documents, and, after v1, reranked by an LLM that may only pick from what was retrieved.
+
+1. Parse: in v1, simple rules (fuzzy title match, a genre word list, year patterns) turn the query into JSON with search text, filters (years, genres, runtime) and any “like \<title>” reference. “Slow-burn sci-fi like Arrival” becomes text “slow-burn, contemplative”, genre sci-fi, reference Arrival.
+2. Retrieve: embed the text with the variant B model and take the top 50 movie documents by cosine in pgvector, with filters applied in SQL. A reference title also adds its precomputed similars to the candidates.
+3. Rerank and explain (not in v1; later, a hosted model with a $5 monthly cap, since the local GPU is not always on): the LLM gets the query and the 50 candidate documents and returns the top 10, each with a one-line reason drawn from that candidate’s document. Any title not in the candidates is dropped, so the model cannot invent movies.
+4. Serve: a Next.js API route on Vercel embeds the query with the same open model through transformers.js, caches identical queries for 24 hours, rate-limits per IP and stops LLM calls at a daily spend cap.
+
+In v1 the endpoint returns the step 2 ranking directly, so search needs no LLM at request time.
+
+## Graph view
+
+The graph turns the similars into a network people can explore: each movie is a node, and an edge links it to each of its top 5 similars. It needs no new model, only a new export of data the pipeline already has.
+
+- Edges: top 5 similars per movie, made undirected and deduplicated. Each edge keeps its score and the LLM reason, which shows on hover. At \~45k movies that is roughly 150k edges.
+- Layout: nodes are placed at their 2D UMAP coordinates, so nearby movies sit together and clusters form visible regions. Node size is popularity and color is broad cluster.
+- Interaction: clicking a movie centers it and shows its 2-hop neighborhood (about 30 movies); the full map shows only the top 2,000 movies by popularity so it stays fast.
+- Bridges: movies with edges into several clusters (e.g. a sci-fi film that is also a romance) are flagged as “bridge” movies. This is a computed graph metric (betweenness centrality) and a good hook for the write-up.
+- Search tie-in: search results can open in the graph, so a query like “slow-burn sci-fi like Arrival” lands on that region of the map.
+- Rendering: a WebGL graph library such as Sigma.js or Cosmograph, reading static JSON.
+
+## Output data model
+
+The pipeline publishes five tables (Parquet, loaded into Postgres or exported to JSON) plus a vector file; the website needs only these.
+
+**`movies`**
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| qid | text, PK | Wikidata ID, e.g. Q47703 |
+| title | text |  |
+| year | int |  |
+| genres | text\[\] | Top-level genres |
+| director, writers | text\[\] |  |
+| overview | text | Wikipedia lead paragraph, for display |
+| wikipedia\_url | text | Source link for attribution |
+| tmdb\_id, imdb\_id | text | From Wikidata; used only for outbound links |
+| series\_qid | text | Wikidata film series, for the “Same series” row |
+| popularity | float | English Wikipedia pageviews, last 12 months |
+| cluster\_id | int | Broad cluster |
+| subcluster\_id | int | Fine cluster |
+| map\_x, map\_y | float | 2D UMAP position |
+
+**`similar_movies`** — 50 candidate rows per movie; the site shows the top 20 after applying the user’s weights
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| qid | text | Source movie |
+| similar\_qid | text | Neighbor |
+| rank | int | 1–50 under default weights |
+| score | float | Final re-ranked score, 0–1 |
+| block\_scores | real\[\] | Per-block cosine similarities, so the site can re-weight in the browser |
+| reason\_labels | text\[\] | e.g. `["same director", "similar plot"]` |
+| reason\_text | text | LLM sentence for the top 5 under default weights, else null |
+| reason\_evidence | jsonb | Block scores and shared fields given to the LLM, kept for evals |
+
+**`clusters`**
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| cluster\_id | int, PK |  |
+| parent\_id | int, nullable | Set for sub-clusters |
+| name | text | LLM-generated, 2–5 words |
+| description | text | One line |
+| size | int |  |
+| top\_keywords | text\[\] |  |
+| representative\_ids | int\[\] | 10 most popular members |
+
+**`pipeline_runs`** — run ID, timestamp, weights used, model versions, movie count, evaluation scores.
+
+**`embeddings.npy` + `ids.npy`** — final movie vectors, kept for re-ranking experiments and for comparing variants A, B and C.
+
+**`movie_docs`** — qid, movie document text, reception summary, embedding (pgvector), embedding model version. Only films with a Reception section of 100+ words get a row, so only they appear in search. The search endpoint reads only this table and `movies`.
+
+**`graph_edges`** — source\_id, target\_id, score, reason\_text, cluster-crossing flag. Exported with node positions as static JSON: one file for the top-2,000 map and one 2-hop file per movie.
+
+The website's two core queries:
+
+```sql
+-- Similars for a picked movie (default weights)
+SELECT m.*, s.score, s.reason_text, s.reason_labels
+FROM similar_movies s JOIN movies m ON m.qid = s.similar_qid
+WHERE s.qid = :qid AND s.rank <= 20 ORDER BY s.rank;
+
+-- Movies in a group
+SELECT * FROM movies WHERE cluster_id = :cid ORDER BY popularity DESC;
+```
+
+## Pipeline, stack and refresh
+
+A batch pipeline of six rerunnable steps, each reading and writing Parquet, so any step can be rerun alone.
+
+*Diagram: One set of movie vectors feeds both similars and groups (pipeline · 5 steps, 2 branches)*
+
+Changing weights reruns only Combine and everything after it; embeddings are never recomputed for that.
+
+- **Local-first:** the whole pipeline runs on one Windows machine with an RTX 5060 Ti; only the published tables and JSON files go to the cloud. No paid model APIs.
+- **LLM steps:** reception summaries, plot themes and movie documents are built after ingestion, the LLM embedding runs beside the plot embedding, reasons are generated after similars, and a last step loads `movie_docs` into pgvector.
+- **Local models:** a 7–9B instruct model for summaries, reasons, cluster names and the judge, on the 16 GB card, served by Ollama on Windows to start and by vLLM in WSL2 if the 500-item benchmark is too slow; 16 GB also allows a 12–14B model for better reasons; `bge-small` and `bge-base` for embeddings through sentence-transformers. RTX 50-series needs CUDA 12.8+.
+- **Stack:** Python 3.12, polars or pandas, sentence-transformers, scikit-learn, umap-learn, hdbscan, FAISS, networkx.
+- **Chunked runs:** LLM jobs sit in a local work queue (SQLite or DuckDB), one row per item, most popular movies first. `make reasons HOURS=1.5` works until time runs out, checkpoints to Parquet every few hundred items, and resumes where it stopped. The first session benchmarks 500 items to set the real rate.
+- **Volume (recommended scope):** about 50k reasons, 10k reception summaries and 10k theme extractions, roughly 4 hours with vLLM or up to 11 hours with Ollama on the 16 GB card, i.e. 1–3 days at 4–6 hours a day.
+- **Caching:** embeddings and LLM outputs keyed by hash(input) + model version, so refreshes only process new or changed movies.
+- **Refresh:** monthly pull of Wikidata and Wikipedia changes; full recompute of similars and clusters (cheap at this scale).
+- **Publish:** `make publish` runs only after the eval gate passes: Parquet tables are loaded into Neon (Postgres + pgvector) with `COPY`, and JSON files are synced to Cloudflare R2. Each run is tagged with `run_id`, and the site switches to it atomically.
+- **Demo site:** a monorepo with \`pipeline/\` (Python: ingestion, models, evals, publish) and \`web/\` (Next.js on Vercel). Node only serves: static JSON per movie on the CDN for similars, clusters and the graph, and one search API route against Neon Postgres. Weight sliders re-rank the 50 stored candidates in the browser from \`block\_scores\`, with no server call. Langfuse free tier traces LLM calls.
+
+*Diagram: A run reaches the site only after the eval gate passes (pipeline run · sequence of 7 participants)*
+
+Solid arrows are calls and dashed arrows are replies. The local LLM does three jobs in each run: reception summaries and plot themes, reasons and cluster names, and judging those outputs inside the eval gate.
+
+## Evaluation and acceptance criteria
+
+A run is published only if it passes all automated checks; a human spot-check gates the first launch and any weight change.
+
+| Check | Method | Pass threshold (v1, tune after first run) |
+| --- | --- | --- |
+| Co-rating agreement | Share of top-10 similars that MovieLens users rated ≥ 4 together, vs. a random baseline | ≥ 3× random baseline |
+| Embedding comparison | Co-rating agreement and genre coherence for variants A, B and C | Ship the best variant; report all three |
+| Genre coherence | Share of top-10 similars sharing at least one genre with the source | ≥ 80% |
+| Coverage | Movies with a full 20-item similar list | ≥ 99% |
+| Cluster quality | DBCV score from HDBSCAN | > 0.3 |
+| Noise share | Movies HDBSCAN labels as noise before soft assignment | < 25% |
+| Cluster size | Largest broad cluster as a share of all movies | < 10% |
+| Cluster name fit | LLM judge: does the name fit the 10 representative titles | ≥ 90% |
+| Reason faithfulness | LLM judge checks each reason against its stored evidence; 200 human-labeled reasons calibrate the judge | ≥ 95% fully supported; judge agrees with humans ≥ 90% |
+| Reason usefulness | Blind A/B on 100 pairs: LLM sentence vs. short labels | LLM sentence preferred ≥ 70% |
+| Search relevance | 60 hand-written queries with graded relevant movies; nDCG@10 | ≥ 0.6, and rerank beats retrieval-only |
+| Search grounding | Share of returned titles that were among the retrieved candidates | 100% |
+| Search latency and cost | p95 latency and LLM cost per query | p95 < 3 s; < $0.005 per query |
+| Regression | Similars of 50 well-known titles compared with the last published run | Rank overlap ≥ 70% unless weights changed |
+
+**Human spot-check:** a fixed list of 50 well-known titles across genres and decades (e.g. Heat, Amélie, Spirited Away, The Godfather) is reviewed by eye. Each title's top 5 should feel right, and each cluster name should match its 10 representative titles.
+
+**Eval harness:** the LLM checks run in CI on every prompt or model change (e.g. DeepEval or a small pytest suite), and scores are written to `pipeline_runs`, so the write-up can show how each change moved them.
+
+## Data licensing
+
+Wikidata and Wikipedia allow this project’s ML use and republishing, so the site uses only them; TMDB and IMDb appear only as plain outbound links. The site carries no ads, donations or paywall.
+
+| Source | Terms | What this project does |
+| --- | --- | --- |
+| Wikidata | CC0 (public domain) | Used freely; credited on the About page as good practice |
+| Wikipedia text | CC BY-SA 4.0: attribution and share-alike | Each movie page links its source article; the About page states that text derived from Wikipedia (summaries, themes, reasons) is shared under CC BY-SA 4.0 |
+| Wikimedia APIs | Free; descriptive User-Agent and polite request rates required | Batched requests, cached locally |
+| [MovieLens](https://files.grouplens.org/datasets/movielens/ml-100k-README.txt) | Research use; no redistribution or commercial use without permission; cite Harper and Konstan (2015) | Kept on the local machine for the co-rating eval only; never published or committed; paper cited in the write-up |
+| TMDB | §1.C bans use “in connection with, including for training, a machine learning (ML) or artificial intelligence (AI) based Application” ([as quoted, Aug 2026](https://github.com/luciusgee/watchnext)) | No TMDB data or images used; plain links to TMDB pages only |
+| IMDb datasets | Personal, non-commercial use only; no republishing ([IMDb](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX)) | Not used; plain links to IMDb pages only |
+
+- The public repo holds code only: `data/`, model outputs and API keys stay out of git.
+- Outbound links carry no TMDB or IMDb logos or data, only the page URL.
+- This is a reading of published terms, not legal advice.
+
+## Milestones and decisions
+
+Seven milestones take the project from a notebook to a public demo with a write-up; each ends with something that can be checked.
+
+1. **Baseline similars:** Wikidata and Wikipedia pull for the 10k catalog, plot embeddings only, top-20 kNN, Reception coverage measured. Done when the 50-title spot-check looks reasonable.
+2. **Weighted features:** all seven blocks, `weights.yaml`, label reasons on each similar. Done when co-rating agreement beats milestone 1.
+3. **LLM embeddings:** reception summaries, movie documents, variants B and C. Done when all three variants are scored and the winner is picked.
+4. **Groups:** UMAP + HDBSCAN, two levels, LLM names, 2D map coordinates. Done when the cluster checks pass.
+5. **LLM reasons and evals:** reason sentences for the top 5 of the 10k most popular movies, run in resumable 1–2 hour chunks, judge calibrated on 200 human labels, eval harness in CI. Done when reason faithfulness passes.
+6. **Search:** query parser, pgvector retrieval, LLM rerank, 60-query eval set. Done when the search checks pass.
+7. **Live demo and write-up:** final tables, atomic publish, weekly refresh, public site with the graph view, rate limits and a spend cap. The write-up covers A vs. B vs. C, eval scores and cost per query, plus a short demo video for LinkedIn. Done when a stranger can try it in 10 seconds.
+
+**Decisions (2026-12-19)**
+
+- Catalog: the \~10k most popular movies, so a local run covers the whole site.
+- Movies only, no TV series. Data comes from Wikidata and Wikipedia, not TMDB, because TMDB’s terms ban ML use.
+- Sequels and franchises: shown in a separate "Same series" row.
+- Serving: monorepo; Python does all pipeline work, Node only serves the site (static JSON per movie on a CDN) and the search API on Postgres.
+- Users can adjust feature weights on the site; per-block scores are stored for that.
+- Search rerank: skipped in v1. GPU: RTX 5060 Ti with 16 GB; start with Ollama, move to vLLM in WSL2 only if needed.
+- Films without a Wikipedia Reception section are left out of search.
+- Non-commercial: no ads, donations or paywall; licensing handled as in Data licensing.
+
+**Still open**
+
+Nothing open as of 2026-12-19.

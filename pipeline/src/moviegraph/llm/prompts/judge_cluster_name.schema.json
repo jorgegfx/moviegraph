@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "required": ["fits", "reason"],
+  "additionalProperties": false,
+  "properties": {
+    "fits": {"type": "boolean"},
+    "reason": {"type": "string", "maxLength": 200}
+  }
+}

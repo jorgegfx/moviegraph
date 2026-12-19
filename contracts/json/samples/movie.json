@@ -1,0 +1,17 @@
+{
+  "qid": "Q1",
+  "title": "Example Film",
+  "year": 1995,
+  "genres": ["crime", "thriller"],
+  "overview": "Placeholder overview used only to test the contract.",
+  "wikipedia_url": "https://en.wikipedia.org/wiki/Example",
+  "tmdb_id": null,
+  "imdb_id": null,
+  "cluster_id": 3,
+  "same_series": [],
+  "candidates": [
+    {"qid": "Q2", "title": "Another Film", "year": 2010, "score": 0.81,
+     "block_scores": {"plot": 0.8, "genre": 1.0, "themes": 0.6, "director": 0, "writer_style": 0.4, "cast": 0, "era": 0.7},
+     "reason_text": null, "reason_labels": ["similar plot"]}
+  ]
+}

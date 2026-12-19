@@ -1,0 +1,19 @@
+# Each step reads and writes Parquet under ../data, so any step can be rerun alone.
+HOURS ?= 1.5
+MG = uv run moviegraph
+
+.PHONY: ingest features similars clusters graph summaries themes reasons names evals publish test benchmark
+
+ingest:     ; $(MG) ingest
+summaries:  ; $(MG) llm-job reception_summary --hours $(HOURS)
+themes:     ; $(MG) llm-job themes --hours $(HOURS)
+features:   ; $(MG) features
+similars:   ; $(MG) similars
+clusters:   ; $(MG) clusters
+names:      ; $(MG) llm-job cluster_name --hours $(HOURS)
+reasons:    ; $(MG) llm-job reason --hours $(HOURS)
+graph:      ; $(MG) graph
+evals:      ; $(MG) evals
+publish: evals ; $(MG) publish
+benchmark:  ; $(MG) benchmark --prompt reason --n 500
+test:       ; uv run pytest -q
