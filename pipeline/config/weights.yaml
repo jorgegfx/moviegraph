@@ -27,7 +27,7 @@ missing_block: redistribute
 similars:
   candidates: 50               # stored per movie, re-weighted in the browser
   shown: 20
-  rerank: { cosine: 0.9, popularity: 0.1 }   # popularity = log(pageviews)
+  rerank: { enabled: false, cosine: 0.9, popularity: 0.1 }   # v1: off, score = cosine; popularity = log(pageviews)
   exclude_same_series: true
 
 reasons:

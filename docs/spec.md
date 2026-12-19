@@ -74,7 +74,7 @@ Here ‖ means concatenation. Taking the square root of each weight makes the co
 
 - Weights live in `config/weights.yaml`; changing them reruns the pipeline from the combine step.
 - Missing block (e.g. no writer credited): zero vector, and that block's weight is redistributed proportionally.
-- Writer style excludes the movie itself from the average to avoid self-similarity leakage.
+- Writer style excludes the movie itself from the average to avoid self-similarity leakage. In a 10k catalog many writers have only one film, so milestone 2 measures how many films get a non-empty writer-style block and revisits its 0.10 weight if coverage is low.
 - Per-block similarities are kept, because they power the "why similar" reasons in the output.
 
 **LLM embeddings vs. hand-built features**
@@ -97,9 +97,9 @@ Similars and groups are computed independently from the same vectors: similars u
 
 **Similars (powers "pick a movie, see similars")**
 
-1. Cosine similarity on the full weighted vectors. At \~45k movies, exact brute-force kNN in batches is fast enough (FAISS `IndexFlatIP` or NumPy); no approximate index needed.
+1. Cosine similarity on the full weighted vectors. At \~10k movies, exact brute-force kNN in batches is fast enough (FAISS `IndexFlatIP` or NumPy); no approximate index needed.
 2. Keep the top 50 candidates per movie with their per-block scores, excluding itself and other entries in the same Wikidata film series (P179). The site re-weights these with the user’s sliders and shows the top 20. Sequels and franchise entries go in a separate "Same series" row on the movie page.
-3. Popularity re-rank: final score = 0.9 × cosine + 0.1 × normalized log(vote count), so obscure near-duplicates don't crowd out well-known matches. Tunable.
+3. No popularity re-rank in v1: the final score is the cosine. If obscure near-duplicates crowd out well-known matches, a later version can add 0.9 × cosine + 0.1 × normalized log(pageviews).
 4. Reason: the top two blocks by weighted contribution, plus shared keywords, cast and crew, go to an LLM as evidence. It writes one sentence of at most 25 words that may cite only that evidence, e.g. “Both are patient heist dramas built on a cat-and-mouse between a cop and a thief.” Reasons are generated locally with a 7–9B open model for the top 5 similars of the 10k most popular movies (about 50k sentences) and cached; every other pair shows short labels ("same director").
 
 **Groups (powers browsing by cluster)**
@@ -125,7 +125,7 @@ In v1 the endpoint returns the step 2 ranking directly, so search needs no LLM a
 
 The graph turns the similars into a network people can explore: each movie is a node, and an edge links it to each of its top 5 similars. It needs no new model, only a new export of data the pipeline already has.
 
-- Edges: top 5 similars per movie, made undirected and deduplicated. Each edge keeps its score and the LLM reason, which shows on hover. At \~45k movies that is roughly 150k edges.
+- Edges: top 5 similars per movie, made undirected and deduplicated. Each edge keeps its score and the LLM reason, which shows on hover. At \~10k movies that is at most 50k edges, fewer after deduplication.
 - Layout: nodes are placed at their 2D UMAP coordinates, so nearby movies sit together and clusters form visible regions. Node size is popularity and color is broad cluster.
 - Interaction: clicking a movie centers it and shows its 2-hop neighborhood (about 30 movies); the full map shows only the top 2,000 movies by popularity so it stays fast.
 - Bridges: movies with edges into several clusters (e.g. a sci-fi film that is also a romance) are flagged as “bridge” movies. This is a computed graph metric (betweenness centrality) and a good hook for the write-up.
@@ -161,7 +161,7 @@ The pipeline publishes five tables (Parquet, loaded into Postgres or exported to
 | qid | text | Source movie |
 | similar\_qid | text | Neighbor |
 | rank | int | 1–50 under default weights |
-| score | float | Final re-ranked score, 0–1 |
+| score | float | Cosine similarity under default weights, 0–1 (no popularity re-rank in v1) |
 | block\_scores | real\[\] | Per-block cosine similarities, so the site can re-weight in the browser |
 | reason\_labels | text\[\] | e.g. `["same director", "similar plot"]` |
 | reason\_text | text | LLM sentence for the top 5 under default weights, else null |
@@ -177,7 +177,7 @@ The pipeline publishes five tables (Parquet, loaded into Postgres or exported to
 | description | text | One line |
 | size | int |  |
 | top\_keywords | text\[\] |  |
-| representative\_ids | int\[\] | 10 most popular members |
+| representative\_qids | text\[\] | QIDs of the 10 most popular members |
 
 **`pipeline_runs`** — run ID, timestamp, weights used, model versions, movie count, evaluation scores.
 
@@ -209,12 +209,12 @@ Changing weights reruns only Combine and everything after it; embeddings are nev
 
 - **Local-first:** the whole pipeline runs on one Windows machine with an RTX 5060 Ti; only the published tables and JSON files go to the cloud. No paid model APIs.
 - **LLM steps:** reception summaries, plot themes and movie documents are built after ingestion, the LLM embedding runs beside the plot embedding, reasons are generated after similars, and a last step loads `movie_docs` into pgvector.
-- **Local models:** a 7–9B instruct model for summaries, reasons, cluster names and the judge, on the 16 GB card, served by Ollama on Windows to start and by vLLM in WSL2 if the 500-item benchmark is too slow; 16 GB also allows a 12–14B model for better reasons; `bge-small` and `bge-base` for embeddings through sentence-transformers. RTX 50-series needs CUDA 12.8+.
+- **Local models:** a 7–9B instruct model for summaries, reasons, cluster names and the judge, on the 16 GB card, served by Ollama on Windows to start and by vLLM in WSL2 if the 500-item benchmark is too slow; `bge-small` and `bge-base` for embeddings through sentence-transformers. RTX 50-series needs CUDA 12.8+.
 - **Stack:** Python 3.12, polars or pandas, sentence-transformers, scikit-learn, umap-learn, hdbscan, FAISS, networkx.
 - **Chunked runs:** LLM jobs sit in a local work queue (SQLite or DuckDB), one row per item, most popular movies first. `make reasons HOURS=1.5` works until time runs out, checkpoints to Parquet every few hundred items, and resumes where it stopped. The first session benchmarks 500 items to set the real rate.
 - **Volume (recommended scope):** about 50k reasons, 10k reception summaries and 10k theme extractions, roughly 4 hours with vLLM or up to 11 hours with Ollama on the 16 GB card, i.e. 1–3 days at 4–6 hours a day.
 - **Caching:** embeddings and LLM outputs keyed by hash(input) + model version, so refreshes only process new or changed movies.
-- **Refresh:** monthly pull of Wikidata and Wikipedia changes; full recompute of similars and clusters (cheap at this scale).
+- **Refresh:** manual for now (monthly later): pull Wikidata and Wikipedia changes, then full recompute of similars and clusters (cheap at this scale).
 - **Publish:** `make publish` runs only after the eval gate passes: Parquet tables are loaded into Neon (Postgres + pgvector) with `COPY`, and JSON files are synced to Cloudflare R2. Each run is tagged with `run_id`, and the site switches to it atomically.
 - **Demo site:** a monorepo with \`pipeline/\` (Python: ingestion, models, evals, publish) and \`web/\` (Next.js on Vercel). Node only serves: static JSON per movie on the CDN for similars, clusters and the graph, and one search API route against Neon Postgres. Weight sliders re-rank the 50 stored candidates in the browser from \`block\_scores\`, with no server call. Langfuse free tier traces LLM calls.
 
@@ -238,7 +238,7 @@ A run is published only if it passes all automated checks; a human spot-check ga
 | Cluster name fit | LLM judge: does the name fit the 10 representative titles | ≥ 90% |
 | Reason faithfulness | LLM judge checks each reason against its stored evidence; 200 human-labeled reasons calibrate the judge | ≥ 95% fully supported; judge agrees with humans ≥ 90% |
 | Reason usefulness | Blind A/B on 100 pairs: LLM sentence vs. short labels | LLM sentence preferred ≥ 70% |
-| Search relevance | 60 hand-written queries with graded relevant movies; nDCG@10 | ≥ 0.6, and rerank beats retrieval-only |
+| Search relevance | 60 hand-written queries with graded relevant movies; nDCG@10 | ≥ 0.6 (retrieval only in v1) |
 | Search grounding | Share of returned titles that were among the retrieved candidates | 100% |
 | Search latency and cost | p95 latency and LLM cost per query | p95 < 3 s; < $0.005 per query |
 | Regression | Similars of 50 well-known titles compared with the last published run | Rank overlap ≥ 70% unless weights changed |
@@ -273,8 +273,8 @@ Seven milestones take the project from a notebook to a public demo with a write-
 3. **LLM embeddings:** reception summaries, movie documents, variants B and C. Done when all three variants are scored and the winner is picked.
 4. **Groups:** UMAP + HDBSCAN, two levels, LLM names, 2D map coordinates. Done when the cluster checks pass.
 5. **LLM reasons and evals:** reason sentences for the top 5 of the 10k most popular movies, run in resumable 1–2 hour chunks, judge calibrated on 200 human labels, eval harness in CI. Done when reason faithfulness passes.
-6. **Search:** query parser, pgvector retrieval, LLM rerank, 60-query eval set. Done when the search checks pass.
-7. **Live demo and write-up:** final tables, atomic publish, weekly refresh, public site with the graph view, rate limits and a spend cap. The write-up covers A vs. B vs. C, eval scores and cost per query, plus a short demo video for LinkedIn. Done when a stranger can try it in 10 seconds.
+6. **Search:** query parser, pgvector retrieval, 60-query eval set (no LLM rerank in v1). Done when the search checks pass.
+7. **Live demo and write-up:** final tables, atomic publish, manual refresh, public site with the graph view, rate limits and a spend cap. The write-up covers A vs. B vs. C, eval scores and cost per query, plus a short demo video for LinkedIn. Done when a stranger can try it in 10 seconds.
 
 **Decisions (2026-12-19)**
 
@@ -285,6 +285,12 @@ Seven milestones take the project from a notebook to a public demo with a write-
 - Users can adjust feature weights on the site; per-block scores are stored for that.
 - Search rerank: skipped in v1. GPU: RTX 5060 Ti with 16 GB; start with Ollama, move to vLLM in WSL2 only if needed.
 - Films without a Wikipedia Reception section are left out of search.
+- Catalog size is \~10k films everywhere, including kNN and graph estimates.
+- Local LLM: a 7–9B instruct model for every job (reasons, summaries, themes, cluster names, judge).
+- No popularity re-rank in v1; similars are ranked by cosine.
+- Refresh is manual for now; monthly later.
+- Cluster representatives are stored as QIDs (text), like every other movie reference.
+- Writer-style coverage is measured in milestone 2 before its weight is trusted.
 - Non-commercial: no ads, donations or paywall; licensing handled as in Data licensing.
 
 **Still open**

@@ -1,0 +1,57 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+MovieGraph: an offline Python pipeline turns Wikidata + Wikipedia into similar-movie lists, clusters, a graph and LLM-written reasons; a thin Next.js site serves the precomputed results. [docs/spec.md](docs/spec.md) is the source of truth: data model, eval thresholds, the seven milestones, and the dated decisions under "Milestones and decisions" (read that list before changing scope, models, ranking or refresh). Read the relevant section before implementing a step. Most pipeline modules are still `NotImplementedError` stubs whose docstrings name their job; the real code so far is the prompt loader, the work queue, the Ollama client and the eval gate.
+
+## Commands
+
+Pipeline (run from `pipeline/`, needs `uv`; copy `.env.example` to `.env` at the repo root first):
+
+```bash
+uv sync --extra dev
+uv run pytest -q                                   # all tests (same as `make test`)
+uv run pytest tests/test_prompts.py::test_render_and_missing_input -q   # one test
+uv run ruff check src tests                        # lint (CI runs this)
+uv run moviegraph prompts                          # load + validate every prompt file (CI runs this)
+make reasons HOURS=1.5                             # resumable LLM session; needs Ollama running
+```
+
+Each `make` target is a thin wrapper over `uv run moviegraph <step>` (see `pipeline/Makefile`). `make publish` depends on `make evals`.
+
+Web (run from `web/`):
+
+```bash
+npm install
+npm run typecheck          # tsc --noEmit
+npm run check:contracts    # validates contracts/json/samples/*.json against contracts/json/*.schema.json
+npm run dev
+```
+
+CI (`.github/workflows/`) runs only on path changes: pipeline-ci on `pipeline/**` or `contracts/**` (ruff, pytest, `moviegraph prompts`); web-ci on `web/**` or `contracts/**` (typecheck, check:contracts).
+
+## Architecture
+
+**Pipeline flow** (`pipeline/src/moviegraph/`): `ingest` → `features` → `similarity` → `clustering` → `graph` → `llm/jobs` → `evals` → `publish`. Every step reads and writes Parquet under the repo-root `data/` (git-ignored), so any step can be rerun alone. Changing `config/weights.yaml` reruns from `features/combine` onward without recomputing embeddings. `cli.py` (Typer) is the single entry point.
+
+**Feature vectors**: per-block vectors are L2-normalized and concatenated with `sqrt(weight)` scaling, so the cosine of two movie vectors equals the weighted sum of per-block cosines. Per-block scores are kept and published (`similar_movies.block_scores`) because the site re-ranks the 50 stored candidates in the browser with weight sliders (`web/lib/reweight.ts`) and the LLM reasons use the top blocks as evidence. `weights.yaml` defines three variants (A hand-built, B LLM embedding, C hybrid) and `active_variant`; comparing them is the project's headline result.
+
+**Prompts are files, not code** (ADR 0002): each prompt is `llm/prompts/<id>.md` with a YAML header (`id` must equal the filename, `version`, `model`, `temperature`, `max_tokens`, `inputs`, `output`) and a Jinja2 body. `output: json` prompts need a sibling `<id>.schema.json`. `llm/prompts.py` fails if the declared `inputs` don't exactly match the template variables, or if a render is missing or adds variables. `model` is a key into `config/models.yaml`, never a model tag. Never put prompt text in Python. When changing a prompt body or settings, bump `version`.
+
+**LLM work queue** (`llm/queue.py`): SQLite, one row per `(job, item_id, prompt fingerprint)`. The fingerprint is a hash of the prompt settings + body, so editing a prompt re-queues only that job's items. Sessions process the most popular items first until the hour budget runs out, checkpoint after each batch, and resume where they stopped. Each `llm/jobs/<job>.py` builds queue items for one prompt.
+
+**Eval gate** (`evals/gate.py`): publish happens only if every threshold passes (keys ending in `_max` are upper bounds). Thresholds mirror the table in `docs/spec.md`; keep the two in sync.
+
+**Contracts** (`contracts/`): `schema.sql` defines the published Postgres tables (the pipeline writes them, web only reads); `contracts/json/` holds JSON Schemas for the static per-movie files on the CDN, each with a sample in `samples/`. Changing a published shape means updating the contract, its sample, `web/lib/types.ts` and the pipeline writer together.
+
+**Web** (`web/`): Next.js on Vercel. Node only serves: movie, cluster and graph data are static JSON fetched from the CDN (Cloudflare R2, `lib/cdn.ts`); the only server code is `app/api/search/route.ts`, which embeds the query and runs a pgvector query on Neon. No LLM at request time in v1. The query embedder (`lib/embed.ts`, transformers.js `Xenova/bge-small-en-v1.5`, CLS pooling, normalized) must match the pipeline's `bge_small` embedding of `movie_docs` exactly.
+
+## Constraints
+
+Decision records in [docs/adr/](docs/adr/) bind all work; read them before touching ingestion, models or publishing:
+
+- [0001](docs/adr/0001-open-data-only.md): Wikidata and Wikipedia only, never TMDB or IMDb data; MovieLens stays local for evals.
+- [0002](docs/adr/0002-prompts-as-files.md): prompts are versioned files (see Architecture above).
+- [0003](docs/adr/0003-local-first.md): local GPU and open models only; no paid model APIs in the pipeline.
+
+`docs/spec.md` has the Windows read-only attribute on purpose. Ask before editing it; if approved, clear the flag (`attrib -R docs/spec.md`), edit, then set it back (`attrib +R docs/spec.md`).
