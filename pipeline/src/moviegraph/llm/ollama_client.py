@@ -3,28 +3,51 @@
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
+from typing import Any
 
 import httpx
 
 from .prompts import Prompt
 
 
+@dataclass
+class Completion:
+    text: str
+    prompt_tokens: int = 0
+    output_tokens: int = 0
+    seconds: float = 0.0   # server-side generation time (prompt eval + output)
+
+
 class OllamaClient:
-    def __init__(self, model_tags: dict[str, str], host: str | None = None, timeout: float = 120.0):
+    """Calls /api/generate. `tag_options` (config/models.yaml `llm.tag_options`) adds per-tag request fields,
+    e.g. `think: false` for Qwen3, which otherwise spends the token budget on hidden reasoning."""
+
+    def __init__(self, model_tags: dict[str, str], host: str | None = None, timeout: float = 180.0,
+                 tag_options: dict[str, dict[str, Any]] | None = None, num_ctx: int | None = None):
         self.model_tags = model_tags  # prompt model key -> Ollama tag, from config/models.yaml
+        self.tag_options = tag_options or {}
+        self.num_ctx = num_ctx
         self.host = host or os.environ.get("OLLAMA_HOST", "http://localhost:11434")
         self._http = httpx.Client(base_url=self.host, timeout=timeout)
 
-    def complete(self, prompt: Prompt, rendered: str) -> str:
+    def body(self, prompt: Prompt, rendered: str) -> dict[str, Any]:
         tag = self.model_tags[prompt.model]
-        body = {
-            "model": tag,
-            "prompt": rendered,
-            "stream": False,
-            "options": {"temperature": prompt.temperature, "num_predict": prompt.max_tokens},
-        }
+        options: dict[str, Any] = {"temperature": prompt.temperature, "num_predict": prompt.max_tokens}
+        if self.num_ctx:
+            options["num_ctx"] = self.num_ctx
+        body: dict[str, Any] = {"model": tag, "prompt": rendered, "stream": False, "options": options}
         if prompt.output == "json":
             body["format"] = prompt.schema or "json"  # Ollama structured outputs
-        resp = self._http.post("/api/generate", json=body)
+        body.update(self.tag_options.get(tag, {}))
+        return body
+
+    def generate(self, prompt: Prompt, rendered: str) -> Completion:
+        resp = self._http.post("/api/generate", json=self.body(prompt, rendered))
         resp.raise_for_status()
-        return resp.json()["response"]
+        data = resp.json()
+        ns = (data.get("prompt_eval_duration") or 0) + (data.get("eval_duration") or 0)
+        return Completion(data["response"], data.get("prompt_eval_count") or 0, data.get("eval_count") or 0, ns / 1e9)
+
+    def complete(self, prompt: Prompt, rendered: str) -> str:
+        return self.generate(prompt, rendered).text

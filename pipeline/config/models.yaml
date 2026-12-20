@@ -5,8 +5,13 @@ llm:
   parallel: 4                  # match OLLAMA_NUM_PARALLEL
   models:
     reasons_model:  "<7-9B instruct model tag>"     # fill in after the 500-item benchmark
+    themes_model:   "llama3.1:latest"               # chosen 2026-12-20 (docs/benchmarks.md)
     summary_model:  "<7-9B instruct model tag>"
     judge_model:    "<7-9B instruct model tag>"
+  candidates: ["llama3.1:latest", "qwen3:8b"]   # step 2 benchmark picks one; pass --model to try a tag
+  num_ctx: 4096                # context per request; prompts truncate long inputs to fit
+  tag_options:                 # extra request fields per Ollama tag
+    "qwen3:8b": { think: false }   # else hidden reasoning uses up max_tokens
 embeddings:
   bge_small: BAAI/bge-small-en-v1.5   # also used by web/ via transformers.js; must match
   bge_base:  BAAI/bge-base-en-v1.5

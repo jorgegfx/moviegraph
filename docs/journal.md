@@ -4,14 +4,14 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current:** Step 1 done (milestone 1 exit check passed 2026-12-20). Step 2 (feature engineering) not started.
-**Next:** step 2: the remaining six blocks of variant A (genre, themes, director, writer style, cast, era), with themes via the LLM queue on Ollama; the 500-item benchmark to pick the model; writer-style coverage. Exit check: co-rating agreement beats the baseline's 2.58×.
+**Current:** Step 2 (feature engineering), in progress: all seven blocks of variant A and the LLM job runner are coded and tested; themes benchmark done and `llama3.1:latest` chosen ([benchmarks.md](benchmarks.md)); the full themes run has not started.
+**Next:** full themes run in the user's terminal (`uv run moviegraph llm-job themes --hours 3`, ~2.2 h, resumable); then `features`/`similars`/`evals --variant hand_built`. Exit check: co-rating agreement beats the baseline's 2.58×.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
 | 0. Setup | Before milestone 1 | Done | Spec decisions, GPU, MovieLens 25M, spot-check list |
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
-| 2. Feature engineering | 2 | Not started | Connects the LLM queue to Ollama and runs the 500-item benchmark; measures writer-style coverage |
+| 2. Feature engineering | 2 | In progress | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
 | 3. LLM embeddings | 3 | Not started | Variants A, B and C scored |
 | 4. Groups | 4 | Not started | |
 | 5. Reasons and eval gate | 5 | Not started | 200 human labels needed; build the labeling tool early |
@@ -36,7 +36,47 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Local run registry (`data/runs/<run_id>/run.json`, `moviegraph runs`)
 - [x] Spot-check reviewed by eye on the rebuilt catalog (exit check)
 
+### Step 2 checklist
+
+- [x] Blocks: genre, director, cast, era, writer style, themes (code + tests)
+- [x] LLM runner: queue on Ollama with 4 workers, `llm-job`, `benchmark`
+- [x] Ollama check and themes benchmark for both candidates; pick a model (`config/models.yaml`)
+- [ ] Themes for all 10k films (user's terminal)
+- [ ] Variant A scored (`--variant hand_built`); writer-style coverage measured
+- [ ] Exit check: co-rating agreement > 2.58×
+
 ## Log
+
+### 2026-12-20 (step 2: themes model chosen)
+
+- The user chose `llama3.1:latest` for themes. Set as a new key `themes_model` in `models.yaml` (not `summary_model`, which also drives reception summaries and cluster names, not benchmarked yet); `themes` prompt v2 (fingerprint `4c22dc7fa6f91fe6`) points at it, text unchanged. `docs/benchmarks.md` records the decision.
+- Themes job now treats hyphens as spaces ("self-discovery" = "self discovery"), since the benchmark showed both spellings; done before the full run, so no stored output changes.
+- New doc [benchmarks.md](benchmarks.md): setup, commands, results and decision for each LLM benchmark (aggregates and short quotes only; per-film outputs stay out of git). Linked from the README and `CLAUDE.md`.
+- 42 tests pass; ruff and `moviegraph prompts` pass. Not committed yet.
+
+### 2026-12-20 (step 2: themes benchmark)
+
+- Ollama 0.40.25 up with `llama3.1:latest` and `qwen3:8b` (the user checked `/api/tags`).
+- `benchmark --prompt themes --n 100`, same seeded sample, 4 workers:
+
+  | Model | Films/hour | Valid JSON | Output tokens (mean / max of 120) | Themes/film | Theme uses shared by ≥ 2 films |
+  | --- | --- | --- | --- | --- | --- |
+  | llama3.1:latest | 4,509 | 100% | 52.9 / 73 | 10.7 | 63% |
+  | qwen3:8b | 4,470 | 100% | 60.0 / 75 | 9.7 | 62% |
+
+- Either does the 10k films in ~2.2 h. By eye: llama's themes are more concrete ("water scarcity", "food as love", "hunting obsession") but sometimes join two themes ("loyalty and betrayal"); qwen leans on generic themes ("moral ambiguity" in 24 of 100 films) and once produced an alliterative list ("reconnecting, recklessness, retribution, revelation ..."). Both mix "self discovery" and "self-discovery".
+- Outputs: `data/llm/benchmarks/themes-*-20261220-*.jsonl`. Model choice pending with the user.
+- Results written up in [benchmarks.md](benchmarks.md) (aggregates and short quotes only; per-film outputs stay out of git).
+
+### 2026-12-20 (step 2: blocks and LLM runner, code only)
+
+- Agreed with the user: code first, then report each command before running it. No model was called.
+- Blocks in `features/blocks.py`: genre (multi-hot over the 21 top-level genres; the mapping moved to `features/genres.py`, evals import it), director and cast (TF-IDF over IDs with `min_films`, then SVD to `svd_dims`; `svd_dims: null` keeps the exact space, and the log reports the variance SVD keeps), writer style (mean plot embedding of the writers' other films), themes (TF-IDF over LLM themes, SVD 128), era.
+- Era: the spec's single 0–1 number can't work as a block, because L2-normalizing a one-number vector always gives 1. The year is a point on a quarter circle instead (1910–2030): same year → cosine 1, opposite ends → 0. Proposed to the user; easy to change.
+- Possible issue to measure when the blocks run: SVD to 64 dims over thousands of director or cast IDs (most with 2–3 films) may keep little of the signal; the log line shows how much.
+- LLM: the queue runs handlers in a thread pool (`parallel: 4` in `models.yaml`), and its fingerprint includes the Ollama tag, since the prompt fingerprint names only the model key. The Ollama client sends `num_ctx` and per-tag options (`think: false` for `qwen3:8b`) and returns token counts. Themes job: plot cut to 900 words, themes lowercased and de-duplicated, results in `data/llm/themes.parquet`.
+- `moviegraph benchmark --prompt themes --n 100 --model <tag>`: a random sample, no queue, no retries; reports items/hour, valid-JSON share, output tokens and how often `max_tokens` (120) was hit, and saves every output to `data/llm/benchmarks/`. It runs on `themes`, not `reason` as the spec plans, because reasons need evidence from milestone 5; rerun on `reason` then.
+- 42 tests pass; ruff and `moviegraph prompts` pass.
 
 ### 2026-12-20 (step 1 done)
 

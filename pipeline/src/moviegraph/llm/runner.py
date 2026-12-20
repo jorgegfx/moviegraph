@@ -1,0 +1,133 @@
+"""Run an LLM job from the work queue, or benchmark a prompt on a sample, against the local Ollama server."""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import logging
+import random
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+from types import ModuleType
+from typing import Any
+
+import polars as pl
+
+from ..settings import CATALOG, DATA, load_config, load_env
+from .jobs import call_with_validation
+from .jobs import themes as themes_job
+from .ollama_client import OllamaClient
+from .prompts import Prompt, PromptError, load_prompt
+from .queue import WorkQueue
+
+log = logging.getLogger("moviegraph.llm")
+
+QUEUE = DATA / "llm" / "queue.db"
+BENCHMARKS = DATA / "llm" / "benchmarks"
+JOBS: dict[str, ModuleType] = {"themes": themes_job}  # prompt id -> job module
+
+
+def job_module(job: str) -> ModuleType:
+    if job not in JOBS:
+        raise NotImplementedError(f"LLM job {job!r} is not implemented yet (have: {sorted(JOBS)})")
+    return JOBS[job]
+
+
+def model_tag(prompt: Prompt, override: str | None = None) -> str:
+    tag = override or load_config("models")["llm"]["models"][prompt.model]
+    if not tag or tag.startswith("<"):
+        raise SystemExit(f"config/models.yaml has no model for {prompt.model!r} yet; pass --model <ollama tag>")
+    return tag
+
+
+def client_for(prompt: Prompt, tag: str) -> OllamaClient:
+    load_env()
+    llm = load_config("models")["llm"]
+    return OllamaClient({prompt.model: tag}, tag_options=llm.get("tag_options") or {}, num_ctx=llm.get("num_ctx"))
+
+
+def queue_fingerprint(prompt: Prompt, tag: str) -> str:
+    """The prompt fingerprint names a model key, not a tag; switching models must re-queue too."""
+    return hashlib.sha256(f"{prompt.fingerprint}:{tag}".encode()).hexdigest()[:16]
+
+
+def run_job(job: str, hours: float, model: str | None = None) -> dict[str, float]:
+    mod = job_module(job)
+    prompt = load_prompt(mod.PROMPT)
+    tag = model_tag(prompt, model)
+    client = client_for(prompt, tag)
+    fp = queue_fingerprint(prompt, tag)
+    workers = int(load_config("models")["llm"].get("parallel", 1))
+    films = pl.read_parquet(CATALOG / "films.parquet")
+    queue = WorkQueue(QUEUE)
+    added = queue.enqueue(job, fp, mod.build_items(films))
+    log.info("%s v%d on %s, fingerprint %s: %d new items, %s; %d workers, %.2f h budget",
+             prompt.id, prompt.version, tag, fp, added, queue.counts(job, fp), workers, hours)
+
+    def handler(inputs: dict[str, Any]) -> Any:
+        return mod.postprocess(call_with_validation(client, prompt, inputs))
+
+    def progress(s: dict[str, float]) -> None:
+        log.info("  %s: %d done, %d failed, %d left, %.0f/h, ~%.1f h left",
+                 job, s["done"], s["failed"], s["remaining"], s["per_hour"], s["eta_hours"])
+
+    stats = queue.run(job, fp, handler, hours, batch=max(8 * workers, 16), workers=workers, progress=progress)
+    df = mod.export(queue.outputs(job, fp))
+    log.info("%s session: %d done, %d failed, %d left (%.0f/h, ~%.1f h left); %d results in %s",
+             job, stats["done"], stats["failed"], stats["remaining"], stats["per_hour"], stats["eta_hours"],
+             df.height, mod.OUTPUT)
+    return stats
+
+
+def benchmark(job: str, n: int, model: str | None = None, seed: int = 0) -> dict[str, Any]:
+    """Time N calls on a random sample (no queue, no retries) and save every output for review."""
+    mod = job_module(job)
+    prompt = load_prompt(mod.PROMPT)
+    tag = model_tag(prompt, model)
+    client = client_for(prompt, tag)
+    workers = int(load_config("models")["llm"].get("parallel", 1))
+    items = mod.build_items(pl.read_parquet(CATALOG / "films.parquet"))
+    sample = random.Random(seed).sample(items, min(n, len(items)))
+
+    def one(item):
+        qid, _, inputs = item
+        t0 = time.monotonic()
+        try:
+            c = client.generate(prompt, prompt.render(**inputs))
+        except Exception as exc:  # noqa: BLE001 - count transport errors as failures
+            return {"qid": qid, "title": inputs.get("title"), "ok": False, "error": f"request: {exc}",
+                    "seconds": time.monotonic() - t0}
+        row = {"qid": qid, "title": inputs.get("title"), "seconds": time.monotonic() - t0,
+               "prompt_tokens": c.prompt_tokens, "output_tokens": c.output_tokens, "raw": c.text}
+        try:
+            row |= {"ok": True, "output": mod.postprocess(prompt.validate(c.text))}
+        except PromptError as exc:
+            row |= {"ok": False, "error": str(exc)}
+        return row
+
+    log.info("benchmark %s v%d on %s: %d items, %d workers", prompt.id, prompt.version, tag, len(sample), workers)
+    start = time.monotonic()
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        rows = list(pool.map(one, sample))
+    wall = time.monotonic() - start
+    ok = [r for r in rows if r["ok"]]
+    summary = {
+        "prompt": prompt.id, "version": prompt.version, "model": tag, "items": len(rows), "workers": workers,
+        "wall_seconds": round(wall, 1), "per_hour": round(len(rows) / wall * 3600) if wall else 0,
+        "valid_share": round(len(ok) / len(rows), 3) if rows else 0.0,
+        "mean_output_tokens": round(sum(r.get("output_tokens", 0) for r in rows) / max(len(rows), 1), 1),
+        "max_output_tokens": max((r.get("output_tokens", 0) for r in rows), default=0),
+        "hit_token_limit": sum(r.get("output_tokens", 0) >= prompt.max_tokens for r in rows),
+    }
+    BENCHMARKS.mkdir(parents=True, exist_ok=True)
+    path = BENCHMARKS / f"{prompt.id}-{re.sub(r'[^A-Za-z0-9.]+', '_', tag)}-{dt.datetime.now():%Y%m%d-%H%M%S}.jsonl"
+    with path.open("w", encoding="utf-8") as f:
+        f.write(json.dumps({"summary": summary}) + "\n")
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    for k, v in summary.items():
+        log.info("  %-20s %s", k, v)
+    log.info("outputs: %s", path)
+    return summary

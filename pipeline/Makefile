@@ -15,5 +15,5 @@ reasons:    ; $(MG) llm-job reason --hours $(HOURS)
 graph:      ; $(MG) graph
 evals:      ; $(MG) evals
 publish: evals ; $(MG) publish
-benchmark:  ; $(MG) benchmark --prompt reason --n 500
+benchmark:  ; $(MG) benchmark --prompt themes --n 100   # reason prompt: rerun in step 5 (needs evidence)
 test:       ; uv run pytest -q

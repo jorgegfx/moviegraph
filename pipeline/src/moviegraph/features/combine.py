@@ -35,7 +35,10 @@ def combine(qids: list[str], blocks: dict[str, pl.DataFrame], weights: dict[str,
     mats = {}
     for name in names:
         df = blocks[name].filter(pl.col("qid").is_in(qids))
-        vecs = df["vector"].to_numpy().astype(np.float32)
+        if df.is_empty():  # nobody has this block: zeros, and its weight moves to the other blocks
+            mats[name] = np.zeros((len(qids), 1), dtype=np.float32)
+            continue
+        vecs = np.stack(df["vector"].to_numpy()).astype(np.float32)
         m = np.zeros((len(qids), vecs.shape[1]), dtype=np.float32)
         m[[index[q] for q in df["qid"]]] = vecs
         mats[name] = l2_normalize(m)

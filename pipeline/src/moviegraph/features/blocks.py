@@ -1,23 +1,31 @@
 """Build per-feature blocks: plot, genre, themes, director, writer style, cast, era.
 
 Each block is written to data/features/<variant>/<block>.parquet as `qid` + `vector` (float32 list). A movie with no
-data for a block is left out of that block's file; combine gives it a zero vector there.
-Implemented so far: plot (milestone 1). The others arrive in milestone 2.
+data for a block is left out of that block's file; combine gives it a zero vector there and, with
+`missing_block: redistribute`, moves that block's weight to the movie's other blocks.
+Settings per block come from config/weights.yaml (`variants.<variant>.blocks.<block>`).
 """
 
 from __future__ import annotations
 
 import hashlib
 import logging
+from collections import Counter
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import polars as pl
 
-from ..settings import CACHE, CATALOG, FEATURES, load_config
+from ..settings import CACHE, CATALOG, DATA, FEATURES, load_config
+from .genres import top_level_genres
 
 log = logging.getLogger("moviegraph.features")
 
 EMBED_CACHE = CACHE / "embeddings"
+THEMES = DATA / "llm" / "themes.parquet"  # written by `moviegraph llm-job themes`
+ERA_RANGE = (1910, 2030)  # years mapped onto a quarter circle (see era_block)
+DEFAULT_PLOT_MODEL = "bge_base"
 
 
 def text_hash(text: str) -> str:
@@ -53,13 +61,127 @@ def embed(texts: list[str], model_key: str, batch_size: int = 64) -> np.ndarray:
     return np.stack([cached[h] for h in hashes])
 
 
+def _frame(qids: list[str], vecs: np.ndarray, keep: np.ndarray | None = None) -> pl.DataFrame:
+    """Block table; rows where `keep` is False (no data) or the vector is all zeros are left out."""
+    vecs = np.asarray(vecs, dtype=np.float32)
+    ok = np.linalg.norm(vecs, axis=1) > 0
+    if keep is not None:
+        ok &= keep
+    return pl.DataFrame({"qid": [q for q, k in zip(qids, ok) if k], "vector": vecs[ok]})
+
+
 def plot_block(films: pl.DataFrame, model_key: str) -> pl.DataFrame:
     """Plot section embedding. Long plots are truncated by the model (512 tokens for bge)."""
     vecs = embed(films["plot"].to_list(), model_key)
-    return pl.DataFrame({"qid": films["qid"], "vector": vecs})
+    return _frame(films["qid"].to_list(), vecs)
 
 
-BUILDERS = {"plot": lambda films, spec: plot_block(films, spec["model"])}
+def genre_block(films: pl.DataFrame) -> pl.DataFrame:
+    """Multi-hot over the top-level genres in config/genres.yaml."""
+    cfg = load_config("genres")
+    names = cfg["top_level"]
+    col = {g: i for i, g in enumerate(names)}
+    genres = top_level_genres(films, cfg)
+    m = np.zeros((films.height, len(names)), dtype=np.float32)
+    for i, q in enumerate(films["qid"].to_list()):
+        for g in genres[q]:
+            m[i, col[g]] = 1.0
+    return _frame(films["qid"].to_list(), m)
+
+
+def id_tfidf_block(docs: list[list[str]], qids: list[str], min_films: int, svd_dims: int | None,
+                   label: str) -> pl.DataFrame:
+    """TF-IDF over IDs (people, themes) used by at least `min_films` films, then optional SVD.
+
+    Films with no ID left after the `min_films` filter are left out of the block. SVD is skipped when it
+    would not reduce the dimensions; `svd_dims: null` keeps the exact sparse space (as a dense matrix).
+    """
+    from sklearn.decomposition import TruncatedSVD
+    from sklearn.feature_extraction.text import TfidfVectorizer
+
+    counts = Counter(t for d in docs for t in set(d))
+    vocab = sorted(t for t, n in counts.items() if n >= min_films)
+    if not vocab:
+        log.warning("block %s: no ID is shared by %d films", label, min_films)
+        return pl.DataFrame({"qid": [], "vector": []}, schema={"qid": pl.Utf8, "vector": pl.List(pl.Float32)})
+    vec = TfidfVectorizer(analyzer=lambda d: d, vocabulary=vocab, sublinear_tf=True)
+    x = vec.fit_transform(docs)
+    has = np.asarray(x.getnnz(axis=1) > 0)
+    if svd_dims and svd_dims < len(vocab):
+        svd = TruncatedSVD(n_components=svd_dims, random_state=0)
+        dense = svd.fit_transform(x).astype(np.float32)
+        log.info("block %s: %d IDs (>= %d films) -> SVD %d dims, %.0f%% of variance kept, %d films covered",
+                 label, len(vocab), min_films, svd_dims, 100 * svd.explained_variance_ratio_.sum(), has.sum())
+    else:
+        dense = x.toarray().astype(np.float32)
+        log.info("block %s: %d IDs (>= %d films), no SVD, %d films covered", label, len(vocab), min_films, has.sum())
+    return _frame(qids, dense, has)
+
+
+def era_block(films: pl.DataFrame) -> pl.DataFrame:
+    """Release year as a point on a quarter circle: same year -> cosine 1, 1910 vs 2030 -> cosine 0.
+
+    The spec's single 0-1 number can't work as a block: every block is L2-normalized, and a one-number
+    vector normalizes to 1, so every pair of films would score 1.
+    """
+    lo, hi = ERA_RANGE
+    years = films["year"].to_numpy().astype(np.float64)
+    theta = np.clip((years - lo) / (hi - lo), 0, 1) * np.pi / 2
+    m = np.stack([np.cos(theta), np.sin(theta)], axis=1)
+    return _frame(films["qid"].to_list(), m, ~np.isnan(years))
+
+
+def writer_style_block(films: pl.DataFrame, model_key: str, exclude_self: bool = True) -> pl.DataFrame:
+    """Mean plot embedding of the other films by the movie's writer(s); films whose writers have no other
+    film in the catalog are left out (milestone 2 measures how many that is)."""
+    plots = embed(films["plot"].to_list(), model_key)
+    by_writer: dict[str, list[int]] = {}
+    writers = films["writer_qids"].to_list()
+    for i, ws in enumerate(writers):
+        for w in set(ws or []):
+            by_writer.setdefault(w, []).append(i)
+    m = np.zeros_like(plots)
+    for i, ws in enumerate(writers):
+        others = {j for w in set(ws or []) for j in by_writer[w]}
+        if exclude_self:
+            others.discard(i)
+        if others:
+            m[i] = plots[sorted(others)].mean(axis=0)
+    out = _frame(films["qid"].to_list(), m)
+    log.info("block writer_style: %d of %d films have a writer with another film in the catalog (%.0f%%)",
+             out.height, films.height, 100 * out.height / films.height)
+    return out
+
+
+def themes_block(films: pl.DataFrame, svd_dims: int | None, min_films: int = 2) -> pl.DataFrame:
+    """TF-IDF over the LLM-extracted themes (data/llm/themes.parquet), then SVD."""
+    if not THEMES.exists():
+        raise FileNotFoundError(f"{THEMES} not found: run `moviegraph llm-job themes` first")
+    themes = dict(pl.read_parquet(THEMES).select("qid", "themes").iter_rows())
+    qids = films["qid"].to_list()
+    docs = [themes.get(q) or [] for q in qids]
+    log.info("block themes: %d of %d films have themes", sum(bool(d) for d in docs), len(qids))
+    return id_tfidf_block(docs, qids, min_films, svd_dims, "themes")
+
+
+def _people(films: pl.DataFrame, column: str, spec: dict[str, Any], label: str) -> pl.DataFrame:
+    docs = [list(x or [])[: spec.get("top_n")] if spec.get("top_n") else list(x or []) for x in films[column].to_list()]
+    return id_tfidf_block(docs, films["qid"].to_list(), spec.get("min_films", 1), spec.get("svd_dims"), label)
+
+
+Builder = Callable[[pl.DataFrame, dict[str, Any], dict[str, Any]], pl.DataFrame]
+
+BUILDERS: dict[str, Builder] = {
+    "plot": lambda films, spec, blocks: plot_block(films, spec["model"]),
+    "genre": lambda films, spec, blocks: genre_block(films),
+    "themes": lambda films, spec, blocks: themes_block(films, spec.get("svd_dims"), spec.get("min_films", 2)),
+    "director": lambda films, spec, blocks: _people(films, "director_qids", spec, "director"),
+    "cast": lambda films, spec, blocks: _people(films, "cast_qids", spec, "cast"),
+    "writer_style": lambda films, spec, blocks: writer_style_block(
+        films, spec.get("model") or blocks.get("plot", {}).get("model") or DEFAULT_PLOT_MODEL,
+        spec.get("exclude_self", True)),
+    "era": lambda films, spec, blocks: era_block(films),
+}
 
 
 def run(variant: str | None = None) -> list[str]:
@@ -74,7 +196,8 @@ def run(variant: str | None = None) -> list[str]:
     out = FEATURES / variant
     out.mkdir(parents=True, exist_ok=True)
     for name, spec in blocks.items():
-        df = BUILDERS[name](films, spec)
+        df = BUILDERS[name](films, spec, blocks)
         df.write_parquet(out / f"{name}.parquet")
-        log.info("block %-12s %d movies x %d dims", name, df.height, len(df["vector"][0]))
+        dims = len(df["vector"][0]) if df.height else 0
+        log.info("block %-12s %d of %d movies x %d dims", name, df.height, films.height, dims)
     return list(blocks)

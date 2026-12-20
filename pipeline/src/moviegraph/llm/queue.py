@@ -11,8 +11,11 @@ import json
 import sqlite3
 import time
 from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
+
+_SKIPPED = object()  # sequential run hit the deadline before this row
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -54,35 +57,80 @@ class WorkQueue:
         hours: float,
         batch: int = 200,
         max_attempts: int = 2,
+        workers: int = 1,
+        progress: Callable[[dict[str, float]], None] | None = None,
     ) -> dict[str, float]:
+        """Process pending rows, most popular first, until none are left or `hours` run out.
+
+        With workers > 1 the handler runs in a thread pool (match OLLAMA_NUM_PARALLEL); results are written
+        from this thread. The deadline is checked between batches, so a session can overrun by one batch.
+        """
         deadline = time.monotonic() + hours * 3600
         done = failed = 0
         start = time.monotonic()
-        while time.monotonic() < deadline:
-            rows = self.db.execute(
-                "SELECT item_id, inputs, attempts FROM jobs WHERE job=? AND fingerprint=? AND status='pending' "
-                "ORDER BY priority DESC LIMIT ?",
-                (job, fingerprint, batch),
-            ).fetchall()
-            if not rows:
-                break
-            for item_id, inputs, attempts in rows:
-                if time.monotonic() >= deadline:
+        pool = ThreadPoolExecutor(max_workers=workers) if workers > 1 else None
+        try:
+            while time.monotonic() < deadline:
+                rows = self.db.execute(
+                    "SELECT item_id, inputs, attempts FROM jobs WHERE job=? AND fingerprint=? AND status='pending' "
+                    "ORDER BY priority DESC LIMIT ?",
+                    (job, fingerprint, batch),
+                ).fetchall()
+                if not rows:
                     break
-                try:
-                    out = handler(json.loads(inputs))
-                    self._set(job, item_id, fingerprint, "done", output=json.dumps(out))
-                    done += 1
-                except Exception as exc:  # noqa: BLE001 - record and move on
-                    status = "failed" if attempts + 1 >= max_attempts else "pending"
-                    self._set(job, item_id, fingerprint, status, error=str(exc)[:500], bump=True)
-                    failed += status == "failed"
-            self.db.commit()  # checkpoint after every batch
+                for (item_id, _, attempts), (out, exc) in zip(rows, self._map(handler, rows, pool, deadline)):
+                    if exc is None and out is _SKIPPED:
+                        continue
+                    if exc is None:
+                        self._set(job, item_id, fingerprint, "done", output=json.dumps(out))
+                        done += 1
+                    else:
+                        status = "failed" if attempts + 1 >= max_attempts else "pending"
+                        self._set(job, item_id, fingerprint, status, error=str(exc)[:500], bump=True)
+                        failed += status == "failed"
+                self.db.commit()  # checkpoint after every batch
+                if progress:
+                    progress(self._stats(job, fingerprint, done, failed, start))
+        finally:
+            if pool:
+                pool.shutdown(wait=True)
+        return self._stats(job, fingerprint, done, failed, start)
+
+    @staticmethod
+    def _map(handler, rows, pool, deadline):
+        def call(inputs: str):
+            try:
+                return handler(json.loads(inputs)), None
+            except Exception as exc:  # noqa: BLE001 - record and move on
+                return None, exc
+
+        if pool is None:  # sequential: stop mid-batch at the deadline
+            out = []
+            for _, inputs, _ in rows:
+                out.append(call(inputs) if time.monotonic() < deadline else (_SKIPPED, None))
+            return out
+        return list(pool.map(call, [inputs for _, inputs, _ in rows]))
+
+    def _stats(self, job, fingerprint, done, failed, start) -> dict[str, float]:
         elapsed = time.monotonic() - start
         remaining = self.pending(job, fingerprint)
         rate = done / elapsed * 3600 if elapsed else 0.0
         return {"done": done, "failed": failed, "remaining": remaining, "per_hour": rate,
                 "eta_hours": remaining / rate if rate else float("inf")}
+
+    def outputs(self, job: str, fingerprint: str) -> list[tuple[str, Any]]:
+        """(item_id, output) for every done row of this job and fingerprint."""
+        rows = self.db.execute(
+            "SELECT item_id, output FROM jobs WHERE job=? AND fingerprint=? AND status='done' ORDER BY item_id",
+            (job, fingerprint),
+        ).fetchall()
+        return [(item_id, json.loads(out)) for item_id, out in rows]
+
+    def counts(self, job: str, fingerprint: str) -> dict[str, int]:
+        rows = self.db.execute(
+            "SELECT status, COUNT(*) FROM jobs WHERE job=? AND fingerprint=? GROUP BY status", (job, fingerprint)
+        ).fetchall()
+        return dict(rows)
 
     def pending(self, job: str, fingerprint: str) -> int:
         return self.db.execute(

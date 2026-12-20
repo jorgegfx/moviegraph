@@ -1,7 +1,7 @@
 ---
 id: themes
-version: 1
-model: summary_model
+version: 2
+model: themes_model
 temperature: 0.1
 max_tokens: 120
 inputs: [title, plot]

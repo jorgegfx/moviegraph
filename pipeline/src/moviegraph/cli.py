@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-import yaml
 
 from .llm import list_prompts, load_prompt
 
@@ -23,19 +22,27 @@ def prompts() -> None:
         typer.echo(f"{p.id:22} v{p.version}  {p.fingerprint}  model={p.model}  output={p.output}")
 
 
+Model = Annotated[str | None, typer.Option(help="Ollama tag to use instead of config/models.yaml (e.g. qwen3:8b).")]
+
+
 @app.command("llm-job")
-def llm_job(job: str, hours: float = 1.5) -> None:
-    """Run one LLM job from the work queue for up to HOURS, then print progress and ETA."""
-    prompt = load_prompt(job)
-    models = yaml.safe_load((CONFIG / "models.yaml").read_text())
-    typer.echo(f"{prompt.id} v{prompt.version} on {models['llm']['models'][prompt.model]} for {hours} h")
-    raise NotImplementedError("wire up WorkQueue + OllamaClient in milestone 5")
+def llm_job(job: str, hours: float = 1.5, model: Model = None) -> None:
+    """Run one LLM job from the work queue for up to HOURS (resumable), then export its results."""
+    from .llm import runner
+    from .logs import setup
+
+    setup(f"llm-{job}")
+    runner.run_job(job, hours, model)
 
 
 @app.command()
-def benchmark(prompt: str = "reason", n: int = 500) -> None:
-    """Time N calls of one prompt to set the real per-hour rate."""
-    raise NotImplementedError
+def benchmark(prompt: str = "themes", n: int = 100, model: Model = None) -> None:
+    """Time N calls of one prompt on a random sample; saves outputs to data/llm/benchmarks/ for review."""
+    from .llm import runner
+    from .logs import setup
+
+    setup(f"benchmark-{prompt}")
+    runner.benchmark(prompt, n, model)
 
 
 @app.command()
