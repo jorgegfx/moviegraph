@@ -4,8 +4,8 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current:** Step 1 (data and baseline), in progress: ingestion code written, first run pending.
-**Next:** rerun the ingest from the user's terminal (resumes from cache, ~3 h left); then review the report.
+**Current:** Step 1 (data and baseline), in progress: first full ingest done (config v2); rebuild with config v3 pending.
+**Next:** rebuild with config v3 (`uv run moviegraph ingest --force`, ~30–60 min); check the spot-check fills; then the MovieLens join and eval harness.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
@@ -33,6 +33,8 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - Changed (ingest config v2): a 60-day pageviews pre-filter over all candidates (action API `prop=pageviews`, 50 titles per request, ~3.7 requests per batch due to continuation) replaces the sitelinks pre-filter; the 12-month REST request runs only for the top 15k. Requests are paced to 3/s, with no 429s since.
 - Each run now writes `data/logs/ingest-<timestamp>.log`, with progress, ETAs, every retry with its status and `Retry-After`, errors with tracebacks, and request and retry totals.
 - Run restarted at 14:38; expected ~4 h.
+- 20:37 first complete run (config v2): 10,000 films, reception ≥ 100 words 86%, IMDb ID 99.9%, 1,331 in a series, years 1913–2026; spot-check 48/50 (Akira and Spirited Away missing).
+- Two gaps found and fixed in config v3, decided with the user: (1) anime films carry only "anime film" (Q20650540), and the class list doesn't follow subclasses, so all 702 were missing; added it and "silent film" (Q226730). TV films, short films, video albums and film projects stay out. (2) 377 catalog films had no release date (mostly unreleased films with pre-release buzz and sparse Wikidata); `require_release_year` now drops them (a preview on v2 data: 0 left without a year, 362 → 180 without a director). Candidates now keep a stable order, so a rebuild reuses cached pre-filter batches. Rebuild with `uv run moviegraph ingest --force`.
 - 17:21 rerun from the user's terminal: both pageviews stages finished (`recent_views` 164,605 rows, `pageviews` 15,000 rows); the wikidata stage failed at 19:23 on `maxlag`. Wikidata's maxlag includes query-service lag, which was 348 s, so every retry was refused. Fixes: no `maxlag` on `wbgetentities` reads; maxlag retries now back off exponentially; a maxlag error that outlasts the retries is no longer cached (3 such cached responses deleted).
 - ~16:04: Claude Code stopped the background run because system memory was critically low (not an ingest error). It had done 2,000 of 3,293 pre-filter batches, all cached in `data/cache/http.db`, so a rerun resumes from there. From now on, long runs go in the user's own terminal (`uv run moviegraph ingest` from `pipeline/`), where Claude Code's memory cleanup can't stop them.
 - Ingest data flow documented in [ingest.md](ingest.md), linked from `CLAUDE.md`.

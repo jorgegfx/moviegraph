@@ -136,3 +136,26 @@ def test_recent_pageviews_handles_normalization_continuation_and_nulls():
                     {"wikipedia_title": "Arrival (film)", "recent_views": 7},
                     {"wikipedia_title": "Missing", "recent_views": 0}]
     assert len(client.calls) == 2 and client.calls[0]["pvipdays"] == "60"
+
+
+def test_stable_order_keeps_old_rows_and_appends_new():
+    import polars as pl
+
+    from moviegraph.ingest.catalog import stable_order
+
+    old = pl.DataFrame({"qid": ["Q3", "Q1", "Q2"]})
+    new = pl.DataFrame({"qid": ["Q9", "Q1", "Q3", "Q5"], "x": [1, 2, 3, 4]})  # Q2 gone, Q5 and Q9 new
+    assert stable_order(new, old)["qid"].to_list() == ["Q3", "Q1", "Q5", "Q9"]
+    assert stable_order(new, None)["qid"].to_list() == ["Q1", "Q3", "Q5", "Q9"]
+
+
+def test_released_filter():
+    from datetime import date
+
+    import polars as pl
+
+    from moviegraph.ingest.catalog import released
+
+    df = pl.DataFrame({"year": [1999, None, date.today().year, date.today().year + 1]})
+    assert df.filter(released({"require_release_year": True}))["year"].to_list() == [1999, date.today().year]
+    assert df.filter(released({})).height == 4

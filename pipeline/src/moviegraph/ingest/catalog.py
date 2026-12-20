@@ -14,6 +14,7 @@ import logging
 import re
 import unicodedata
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
 import polars as pl
@@ -61,8 +62,10 @@ def _run(cfg: dict, wanted: set[str], force: bool, client: CachedClient, workers
     def need(name: str) -> bool:
         return force and name in wanted
 
-    cands = _stage(RAW / "candidates.parquet", need("candidates"),
-                   lambda: pl.DataFrame(wikidata.candidates(client, cfg["film_classes"])))
+    cands_path = RAW / "candidates.parquet"
+    previous = pl.read_parquet(cands_path) if cands_path.exists() else None
+    cands = _stage(cands_path, need("candidates"), lambda: stable_order(
+        pl.DataFrame(wikidata.candidates(client, cfg["film_classes"])), previous))
 
     recent = _stage(RAW / "recent_views.parquet", need("pageviews"), lambda: pl.DataFrame(pageviews.recent(
         client, cands["wikipedia_title"].to_list(), cfg["prefilter_days"], workers["pageviews_workers"])))
@@ -95,14 +98,36 @@ def _run(cfg: dict, wanted: set[str], force: bool, client: CachedClient, workers
         films = build_catalog(ranked, details, text, cfg)
         CATALOG.mkdir(parents=True, exist_ok=True)
         films.write_parquet(CATALOG / "films.parquet")
-        report(ranked, text, films, cfg)
+        report(ranked, details, text, films, cfg)
         fill_spotcheck_qids(films, details)
+
+
+def stable_order(new: pl.DataFrame, previous: pl.DataFrame | None) -> pl.DataFrame:
+    """Keep films from the previous candidates list in their old order and append new ones (sorted by QID).
+
+    The 60-day pre-filter requests titles in batches of 50 in list order and the HTTP cache is keyed by the
+    request, so a stable order lets a rebuild reuse every unchanged batch instead of shifting all of them.
+    """
+    if previous is None:
+        return new.sort("qid")
+    pos = previous.select("qid").with_row_index("_pos")
+    return (new.join(pos, on="qid", how="left")
+            .sort([pl.col("_pos").is_null(), "_pos", "qid"])
+            .drop("_pos"))
+
+
+def released(cfg: dict) -> pl.Expr:
+    """Films with a release year no later than this year; with require_release_year off, everything passes."""
+    if not cfg.get("require_release_year", False):
+        return pl.lit(True)
+    return pl.col("year").is_not_null() & (pl.col("year") <= date.today().year)
 
 
 def build_catalog(ranked: pl.DataFrame, details: pl.DataFrame, text: pl.DataFrame, cfg: dict) -> pl.DataFrame:
     films = (ranked.join(details, on="qid", how="inner")
              .join(text.filter(~pl.col("missing")).drop("missing"), on="wikipedia_title", how="inner")
              .filter(pl.col("plot_words") >= cfg["plot_min_words"])
+             .filter(released(cfg))
              .sort("pageviews", descending=True)
              .head(cfg["catalog_size"]))
     return films.with_columns(
@@ -112,12 +137,13 @@ def build_catalog(ranked: pl.DataFrame, details: pl.DataFrame, text: pl.DataFram
     )
 
 
-def report(ranked, text, films, cfg) -> None:
+def report(ranked, details, text, films, cfg) -> None:
     n = films.height
     log.info("--- ingest report ---")
     log.info(f"fetched text for:           {ranked.height}")
     log.info(f"missing Wikipedia text:     {text.filter(pl.col('missing')).height}")
     log.info(f"plot < {cfg['plot_min_words']} words (dropped): {text.filter(pl.col('plot_words') < cfg['plot_min_words']).height}")
+    log.info(f"not released (dropped):     {details.filter(~released(cfg)).height}")
     log.info(f"catalog films:              {n}")
     if n:
         log.info(f"lowest pageviews kept:      {films['pageviews'].min():,}")

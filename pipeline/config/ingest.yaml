@@ -1,11 +1,14 @@
-version: 2                       # bump on any change; recorded in pipeline_runs
+version: 3                       # bump on any change; recorded in pipeline_runs
 
-# Wikidata classes that count as a film (instance of, P31). Short films and TV films are left out.
+# Wikidata classes that count as a film (instance of, P31; subclasses are not followed, so list each one).
+# Left out on purpose: television film, short film, video album, film project.
 film_classes:
   Q11424: film
   Q24869: feature film
   Q202866: animated film
   Q29168811: animated feature film
+  Q20650540: anime film              # v3: Spirited Away, Akira etc. carry only this class
+  Q226730: silent film               # v3
 
 prefilter_days: 60                   # recent views for every candidate, 50 per request (max 60 days)
 pageviews_top_by_recent: 15000       # only these get the 12-month request (one each); wide margin for seasonal bias
@@ -14,6 +17,7 @@ pageviews_end_month: auto            # auto = last full month; or YYYY-MM to pin
 fetch_text_top_by_pageviews: 12000   # Wikidata details + Wikipedia text for this many; extra covers the Plot filter
 catalog_size: 10000
 
+require_release_year: true          # v3: drop films with no release date (P577) or one after this year (unreleased)
 plot_min_words: 100
 reception_min_words: 100             # below this: no reception summary, left out of search
 reception_max_words: 600
