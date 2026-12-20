@@ -104,7 +104,8 @@ def id_tfidf_block(docs: list[list[str]], qids: list[str], min_films: int, svd_d
     if not vocab:
         log.warning("block %s: no ID is shared by %d films", label, min_films)
         return pl.DataFrame({"qid": [], "vector": []}, schema={"qid": pl.Utf8, "vector": pl.List(pl.Float32)})
-    vec = TfidfVectorizer(analyzer=lambda d: d, vocabulary=vocab, sublinear_tf=True)
+    vec = TfidfVectorizer(analyzer=lambda d: d, vocabulary=vocab, sublinear_tf=True,
+                          lowercase=False)  # IDs are QIDs; a callable analyzer never lowercases anyway
     x = vec.fit_transform(docs)
     has = np.asarray(x.getnnz(axis=1) > 0)
     if svd_dims and svd_dims < len(vocab):

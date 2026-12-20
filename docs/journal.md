@@ -4,14 +4,14 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current:** Step 2 (feature engineering), in progress: all seven blocks of variant A and the LLM job runner are coded and tested; themes benchmark done and `llama3.1:latest` chosen ([benchmarks.md](benchmarks.md)); the full themes run has not started.
-**Next:** full themes run in the user's terminal (`uv run moviegraph llm-job themes --hours 3`, ~2.2 h, resumable); then `features`/`similars`/`evals --variant hand_built`. Exit check: co-rating agreement beats the baseline's 2.58×.
+**Current:** Step 2 (feature engineering) done: co-rating 3.70× vs the baseline's 2.58×, spot-check reviewed.
+**Next:** step 3 (LLM embeddings, variants B and C).
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
 | 0. Setup | Before milestone 1 | Done | Spec decisions, GPU, MovieLens 25M, spot-check list |
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
-| 2. Feature engineering | 2 | In progress | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
+| 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
 | 3. LLM embeddings | 3 | Not started | Variants A, B and C scored |
 | 4. Groups | 4 | Not started | |
 | 5. Reasons and eval gate | 5 | Not started | 200 human labels needed; build the labeling tool early |
@@ -41,11 +41,39 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Blocks: genre, director, cast, era, writer style, themes (code + tests)
 - [x] LLM runner: queue on Ollama with 4 workers, `llm-job`, `benchmark`
 - [x] Ollama check and themes benchmark for both candidates; pick a model (`config/models.yaml`)
-- [ ] Themes for all 10k films (user's terminal)
-- [ ] Variant A scored (`--variant hand_built`); writer-style coverage measured
-- [ ] Exit check: co-rating agreement > 2.58×
+- [x] Themes for all 10k films (user's terminal)
+- [x] Variant A scored (`--variant hand_built`); writer-style coverage measured (69%)
+- [x] Exit check: co-rating agreement > 2.58× (3.70×)
+- [x] Spot-check of variant A reviewed by eye (user)
 
 ## Log
+
+### 2026-12-20 (step 2 done)
+
+- The user reviewed the spot-check of run `20261220-141502-hand_built` and judged it good: milestone 2's exit check passes. Baseline for milestone 3: variant A (`hand_built`), co-rating 3.70× random, genre coherence 0.999.
+
+### 2026-12-20 (step 2: no-SVD experiment for director and cast)
+
+- New variant `hand_built_exact` in `weights.yaml` (v3): variant A with `svd_dims: null` for director (1,886 dims) and cast (3,909 dims). Run `20261220-144146-hand_built_exact`: co-rating **3.418×** vs 3.700× with SVD 64; genre coherence 0.999, coverage 1.000 unchanged. Top-10 lists share 7.2 of 10 films with `hand_built`.
+- Why it is worse: in the exact space two films score above 0 only if they share a person, so the director and cast blocks contribute little to the top 10 (mean top-10 cast score 0.158 → 0.017, director 0.22 → 0.13). SVD gives partial credit to people who work in the same circles, and MovieLens users reward that. Spot-check lists barely move (Breathless and Singin' in the Rain still weak).
+- Decision: keep SVD 64 in `hand_built`; `hand_built_exact` stays in the config as the recorded experiment.
+- `id_tfidf_block` passes `lowercase=False`, which silences the sklearn "Upper case characters" warning (no change in output). 42 tests pass; ruff passes.
+
+### 2026-12-20 (step 2: variant A scored, exit check passed)
+
+- Themes run finished in the user's terminal: 10,000 of 10,000 films, 6–12 themes each (mean 10.7), 12,531 distinct themes, 4,904 on ≥ 2 films. Most common: redemption (3,415), self discovery, deception, betrayal, revenge. Near-synonyms stay separate ("revenge" 1,802 / "vengeance" 1,341); a merge list is a cheap fix if the block needs it.
+- `features --variant hand_built` block coverage: plot 10,000; genre 9,637; themes 10,000 (SVD 128 keeps 34% of variance); director 7,835 (1,886 IDs, SVD 64 keeps 14%); writer style 6,865 (69%); cast 8,698 (3,909 IDs, SVD 64 keeps 7%); era 10,000.
+- Run `20261220-141502-hand_built` vs baseline `20261220-103623-plot_only`:
+
+  | Metric | plot_only | hand_built | Threshold |
+  | --- | --- | --- | --- |
+  | co_rating_vs_random | 2.577 | **3.700** | ≥ 3.0 |
+  | genre_coherence | 0.802 | 0.999 | ≥ 0.8 |
+  | coverage | 1.000 | 1.000 | ≥ 0.99 |
+
+- Exit check passed (3.70× > 2.58×), and co-rating now passes the spec's 3.0 gate too. Genre coherence near 1 is partly circular: the genre block (weight 0.15) is built from the same top-level genres the metric checks.
+- Spot-check by eye (first pass): directors now group (Kurosawa, Hitchcock, Chaplin, Ghibli for Spirited Away); weaker lists: Breathless (Pulp Fiction, The Hate U Give), Singin' in the Rain (Sex and the City). User review pending.
+- Harmless sklearn warning "Upper case characters found in vocabulary" on director/cast: with a callable analyzer no lowercasing happens; silenced later the same day.
 
 ### 2026-12-20 (step 2: themes model chosen)
 

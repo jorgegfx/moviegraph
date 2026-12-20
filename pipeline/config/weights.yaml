@@ -1,4 +1,4 @@
-version: 2                     # bump on any change; recorded in pipeline_runs
+version: 3                    # bump on any change; recorded in pipeline_runs
 active_variant: plot_only      # plot_only | hand_built | llm_embedding | hybrid
 
 variants:
@@ -14,7 +14,16 @@ variants:
       writer_style: { weight: 0.10, exclude_self: true }
       cast:         { weight: 0.05, top_n: 5, min_films: 3, svd_dims: 64 }
       era:          { weight: 0.05 }
-  llm_embedding:               # B: one embedding of the movie document
+  hand_built_exact:            # A with no SVD on director and cast (experiment, 2026-12-20)
+    blocks:
+      plot:         { weight: 0.40, model: bge_base }
+      genre:        { weight: 0.15 }
+      themes:       { weight: 0.15, svd_dims: 128 }
+      director:     { weight: 0.10, min_films: 2, svd_dims: null }
+      writer_style: { weight: 0.10, exclude_self: true }
+      cast:         { weight: 0.05, top_n: 5, min_films: 3, svd_dims: null }
+      era:          { weight: 0.05 }
+  llm_embedding:              # B: one embedding of the movie document
     blocks:
       movie_doc:    { weight: 1.00, model: bge_small }
   hybrid:                      # C: B instead of plot, plus hand-built signals
