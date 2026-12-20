@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Annotated
 
 import typer
 import yaml
@@ -37,7 +38,23 @@ def benchmark(prompt: str = "reason", n: int = 500) -> None:
     raise NotImplementedError
 
 
-for name in ["ingest", "features", "similars", "clusters", "graph", "evals", "publish"]:
+@app.command()
+def ingest(
+    stage: Annotated[list[str] | None, typer.Option(
+        help="Only these stages: candidates, pageviews, wikidata, wikipedia, catalog.")] = None,
+    force: Annotated[bool, typer.Option(help="Rebuild the stages' Parquet files even if they exist.")] = False,
+    refresh: Annotated[bool, typer.Option(help="Ignore the HTTP cache and fetch again (monthly refresh).")] = False,
+) -> None:
+    """Wikidata + Wikipedia -> data/raw/*.parquet -> data/catalog/films.parquet."""
+    from .ingest import catalog
+
+    unknown = set(stage or []) - set(catalog.STAGES)
+    if unknown:
+        raise typer.BadParameter(f"unknown stage(s) {sorted(unknown)}; choose from {catalog.STAGES}")
+    catalog.run(stage or None, force=force, refresh=refresh)
+
+
+for name in ["features", "similars", "clusters", "graph", "evals", "publish"]:
     def _cmd(name: str = name) -> None:
         raise NotImplementedError(f"'{name}' is not implemented yet; see docs/spec.md milestones")
     app.command(name=name)(_cmd)

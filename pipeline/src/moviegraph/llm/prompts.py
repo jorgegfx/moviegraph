@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -138,7 +138,7 @@ def _parse(path: Path) -> Prompt:
     )
 
 
-@lru_cache(maxsize=None)
+@cache
 def load_prompt(prompt_id: str, prompts_dir: Path = PROMPTS_DIR) -> Prompt:
     path = prompts_dir / f"{prompt_id}.md"
     if not path.exists():

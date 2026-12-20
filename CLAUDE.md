@@ -34,7 +34,7 @@ CI (`.github/workflows/`) runs only on path changes: pipeline-ci on `pipeline/**
 
 ## Architecture
 
-**Pipeline flow** (`pipeline/src/moviegraph/`): `ingest` → `features` → `similarity` → `clustering` → `graph` → `llm/jobs` → `evals` → `publish`. Every step reads and writes Parquet under the repo-root `data/` (git-ignored), so any step can be rerun alone. Changing `config/weights.yaml` reruns from `features/combine` onward without recomputing embeddings. `cli.py` (Typer) is the single entry point.
+**Pipeline flow** (`pipeline/src/moviegraph/`; ingest stages and why they're shaped that way: [docs/ingest.md](docs/ingest.md)): `ingest` → `features` → `similarity` → `clustering` → `graph` → `llm/jobs` → `evals` → `publish`. Every step reads and writes Parquet under the repo-root `data/` (git-ignored), so any step can be rerun alone. Changing `config/weights.yaml` reruns from `features/combine` onward without recomputing embeddings. `cli.py` (Typer) is the single entry point.
 
 **Feature vectors**: per-block vectors are L2-normalized and concatenated with `sqrt(weight)` scaling, so the cosine of two movie vectors equals the weighted sum of per-block cosines. Per-block scores are kept and published (`similar_movies.block_scores`) because the site re-ranks the 50 stored candidates in the browser with weight sliders (`web/lib/reweight.ts`) and the LLM reasons use the top blocks as evidence. `weights.yaml` defines three variants (A hand-built, B LLM embedding, C hybrid) and `active_variant`; comparing them is the project's headline result.
 
