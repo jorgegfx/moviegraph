@@ -4,15 +4,15 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current:** Step 2 (feature engineering) done: co-rating 3.70× vs the baseline's 2.58×, spot-check reviewed.
-**Next:** step 3 (LLM embeddings, variants B and C).
+**Current:** Step 3 (LLM embeddings): `summary_model` set to `llama3.1:latest`; reception summaries ready to run.
+**Next:** `uv run moviegraph llm-job reception_summary --hours 2` in the user's terminal (8,546 films, ~1.5 h), then score variants B, B-base and C.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
 | 0. Setup | Before milestone 1 | Done | Spec decisions, GPU, MovieLens 25M, spot-check list |
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
-| 3. LLM embeddings | 3 | Not started | Variants A, B and C scored |
+| 3. LLM embeddings | 3 | In progress | Variants A, B and C scored |
 | 4. Groups | 4 | Not started | |
 | 5. Reasons and eval gate | 5 | Not started | 200 human labels needed; build the labeling tool early |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | Not started | Offline search eval; first gated run in Neon and R2 |
@@ -46,7 +46,62 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Exit check: co-rating agreement > 2.58× (3.70×)
 - [x] Spot-check of variant A reviewed by eye (user)
 
+### Step 3 checklist
+
+- [x] Code: `reception_summary` job (prompt v2), movie documents, `movie_doc` block, variants B, B-base and C in `weights.yaml` v4
+- [x] `reception_summary` benchmark on both candidates
+- [x] Pick `summary_model` (user: `llama3.1:latest`)
+- [ ] Reception summaries for the 8,546 films with a Reception section (user's terminal)
+- [ ] Variants B (`llm_embedding`), B-base (`llm_embedding_base`) and C (`hybrid`) scored
+- [ ] Winner picked (`active_variant`); spot-check of the winner reviewed by eye (user)
+
 ## Log
+
+### 2026-12-20 (all benchmarks documented)
+
+- The user asked for every benchmark to be documented.
+- [benchmarks.md](benchmarks.md) gains three things:
+  - An index of every LLM measurement.
+  - The full themes run as a production benchmark: 1 h 30 min, 6,694 films/hour, 48% faster than the sample benchmark's estimate, 0 failures.
+  - The 2026-12-19 Ollama speed check, marked as weak evidence because its command was not kept.
+- New [eval-runs.md](eval-runs.md) records all 7 similarity eval runs: what changed between each, every score and four findings (E1–E4). Writing it up, I found that co-rating *rose* slightly when same-series films were left out, so leaving them out has no measured cost.
+- Two record-keeping gaps were found and fixed for future runs:
+  - Adding Ghibli to `series_ignore` changed `weights.yaml` without a version bump, so runs now also store a SHA-256 of each config file.
+  - The `hand_built` runs did not record that they used LLM themes; `run.json` now lists the prompt fingerprint and Ollama tag for each LLM-built block, and the writer-style model.
+- `CLAUDE.md` and README link eval-runs.md. 48 tests pass; ruff passes.
+
+### 2026-12-20 (LLM: noise runs and qwen on v5)
+
+- Ran three more llama runs and one qwen run on reception_summary v5, the same 100 films ([benchmarks.md](benchmarks.md), [llm-findings.md](llm-findings.md) F6, F7, F9).
+- **Noise:** across 4 identical llama runs, unsupported pacing came out at 19, 30, 29 and 25 (SD 5.0). Single-run differences under ~10 in 100 are noise.
+- **Correction:** the reported "~45% fewer unsupported pacing claims in v5" rested on its best run. v5 averages 25.8 against v2's single 34: plausibly better, not established. The drop in quoting (53–63 against 72–78) holds.
+- **qwen on v5:** 47% source words, 58 unsupported pacing claims, 22 generic filler. Better than its v2 run, still far behind llama. The `summary_model` choice is unchanged.
+
+### 2026-12-20 (LLM research record)
+
+- The user asked for research-grade documentation of every LLM finding. New [llm-findings.md](llm-findings.md) holds:
+  - F1–F9: numbered findings, each with a status, its evidence and caveats.
+  - The setup shared by all runs, including model digests and quantization.
+  - Definitions of the automatic measures and their blind spots.
+  - Threats to validity (T1–T8), and open questions with planned experiments (Q1–Q7).
+  - The exact text and fingerprint of every prompt version. v2–v4 of `reception_summary` were never committed, so that table is their only record.
+- The measures moved from throwaway scripts into `pipeline/evals/metrics/llm_outputs.py`. New `moviegraph bench-report` recomputes them from the saved run files and reproduces every number in benchmarks.md.
+- Benchmark files now also record the prompt fingerprint, decoding settings, seed, Ollama version, model digest and quantization (`OllamaClient.server_info`).
+- `CLAUDE.md` now says to record every LLM observation in llm-findings.md the day it is made; README links it. 47 tests pass; ruff passes.
+- Not yet run: run-to-run variance (Q1) and qwen on prompt v5 (Q2), both cheap (~1 min a run).
+
+### 2026-12-20 (step 3: reception_summary benchmark)
+
+- The user chose `llama3.1:latest` as `summary_model` (prompt v5, fingerprint `79970d740c9509c8`).
+- 100 films each, details in [benchmarks.md](benchmarks.md). Both models produce valid output at ~5,100–5,800 films/hour. `llama3.1` stays closer to the source (69% vs 44% of content words appear in the Reception text), and makes about half as many pacing claims with no support in the text (34 vs 65).
+- Prompt iterated on llama: v3 and v4 led the model to write "pacing was not mentioned"; v5 ("describe the film as critics saw it ... as far as the text discusses them") cut unsupported pacing claims to 19. Postprocess now drops such sentences and trims a last sentence cut off by `max_tokens`. 46 tests pass; ruff passes.
+
+### 2026-12-20 (step 3: code for reception summaries and movie documents)
+
+- `reception_summary` job: queues the 8,546 films with `has_reception` (Reception ≥ 100 words), most popular first; output `data/llm/reception_summary.parquet`. Prompt v2 adds "ratings" to what to ignore and asks for the summary alone; postprocess drops a "Here is a summary...:" preamble anyway. `benchmark` now also reports mean words for text prompts.
+- Movie documents (`features/movie_docs.py` → `data/features/movie_docs.parquet`, columns as in the `movie_docs` contract minus the embedding): title and year, Wikidata genre labels (up to 8, "heist film" → "heist"), director, writers, top-5 cast, LLM themes, reception summary, plot. The plot goes last because bge reads 512 tokens at most, so truncation only cuts the end of the plot; the `features` log reports how many documents are cut. Films without a summary get a document without one (spec).
+- `weights.yaml` v4: variant C's director block had no `min_films`/`svd_dims`, so it would have used the exact space that lost on 2026-12-20; it now uses A's settings (min 2 films, SVD 64), and writer style excludes the film itself. New `llm_embedding_base` (B on `bge_base`), the spec's larger comparison; search stays on `bge_small`.
+- 44 tests pass; ruff and `moviegraph prompts` pass.
 
 ### 2026-12-20 (step 2 done)
 

@@ -1,4 +1,4 @@
-"""Build per-feature blocks: plot, genre, themes, director, writer style, cast, era.
+"""Build per-feature blocks: plot, genre, themes, director, writer style, cast, era, movie doc.
 
 Each block is written to data/features/<variant>/<block>.parquet as `qid` + `vector` (float32 list). A movie with no
 data for a block is left out of that block's file; combine gives it a zero vector there and, with
@@ -165,6 +165,19 @@ def themes_block(films: pl.DataFrame, svd_dims: int | None, min_films: int = 2) 
     return id_tfidf_block(docs, qids, min_films, svd_dims, "themes")
 
 
+def movie_doc_block(films: pl.DataFrame, model_key: str) -> pl.DataFrame:
+    """Embedding of the movie document (features/movie_docs.py); also writes the documents for search and publish.
+
+    Search embeds queries with the same model (web/lib/embed.ts), so variants that search uses keep bge_small.
+    """
+    from . import movie_docs
+
+    docs = movie_docs.run()
+    texts = docs["doc_text"].to_list()
+    movie_docs.log_truncation(texts, model_key)
+    return _frame(docs["qid"].to_list(), embed(texts, model_key))
+
+
 def _people(films: pl.DataFrame, column: str, spec: dict[str, Any], label: str) -> pl.DataFrame:
     docs = [list(x or [])[: spec.get("top_n")] if spec.get("top_n") else list(x or []) for x in films[column].to_list()]
     return id_tfidf_block(docs, films["qid"].to_list(), spec.get("min_films", 1), spec.get("svd_dims"), label)
@@ -182,6 +195,7 @@ BUILDERS: dict[str, Builder] = {
         films, spec.get("model") or blocks.get("plot", {}).get("model") or DEFAULT_PLOT_MODEL,
         spec.get("exclude_self", True)),
     "era": lambda films, spec, blocks: era_block(films),
+    "movie_doc": lambda films, spec, blocks: movie_doc_block(films, spec["model"]),
 }
 
 

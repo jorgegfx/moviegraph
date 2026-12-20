@@ -61,3 +61,22 @@ def test_combine_handles_a_block_nobody_has():
     c = combine(qids, {"plot": plot, "themes": empty}, {"plot": 0.8, "themes": 0.2})
     assert c.weights[:, 0].tolist() == pytest.approx([1.0, 1.0])
     assert c.vectors[0] @ c.vectors[1] == pytest.approx(0.6, abs=1e-6)
+
+
+def test_movie_document_orders_short_fields_before_plot():
+    from moviegraph.features.movie_docs import document
+
+    labels = {"G1": "heist film", "G2": "film noir", "D1": "Michael Mann", "C1": "Al Pacino", "C2": "Robert De Niro"}
+    film = {"title": "Heat", "year": 1995, "genre_qids": ["G1", "G2", "G9"], "director_qids": ["D1"],
+            "writer_qids": ["D1"], "cast_qids": ["C1", "C2", "C1"], "plot": " A thief and a cop. "}
+    doc = document(film, labels, ["cat and mouse", "obsession"], "Tense and patient.")
+    assert doc.split("\n") == [
+        "Heat (1995).",
+        "Genres: heist, film noir.",
+        "Directed by Michael Mann. Written by Michael Mann. Starring Al Pacino, Robert De Niro.",
+        "Themes: cat and mouse, obsession.",
+        "Critics: Tense and patient.",
+        "Plot: A thief and a cop.",
+    ]
+    bare = document({"title": "X", "year": None, "plot": "Y"}, {}, None, None)
+    assert bare == "X.\nPlot: Y"

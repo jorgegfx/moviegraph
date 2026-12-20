@@ -54,3 +54,34 @@ def test_genre_coherence_skips_pairs_without_genres_and_coverage():
     sims = pl.DataFrame({"qid": ["A", "A", "A", "B"], "similar_qid": ["B", "C", "D", "A"], "rank": [1, 2, 3, 1]})
     assert genre_coherence(sims, genres)["genre_coherence"] == pytest.approx(2 / 3)
     assert coverage(sims, ["A", "B", "C", "D"], shown=3)["coverage"] == 0.25
+
+
+def test_llm_output_measures():
+    from evals.metrics import llm_outputs as m
+
+    sources = {"Q1": "A slow, sombre and meditative drama.", "Q2": "Critics loved the gorgeous visuals."}
+    rows = [
+        {"qid": "Q1", "ok": True, "raw": "x", "output": 'A "sombre" and meditative drama.'},
+        {"qid": "Q2", "ok": True, "raw": "Here is a summary:", "output": "The pacing was not mentioned. Overall cohesive."},
+        {"qid": "Q2", "ok": False, "raw": ""},
+    ]
+    out = m.summary_measures(rows, sources)
+    assert out["items"] == 3 and out["valid"] == 2
+    assert out["unsupported_pacing"] == 1 and out["not_mentioned"] == 1 and out["generic_filler"] == 1
+    assert out["with_quotes"] == 1 and out["preamble"] == 1
+    assert m.source_word_share('A "sombre" and meditative drama.', sources["Q1"]) == 1.0
+    themes = m.themes_measures([{"ok": True, "output": ["heist", "grief"]}, {"ok": True, "output": ["heist"]}])
+    assert themes["distinct_themes"] == 2 and themes["shared_use_share"] == round(2 / 3, 3)
+
+
+def test_run_record_names_llm_inputs_of_blocks():
+    from moviegraph.llm import load_prompt
+    from moviegraph.publish import run_registry
+
+    mv = run_registry.model_versions("hand_built")
+    assert mv["plot.embedding"] == mv["writer_style.embedding"] == "BAAI/bge-base-en-v1.5"
+    assert mv["themes.llm"] == "llama3.1:latest"
+    assert run_registry.block_prompt_fingerprints("hand_built") == {"themes": load_prompt("themes").fingerprint}
+    assert set(run_registry.block_prompt_fingerprints("hybrid")) == {"themes", "reception_summary"}
+    assert run_registry.block_prompt_fingerprints("plot_only") == {}
+    assert set(run_registry.config_hashes()) == {"ingest", "weights", "genres", "models"}

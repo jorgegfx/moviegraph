@@ -6,7 +6,7 @@ llm:
   models:
     reasons_model:  "<7-9B instruct model tag>"     # fill in after the 500-item benchmark
     themes_model:   "llama3.1:latest"               # chosen 2026-12-20 (docs/benchmarks.md)
-    summary_model:  "<7-9B instruct model tag>"
+    summary_model:  "llama3.1:latest"               # chosen 2026-12-20 for reception summaries (docs/benchmarks.md)
     judge_model:    "<7-9B instruct model tag>"
   candidates: ["llama3.1:latest", "qwen3:8b"]   # step 2 benchmark picks one; pass --model to try a tag
   num_ctx: 4096                # context per request; prompts truncate long inputs to fit

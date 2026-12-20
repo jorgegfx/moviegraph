@@ -71,3 +71,41 @@ def test_queue_runs_handlers_in_parallel(tmp_path):
     assert peak > 1
     assert stats["done"] == 7 and stats["failed"] == 1
     assert [o for _, o in q.outputs("themes", "fp")] == [0, 1, 2, 4, 5, 6, 7]
+
+
+def test_reception_summary_items_and_postprocess():
+    import polars as pl
+    import pytest
+
+    from moviegraph.llm.jobs import reception_summary
+
+    films = pl.DataFrame({"qid": ["Q1", "Q2"], "popularity": [5.0, 3.0], "title": ["Heat", "Short"],
+                          "year": [1995, None], "reception": ["Critics praised it.", "x"],
+                          "has_reception": [True, False]})
+    [(qid, prio, inputs)] = reception_summary.build_items(films)
+    assert qid == "Q1" and prio == 5.0
+    assert inputs == {"title": "Heat", "year": 1995, "reception_text": "Critics praised it."}
+    prompt = load_prompt("reception_summary")
+    assert set(prompt.inputs) == set(inputs)
+    pp = reception_summary.postprocess
+    assert pp("Here is a summary of the critics' views:\n\nA tense,\n  slow crime epic.") == "A tense, slow crime epic."
+    assert pp('Summary: "Quiet and melancholy."') == "Quiet and melancholy."
+    assert pp("Here, critics found it slow.") == "Here, critics found it slow."
+    with pytest.raises(ValueError):
+        pp("Here is the summary:")
+
+
+def test_reception_summary_drops_not_mentioned_sentences():
+    from moviegraph.llm.jobs import reception_summary
+
+    out = reception_summary.postprocess("Tense and patient. The pacing was not mentioned. Themes were not specifically "
+                                        "discussed, but the score was praised.")
+    assert out == "Tense and patient. Themes were not specifically discussed, but the score was praised."
+
+
+def test_reception_summary_drops_cut_off_last_sentence():
+    from moviegraph.llm.jobs import reception_summary
+
+    assert reception_summary.postprocess('Lush and "gorgeous." Some found it "too busy", with a "vein of') == \
+        'Lush and "gorgeous."'
+    assert reception_summary.postprocess("Only one unfinished sentence") == "Only one unfinished sentence"

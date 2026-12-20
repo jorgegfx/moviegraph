@@ -1,6 +1,6 @@
 ---
 id: reception_summary
-version: 1
+version: 5
 model: summary_model
 temperature: 0.2
 max_tokens: 160
@@ -11,6 +11,7 @@ Below is the Reception section of the Wikipedia article for the film {{ title }}
 
 {{ reception_text }}
 
-Summarize in about 80 words what critics said about the film's tone, pacing, themes and style.
-Ignore box-office numbers, awards lists and release dates.
+In about 80 words, describe the film as critics saw it: its tone, pacing, themes and style, as far as the text discusses them.
+Ignore box-office numbers, ratings, awards lists and release dates.
 Use only what the text says. Do not name critics or publications.
+Answer with the summary only, as one paragraph, with no heading or introduction.

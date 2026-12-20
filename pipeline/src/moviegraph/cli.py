@@ -45,6 +45,40 @@ def benchmark(prompt: str = "themes", n: int = 100, model: Model = None) -> None
     runner.benchmark(prompt, n, model)
 
 
+@app.command("bench-report")
+def bench_report(files: Annotated[list[Path] | None, typer.Argument(
+        help="Benchmark files (default: every file in data/llm/benchmarks/, oldest first).")] = None) -> None:
+    """Recompute the automatic measures of saved benchmark runs (evals/metrics/llm_outputs.py) as Markdown tables."""
+    import polars as pl
+
+    from evals.metrics import llm_outputs as m
+
+    from .llm.runner import BENCHMARKS
+    from .settings import CATALOG
+
+    paths = files or sorted(BENCHMARKS.glob("*.jsonl"), key=lambda p: p.stem.rsplit("-", 2)[-2:])
+    sources: dict[str, str] = {}
+    tables: dict[str, list[dict]] = {}
+    for path in paths:
+        summary, rows = m.load_run(path)
+        if summary["prompt"] == "reception_summary":
+            if not sources:
+                sources = dict(pl.read_parquet(CATALOG / "films.parquet").select("qid", "reception").iter_rows())
+            measures = m.summary_measures(rows, sources)
+        elif summary["prompt"] == "themes":
+            measures = m.themes_measures(rows)
+        else:
+            measures = {"items": len(rows), "valid": sum(bool(r.get("ok")) for r in rows)}
+        tables.setdefault(summary["prompt"], []).append(
+            {"file": path.name, "model": summary["model"], "v": summary["version"], "per_hour": summary["per_hour"],
+             "hit_limit": summary["hit_token_limit"], **measures})
+    for prompt, rows in tables.items():
+        cols = list(rows[0])
+        typer.echo(f"\n### {prompt}\n\n| " + " | ".join(cols) + " |\n|" + " --- |" * len(cols))
+        for r in rows:
+            typer.echo("| " + " | ".join(str(r.get(c, "")) for c in cols) + " |")
+
+
 @app.command()
 def ingest(
     stage: Annotated[list[str] | None, typer.Option(

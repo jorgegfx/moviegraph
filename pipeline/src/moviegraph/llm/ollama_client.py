@@ -49,5 +49,14 @@ class OllamaClient:
         ns = (data.get("prompt_eval_duration") or 0) + (data.get("eval_duration") or 0)
         return Completion(data["response"], data.get("prompt_eval_count") or 0, data.get("eval_count") or 0, ns / 1e9)
 
+    def server_info(self, tag: str) -> dict[str, Any]:
+        """Ollama version and the model's digest and quantization, recorded with benchmark runs."""
+        info: dict[str, Any] = {"ollama_version": self._http.get("/api/version").json().get("version")}
+        for m in self._http.get("/api/tags").json().get("models", []):
+            if m.get("name") == tag:
+                info |= {"model_digest": m.get("digest"), "quantization": (m.get("details") or {}).get("quantization_level"),
+                         "parameter_size": (m.get("details") or {}).get("parameter_size")}
+        return info
+
     def complete(self, prompt: Prompt, rendered: str) -> str:
         return self.generate(prompt, rendered).text

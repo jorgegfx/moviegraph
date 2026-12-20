@@ -1,5 +1,5 @@
-version: 3                    # bump on any change; recorded in pipeline_runs
-active_variant: plot_only      # plot_only | hand_built | llm_embedding | hybrid
+version: 4                    # bump on any change; recorded in pipeline_runs
+active_variant: plot_only      # plot_only | hand_built | llm_embedding | hybrid (picked at the end of step 3)
 
 variants:
   plot_only:                   # milestone 1 baseline: plot embedding alone
@@ -23,15 +23,18 @@ variants:
       writer_style: { weight: 0.10, exclude_self: true }
       cast:         { weight: 0.05, top_n: 5, min_films: 3, svd_dims: null }
       era:          { weight: 0.05 }
-  llm_embedding:              # B: one embedding of the movie document
+  llm_embedding:               # B: one embedding of the movie document (search uses the same model)
     blocks:
       movie_doc:    { weight: 1.00, model: bge_small }
-  hybrid:                      # C: B instead of plot, plus hand-built signals
+  llm_embedding_base:          # B with the larger bge_base (comparison only; search stays on bge_small)
+    blocks:
+      movie_doc:    { weight: 1.00, model: bge_base }
+  hybrid:                      # C: B instead of plot, plus hand-built signals (settings as in A)
     blocks:
       movie_doc:    { weight: 0.60, model: bge_small }
       genre:        { weight: 0.15 }
-      director:     { weight: 0.10 }
-      writer_style: { weight: 0.10 }
+      director:     { weight: 0.10, min_films: 2, svd_dims: 64 }
+      writer_style: { weight: 0.10, exclude_self: true }
       era:          { weight: 0.05 }
 
 missing_block: redistribute

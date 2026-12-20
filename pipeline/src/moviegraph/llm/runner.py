@@ -17,6 +17,7 @@ import polars as pl
 
 from ..settings import CATALOG, DATA, load_config, load_env
 from .jobs import call_with_validation
+from .jobs import reception_summary as reception_summary_job
 from .jobs import themes as themes_job
 from .ollama_client import OllamaClient
 from .prompts import Prompt, PromptError, load_prompt
@@ -26,7 +27,7 @@ log = logging.getLogger("moviegraph.llm")
 
 QUEUE = DATA / "llm" / "queue.db"
 BENCHMARKS = DATA / "llm" / "benchmarks"
-JOBS: dict[str, ModuleType] = {"themes": themes_job}  # prompt id -> job module
+JOBS: dict[str, ModuleType] = {"themes": themes_job, "reception_summary": reception_summary_job}  # prompt id -> job
 
 
 def job_module(job: str) -> ModuleType:
@@ -103,7 +104,7 @@ def benchmark(job: str, n: int, model: str | None = None, seed: int = 0) -> dict
                "prompt_tokens": c.prompt_tokens, "output_tokens": c.output_tokens, "raw": c.text}
         try:
             row |= {"ok": True, "output": mod.postprocess(prompt.validate(c.text))}
-        except PromptError as exc:
+        except (PromptError, ValueError) as exc:
             row |= {"ok": False, "error": str(exc)}
         return row
 
@@ -113,14 +114,22 @@ def benchmark(job: str, n: int, model: str | None = None, seed: int = 0) -> dict
         rows = list(pool.map(one, sample))
     wall = time.monotonic() - start
     ok = [r for r in rows if r["ok"]]
+    llm = load_config("models")["llm"]
     summary = {
-        "prompt": prompt.id, "version": prompt.version, "model": tag, "items": len(rows), "workers": workers,
+        "prompt": prompt.id, "version": prompt.version, "fingerprint": prompt.fingerprint, "model": tag,
+        "temperature": prompt.temperature, "max_tokens": prompt.max_tokens, "num_ctx": llm.get("num_ctx"),
+        "tag_options": (llm.get("tag_options") or {}).get(tag, {}), "seed": seed,
+        "started": dt.datetime.fromtimestamp(time.time() - wall).isoformat(timespec="seconds"),
+        **client.server_info(tag),
+        "items": len(rows), "workers": workers,
         "wall_seconds": round(wall, 1), "per_hour": round(len(rows) / wall * 3600) if wall else 0,
         "valid_share": round(len(ok) / len(rows), 3) if rows else 0.0,
         "mean_output_tokens": round(sum(r.get("output_tokens", 0) for r in rows) / max(len(rows), 1), 1),
         "max_output_tokens": max((r.get("output_tokens", 0) for r in rows), default=0),
         "hit_token_limit": sum(r.get("output_tokens", 0) >= prompt.max_tokens for r in rows),
     }
+    if prompt.output == "text" and ok:
+        summary["mean_words"] = round(sum(len(r["output"].split()) for r in ok) / len(ok), 1)
     BENCHMARKS.mkdir(parents=True, exist_ok=True)
     path = BENCHMARKS / f"{prompt.id}-{re.sub(r'[^A-Za-z0-9.]+', '_', tag)}-{dt.datetime.now():%Y%m%d-%H%M%S}.jsonl"
     with path.open("w", encoding="utf-8") as f:

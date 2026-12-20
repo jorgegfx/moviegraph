@@ -1,0 +1,261 @@
+# LLM findings
+
+Research notes on the local LLMs used in the MovieGraph pipeline. The notes cover what was observed, how it was measured and how sure we are of it. A finding is added the day it is made, and later runs update its status rather than overwrite it.
+
+The three documents divide the work:
+- [benchmarks.md](benchmarks.md) is the record of each benchmark run: setup, command and raw results.
+- This file draws conclusions across those runs and states what they rest on.
+- [journal.md](journal.md) records when each step happened.
+
+**Status of a finding:**
+- **Established:** measured, and the effect is large compared with the known noise.
+- **Provisional:** measured once, or the measure has not been checked against human judgment.
+- **Observed:** seen while reading outputs, but not counted.
+- **Open:** a question we have not measured yet.
+
+## Setup common to all runs
+
+| | |
+| --- | --- |
+| Hardware | NVIDIA RTX 5060 Ti, 16 GB; each model runs fully on the GPU (about 7–7.5 GB) |
+| Server | Ollama 0.40.25 (0.40.24 for the 2026-12-19 speed checks), `OLLAMA_NUM_PARALLEL=4`, `num_ctx` 4096, 4 requests in flight |
+| `llama3.1:latest` | Llama 3.1 8B Instruct, GGUF Q4_K_M, digest `46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e` |
+| `qwen3:8b` | Qwen3 8.2B, GGUF Q4_K_M, digest `500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41`, sent with `think: false` |
+| Data | The 10,000-film catalog from Wikidata and English Wikipedia (ingest v4, 2026-12-20). Plot sections are cut to 900 words in the themes job; Reception sections were cut to 600 words at ingest |
+| Sampling | `moviegraph benchmark` draws 100 items with `random.Random(0)` from the job's item list. Both models see the same 100 films for a given prompt |
+| Decoding | Temperature from the prompt header (themes 0.1, reception summaries 0.2). No Ollama `seed` is set, so reruns are not bit-identical (see threat T2) |
+| Mode | No queue and no retries: every answer is scored as the model gave it. Stored outputs have already been through the job's postprocess *as it stood at run time* |
+
+Model digests were read from Ollama's `/api/tags` on 2026-12-20; both models were pulled on 2026-12-19 and not updated since. Runs from 2026-12-20 15:26 onward (F9 runs 2–4, qwen v5) also record the Ollama version, model digest, quantization, prompt fingerprint, decoding settings and seed in the first line of each benchmark file.
+
+**Reproduce.** Commands from `pipeline/`:
+
+```bash
+uv run moviegraph benchmark --prompt <prompt id> --n 100 --model <ollama tag>   # one run -> data/llm/benchmarks/
+uv run moviegraph bench-report                                                    # recompute every measure below
+```
+
+`bench-report` recomputes all automatic measures in this file and in benchmarks.md from the saved run files. Its definitions live in `pipeline/evals/metrics/llm_outputs.py`. The run files themselves stay out of git (spec, Data licensing), so the evidence index at the end names each one.
+
+## Measures
+
+The measures are automatic proxies, chosen because they are cheap and can be repeated. None has been checked against human labels yet; an LLM judge and 200 human-labelled items come in milestone 5. Read the proxies as ways to compare models and prompt versions on the same sample, not as absolute quality scores.
+
+| Measure | Definition | Known blind spots |
+| --- | --- | --- |
+| Items/hour | Items ÷ wall time with 4 requests in flight | Includes model warm-up; one run per setting |
+| Valid share | Share of answers that pass the prompt's validation (JSON schema for themes, non-empty text for summaries) | Says nothing about content |
+| Source words | Share of a summary's content words (letters only, more than 3 letters, minus a stop list) that appear as substrings of the Reception text, averaged over summaries | Rewards copying and quoting, and penalizes fair paraphrase ("melancholy" for "sad"). Substring matching gives credit for words inside longer words |
+| Unsupported pacing | Summaries that mention pace, pacing or paced when the Reception text contains none of: pace, pacing, paced, slow, fast, brisk, drag, plodding, languid, tempo, rhythm | The word list misses many pacing words ("logy", "overlong", "hyperactive", "uneven"), so it **overcounts** (see F7) |
+| Generic filler | Summaries matching "themes were/are appreciated/explored/noted", "overall", "cohesive" or "engaging" | Hand-picked from qwen's outputs, so biased against qwen's style; "engaging" can be a critic's real word |
+| Quotes | Double-quoted spans per summary, and summaries with at least one | Counts quotes, not whether they are accurate |
+| "Not mentioned" sentences | Summaries with a sentence saying a topic was not mentioned or discussed | Regex only |
+| Preamble, names source, digits, % or $ | Raw output starts with "Here…" or "Summary"; output names a publication or critic from a fixed list; output has a digit; output has % or $ | The publication list is short; digits also catch decades ("1970s") |
+| Themes per film, distinct themes | Mean themes per answer; distinct themes across the 100 answers | — |
+| Shared theme uses | Share of theme uses whose theme appears in ≥ 2 of the 100 films; the themes block keeps only themes shared by ≥ 2 films | On 100 films this is a lower bound for the 10k catalog |
+
+## Findings
+
+### F1. Qwen3 spends the token budget on hidden reasoning unless thinking is turned off
+
+- **Status:** established (2026-12-19).
+- **Observation:** with default settings, `qwen3:8b` first generates hidden reasoning tokens, which count toward `num_predict`. With the limits these prompts use (120–160 tokens), the budget runs out before the answer.
+- **Action:** `config/models.yaml` sends `think: false` for `qwen3:8b` (`llm.tag_options`). The queue fingerprint includes the Ollama tag, so switching models re-queues the items.
+- **Implication:** comparing a reasoning-capable model with a plain instruct model needs per-model request options; the same prompt alone is not a fair comparison.
+
+### F2. Throughput is not a deciding factor between the two 8B models
+
+- **Status:** established (2026-12-19 and 2026-12-20).
+- **Single-request speed (warm, 200-token generation):** llama3.1 81 tokens/s, qwen3 74 tokens/s.
+- **With 4 requests in flight:**
+
+  | Prompt | llama3.1 | qwen3 |
+  | --- | --- | --- |
+  | themes v1 | 4,509 films/h | 4,470 films/h |
+  | reception_summary v2 | 5,519 films/h | 5,127 films/h |
+
+- **Run to run:** llama on reception_summary v2–v5 ranged from 5,186 to 5,832 films/hour (SD 270 over 4 identical runs, F9), so differences under ~10% are noise. qwen on v5: 4,907 films/hour.
+- **Production is faster than the benchmark:** the full themes run (10,000 films, one session) ran at 6,694 films/hour, 48% above the benchmark's 4,509. The benchmark includes model loading, and its last items run with fewer than 4 requests in flight. Treat benchmark throughput as a lower bound.
+- **Implication:** themes took 1 h 30 min for the full catalog; summaries should take about 1.5 hours or less, each inside one resumable session. Model choice can rest on output quality alone.
+
+### F3. Themes: both models give valid JSON; llama's themes are more specific, qwen's more generic
+
+- **Status:** provisional (one run per model, by-eye judgment).
+- **Evidence (themes v1, 100 films):**
+
+  | Model | Valid | Themes/film | Distinct themes | Shared theme uses | Most common (films of 100) |
+  | --- | --- | --- | --- | --- | --- |
+  | llama3.1 | 100% | 10.7 | 526 | 63.1% | redemption 33, deception 32, revenge 25, betrayal 25, loyalty 23 |
+  | qwen3 | 100% | 9.7 | 485 | 61.7% | betrayal 47, revenge 36, moral ambiguity 24, redemption 22, survival 21 |
+
+- **By eye:** llama gives concrete themes ("water scarcity", "food as love", "hunting obsession") but sometimes joins two into one ("loyalty and betrayal"). qwen leans on a few generic themes, and once returned an alliterative list instead of themes ("reconnecting, recklessness, retribution, revelation, …").
+- **Interpretation:** the automatic measures are nearly tied. The decision for llama (`themes_model`) rests on the by-eye reading that specific themes separate films better, and no similarity metric has tested that yet (F5).
+
+### F4. LLM theme vocabularies are large, long-tailed and split by synonyms
+
+- **Status:** established for the counts (full run, 2026-12-20); the effect on similarity is open.
+- **Full run, `llama3.1`, themes v2, all 10,000 films:**
+  - 6–12 themes per film, mean 10.7.
+  - 12,531 distinct themes, of which 4,904 appear on ≥ 2 films and can enter the themes block.
+  - Most common: redemption (3,415 films), then self discovery, deception, betrayal, revenge.
+- **Spelling variants:** in the benchmark, both models wrote the same theme two ways ("self discovery" and "self-discovery"). The themes job now treats hyphens as spaces, a change made before the full run.
+- **Synonyms are not merged:** "revenge" is on 1,802 films and "vengeance" on 1,341. The TF-IDF block treats them as unrelated, which lowers the overlap between films that share the idea.
+- **Compression:** SVD to 128 dimensions keeps 34% of the variance of the themes TF-IDF matrix.
+- **Implication:** a synonym-merge list, or embedding themes rather than counting them, may strengthen the block. This is untested.
+
+### F5. The themes block's own contribution to similarity is unmeasured
+
+- **Status:** open.
+- **What we know:** variant A (seven blocks, themes at weight 0.15) raised co-rating agreement from 2.58× to 3.70× random over the plot-only baseline.
+- **What we don't know:** themes changed together with five other blocks, so this does not show what the LLM themes add.
+- **Planned:** score variant A with the themes weight set to 0 and redistributed (a leave-one-out ablation).
+
+### F6. Reception summaries: llama stays much closer to the source; qwen fills the requested topics with unsupported claims
+
+- **Status:** established for the size of the gap, which holds on both prompt versions and is far outside llama's run-to-run range (F9); provisional for absolute faithfulness (proxies only).
+- **Evidence:** same 100 films. llama v5 is the mean of 4 runs, with the range in brackets; the other rows are single runs.
+
+  | Model, prompt | Valid | Words | Source words | Unsupported pacing | Generic filler | Summaries with quotes |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | llama3.1, v2 | 100% | 70.3 | 69.5% | 34 | 9 | 76 |
+  | qwen3, v2 | 100% | 71.7 | 43.6% | 65 | 44 | 0 |
+  | llama3.1, v5 | 100% | 75.7 | 73.5% [73.0–74.6] | 25.8 [19–30] | 5.8 [5–7] | 57 [53–63] |
+  | qwen3, v5 | 100% | 78.2 | 47.4% | 58 | 22 | 1 |
+
+- **v5 helps qwen too:** it halved qwen's generic filler (44 → 22) and slightly lowered its unsupported pacing claims (65 → 58). qwen still makes more than twice as many unsupported pacing claims as llama, and its source-word share is 26 points lower.
+
+- **No defects either way:** neither model wrote a preamble, named a critic or publication, or quoted a box-office figure or percentage.
+- **qwen paraphrases** into the four topics the prompt names (tone, pacing, themes, style), even when critics never discussed one. Examples: "The pacing is deliberate" for *The Return* (2024); "Themes revolve around identity and storytelling".
+- **llama quotes critics' own words** ("handsome, sombre and meditative", "thoughtfully acted but solemn slog").
+- **Caveats:**
+  - The source-word measure favours quoting by design, so part of llama's lead is a matter of style.
+  - The unsupported-pacing gap (34 vs 65) does not depend on quoting.
+  - The prompt was tuned on llama only (F7). Running qwen on the final v5 prompt (above) shows the gap is not an artefact of that tuning.
+- **Decision:** `summary_model = llama3.1:latest` (user, 2026-12-20).
+
+### F7. Prompt wording: telling the model to skip missing topics backfires; reframing mainly reduces quoting
+
+- **Status:** provisional. v2–v4 were run once each and v5 four times, all on llama. The first version of this finding overstated the v5 gain; see the correction below.
+- **Evidence:** `llama3.1`, the same 100 films, prompt versions v2 to v5 (texts in the appendix). For v5 the first run is shown, with the mean and range of 4 runs in brackets.
+
+  | Version | Change from previous version | Unsupported pacing | "Not mentioned" sentences | Source words | Summaries with quotes |
+  | --- | --- | --- | --- | --- | --- |
+  | v2 | "Summarize … what critics said about the film's tone, pacing, themes and style" | 34 | 0 | 69.5% | 76 |
+  | v3 | + "leave out any of these the text does not mention" | 32 | 2 | 71.6% | 72 |
+  | v4 | v3's line replaced by "If it says nothing about one of these, skip it without remarking on it" | 37 | 6 | 71.5% | 78 |
+  | v5 | Reframed: "describe the film as critics saw it: its tone, pacing, themes and style, as far as the text discusses them"; v4's line removed | 19 [mean 25.8; 19–30] | 2 [2–3] | 73.1% [73.0–74.6%] | 53 [53–63] |
+
+- **v3 and v4:** telling the model to leave missing topics out did not reduce unsupported claims. Instead it produced sentences about the omission itself ("The pacing was not mentioned."), and the more explicit wording in v4 produced more of them (6 against 2).
+- **v5:** describing the target instead of a checklist made the model quote less. 53–63 summaries had quotes across 4 runs, against 72–78 for v2–v4; that gap is larger than the run-to-run range.
+- **Correction (same day):** the first v5 run (19 unsupported pacing claims) was reported as a ~45% cut from v2's 34. Three repeat runs gave 30, 29 and 25, so 19 was the low end of the noise. v5 averages 25.8 against a single v2 run of 34. That is a plausible improvement of about a quarter, but not established without repeat runs of v2.
+- **Hand check:** I read 10 of the summaries the v3 run flagged for unsupported pacing.
+  - **2 were omission sentences.**
+  - **7 put the "pacing" label on words critics did use** ("hyperactive", "logy", "lagging in the latter half", "uneven", "too busy", "wearisome", "ratcheting up tension"). These are fair readings that the pacing word list misses.
+  - **1 used "pacing" for a quality that is not about pacing:** "improbable and elaborate", for *Merry Christmas, Mr. Lawrence*.
+  - The source texts were checked only for the quoted words, not read in full.
+- **Takeaway:** the proxy overcounts real fabrication.
+- **What holds up against the noise (F9):**
+  - v5 quotes less than v2–v4.
+  - v4 wrote more "not mentioned" sentences: 6, against 2–3 in every v5 run and 0–2 for v2–v3.
+  - The pacing-claim differences between v2, v3 and v4 (34, 32, 37) are all within one run's noise.
+
+### F8. Defensive postprocessing is cheap and catches the residue
+
+- **Status:** established.
+- **Steps:** the `reception_summary` job's postprocess does three things.
+  - **Drops preambles** ("Here is a summary…:"). None appeared in 900 summaries, but such preambles are common with other models.
+  - **Drops sentences that only say a topic was not mentioned.** Sentences that go on with "but", "while" or "though" are kept, since they carry content.
+  - **Trims a last sentence cut off by `max_tokens`.** In the four v5 runs, 3 of 400 answers reached 160 tokens; the first was the *Crimson Peak* summary, cut mid-quote.
+- **Where it helps:** v5's remaining "not mentioned" sentences (2–3 per run) are the ones that go on with "but …", so they are kept by design.
+- **Implication:** with under 1% of answers hitting the limit, raising `max_tokens` is not worth a prompt version bump. Trimming loses at most one sentence.
+
+### F9. Rerunning the same setting moves the counts by up to about 11 in 100
+
+- **Status:** provisional. One setting was repeated (llama3.1, reception_summary v5), 4 runs in all.
+- **Setup:** the same 100 films, the same prompt, temperature 0.2, no fixed seed. The spread is decoding noise only; a new sample of films would add sampling noise on top (T1).
+
+  | Measure | Run 1 | Run 2 | Run 3 | Run 4 | Mean | SD |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Unsupported pacing | 19 | 30 | 29 | 25 | 25.8 | 5.0 |
+  | Summaries with quotes | 53 | 58 | 63 | 54 | 57.0 | 4.5 |
+  | Source words | 73.1% | 74.6% | 73.0% | 73.3% | 73.5% | 0.7 pt |
+  | Generic filler | 5 | 5 | 7 | 6 | 5.8 | 1.0 |
+  | "Not mentioned" sentences | 2 | 3 | 3 | 2 | 2.5 | 0.6 |
+  | Hit token limit | 1 | 1 | 0 | 1 | 0.75 | 0.5 |
+  | Films/hour | 5,767 | 5,186 | 5,716 | 5,653 | 5,581 | 270 |
+
+- **Rule of thumb:** for the count measures, treat single-run differences under about 10 in 100 as noise. Source-word share is stable to about 1 point.
+- **Consequence:** the v5 improvement over v2 was revised (F7). The llama-vs-qwen gaps (F6) are many times this noise.
+
+## Threats to validity
+
+- **T1. Small samples:** 100 items per run. A count of 19 in 100 has a 95% interval of about 12–28.
+- **T2. Few repeat runs, no fixed seed:** Ollama's `seed` option is not set, and batching 4 parallel requests may itself be nondeterministic. Only llama v5 has repeats (F9); every other setting was run once.
+- **T3. Unvalidated proxies:** every quality measure is a regex or word-overlap heuristic written by the person comparing the models. The generic-filler list was drawn from qwen's own outputs, so it favours llama. Human labels and an LLM judge (milestone 5) are needed before these numbers support quality claims.
+- **T4. Asymmetric prompt tuning:** prompt versions v3–v5 were tuned on llama only. qwen was rerun on the final v5 (F6), but not on v3 or v4, and with one run only.
+- **T5. Not blinded:** by-eye judgments (F3, F6) were made knowing which model wrote each output.
+- **T6. Quantization:** both models run as Q4_K_M. Results may differ at higher precision or with other builds of the same model.
+- **T7. Input truncation:** plots are cut to 900 words and Reception sections to 600 words, so the model never sees the end of long sections.
+- **T8. Language and source:** English Wikipedia only. Films with short or missing Reception sections (1,454 of 10,000) get no summary at all.
+
+## Open questions and planned experiments
+
+| # | Question | Experiment | Milestone |
+| --- | --- | --- | --- |
+| Q1 | How large is run-to-run noise? | Done 2026-12-20: 4 runs of llama v5 (F9). Next: repeats of v2, to settle F7 | 3 |
+| Q2 | Does qwen catch up on the v5 prompt? | Done 2026-12-20: no (F6) | 3 |
+| Q3 | What do the LLM themes add to similarity? (F5) | Variant A with themes weight 0, leave-one-out | 3 |
+| Q4 | Would merging synonyms help the themes block? (F4) | Merge list or theme embeddings; compare co-rating | after 3 |
+| Q5 | Does the reception summary help the movie-document embedding? | Variant B with and without the "Critics:" line | 3 |
+| Q6 | Do the proxies agree with people? (T3) | Human labels on the 100 v5 summaries; correlation with each proxy | 5 |
+| Q7 | How faithful are the summaries, as an LLM judge sees them? | `judge_reason`-style judge for summaries, calibrated on Q6's labels | 5 |
+
+## Appendix A: prompt versions
+
+Only the instruction lines changed between versions; the header (except `version`, and `model` for themes) and the input block stayed the same. Fingerprints are from `moviegraph prompts`.
+
+**themes**
+
+| Version | Fingerprint | Change |
+| --- | --- | --- |
+| v1 | `399e8ead552505eb` | Scaffold; `model: summary_model` |
+| v2 | `4c22dc7fa6f91fe6` | `model: themes_model`; text unchanged. Used for the full run |
+
+**reception_summary.** Header: temperature 0.2, `max_tokens` 160, inputs `title`, `year`, `reception_text`; text output. Every version begins:
+
+```
+Below is the Reception section of the Wikipedia article for the film {{ title }} ({{ year }}).
+
+{{ reception_text }}
+
+```
+
+| Version | Fingerprint | Instruction lines |
+| --- | --- | --- |
+| v1 | (not benchmarked) | Summarize in about 80 words what critics said about the film's tone, pacing, themes and style. / Ignore box-office numbers, awards lists and release dates. / Use only what the text says. Do not name critics or publications. |
+| v2 | `97a9cfedce09da6e` | Summarize in about 80 words what critics said about the film's tone, pacing, themes and style. / Ignore box-office numbers, ratings, awards lists and release dates. / Use only what the text says. Do not name critics or publications. / Answer with the summary only, as one paragraph, with no heading or introduction. |
+| v3 | `a55fe80417bda281` | As v2, with the third line: Use only what the text says: leave out any of these the text does not mention. Do not name critics or publications. |
+| v4 | `4396ff90ea3882ff` | As v2, with the third line: Use only what the text says. If it says nothing about one of these, skip it without remarking on it. Do not name critics or publications. |
+| v5 | `79970d740c9509c8` | In about 80 words, describe the film as critics saw it: its tone, pacing, themes and style, as far as the text discusses them. / Ignore box-office numbers, ratings, awards lists and release dates. / Use only what the text says. Do not name critics or publications. / Answer with the summary only, as one paragraph, with no heading or introduction. |
+
+v2–v4 were never committed to git; this table is their only record. v5 is in `pipeline/src/moviegraph/llm/prompts/reception_summary.md`.
+
+## Appendix B: evidence index
+
+Benchmark run files in `data/llm/benchmarks/` (local only):
+
+| File | Prompt | Model | Used in |
+| --- | --- | --- | --- |
+| `themes-llama3.1_latest-20261220-105724.jsonl` | themes v1 | llama3.1 | F3 |
+| `themes-qwen3_8b-20261220-105848.jsonl` | themes v1 | qwen3 | F3 |
+| `reception_summary-llama3.1_latest-20261220-145959.jsonl` | reception_summary v2 | llama3.1 | F6, F7 |
+| `reception_summary-qwen3_8b-20261220-150114.jsonl` | reception_summary v2 | qwen3 | F6 |
+| `reception_summary-llama3.1_latest-20261220-150258.jsonl` | reception_summary v3 | llama3.1 | F7 (hand check) |
+| `reception_summary-llama3.1_latest-20261220-150425.jsonl` | reception_summary v4 | llama3.1 | F7 |
+| `reception_summary-llama3.1_latest-20261220-150559.jsonl` | reception_summary v5 | llama3.1 | F7, F8, F9 (run 1) |
+| `reception_summary-llama3.1_latest-20261220-152658.jsonl` | reception_summary v5 | llama3.1 | F9 (run 2) |
+| `reception_summary-llama3.1_latest-20261220-152803.jsonl` | reception_summary v5 | llama3.1 | F9 (run 3) |
+| `reception_summary-llama3.1_latest-20261220-152907.jsonl` | reception_summary v5 | llama3.1 | F9 (run 4) |
+| `reception_summary-qwen3_8b-20261220-153022.jsonl` | reception_summary v5 | qwen3 | F6 |
+
+Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md).
