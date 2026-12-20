@@ -24,10 +24,12 @@ Every stage writes Parquet to `data/raw/`, and every HTTP response is cached in 
                        title, year, genres,                       overview, plot, reception,
                        directors, writers,                        word counts
                        first 5 cast, countries,
-                       runtime, series, IMDb/TMDB IDs
+                       runtime, series, sequels, IMDb/TMDB IDs
                        │
-                       └► labels (all referenced QIDs)
-                          raw/labels.parquet: qid → English name
+                       ├► labels (all referenced QIDs)
+                       │  raw/labels.parquet: qid → English name
+                       └► series items (class, parent series)
+                          raw/series.parquet
                 ┌───────────────┴────────────────┘
                 ▼
           5. catalog  (no network)
@@ -60,16 +62,17 @@ The margins at each step leave room for the next filter. The 15k cushions the 60
 
 | From | Columns |
 | --- | --- |
-| Wikidata | `qid`, `title`, `year`, `genre_qids`, `director_qids`, `writer_qids`, `cast_qids`, `country_qids`, `runtime_min`, `series_qid`, `imdb_id`, `tmdb_id` (outbound links only, [ADR 0001](adr/0001-open-data-only.md)) |
+| Wikidata | `qid`, `title`, `year`, `class_qids` (P31, instance of), `genre_qids`, `director_qids`, `writer_qids`, `cast_qids`, `country_qids`, `runtime_min`, `series_qids` (every P179), `sequel_qids` (P155 follows + P156 followed by), `imdb_id`, `tmdb_id` (outbound links only, [ADR 0001](adr/0001-open-data-only.md)) |
 | Wikipedia | `overview`, `plot`, `plot_words`, `reception`, `reception_words`, `wikipedia_title`, `resolved_title`, `wikipedia_url`, `has_reception` (≥ 100 words; decides search eligibility) |
 | Pageviews | `pageviews`, `popularity`, `recent_views`, `sitelinks` |
 
-People, genres, countries and series are stored as QIDs. `raw/labels.parquet` maps them to English names.
+People, genres, countries and series are stored as QIDs. `raw/labels.parquet` maps them to English names. Titles and labels use the `en` label, else `mul`: many Wikidata items now carry only the multilingual default label, and without it the title fell back to the Wikipedia article name ("Hamnet (film)").
 
 ## Downstream
 
 - **MovieLens join:** `films.imdb_id` (`tt0113277`) matches MovieLens `links.csv` (`0113277`) once the `tt` prefix is added. This feeds the co-rating eval.
-- **Genre mapping:** genre QIDs, named through `labels.parquet`, map to top-level genres in `pipeline/config/genres.yaml`. This feeds the genre-coherence eval and the genre feature block.
+- **Genre mapping:** genre QIDs, named through `labels.parquet`, map to top-level genres in `pipeline/config/genres.yaml`; instance-of classes (`class_qids`) add "animation", which most animated films carry only as a class. This feeds the genre-coherence eval and the genre feature block.
+- **Series groups:** `similarity/series.py` joins films into one group per franchise through every P179 series, each series' parent series (`raw/series.parquet`) and P155/P156 sequel links. It skips Wikimedia list articles ("list of Pixar films") and the studio catalogues in `weights.yaml` `similars.series_ignore`. Films in one group are excluded from each other's similars.
 
 ## Rerunning
 
@@ -79,4 +82,4 @@ People, genres, countries and series are stored as QIDs. `raw/labels.parquet` ma
 | `--force --stage <name>` | Rebuilds that stage from the HTTP cache, with no network calls |
 | `--force --refresh` | Fetches everything again (manual refresh) |
 
-`--stage` can be repeated. Stages: `candidates`, `pageviews` (2a and 2b), `wikidata` (details and labels), `wikipedia`, `catalog`.
+`--stage` can be repeated. Stages: `candidates`, `pageviews` (2a and 2b), `wikidata` (details, labels and series items), `wikipedia`, `catalog`.

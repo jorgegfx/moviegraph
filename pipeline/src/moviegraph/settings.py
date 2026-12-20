@@ -15,6 +15,10 @@ DATA = REPO / "data"  # git-ignored
 RAW = DATA / "raw"
 CATALOG = DATA / "catalog"
 CACHE = DATA / "cache"
+FEATURES = DATA / "features"   # one Parquet per feature block: qid + vector
+SIMILARS = DATA / "similars"   # one Parquet per weights variant
+EVALS = DATA / "evals"         # MovieLens join and co-like counts (local only, never published)
+RUNS = DATA / "runs"           # local run registry: one folder per run
 
 
 def load_config(name: str) -> dict[str, Any]:

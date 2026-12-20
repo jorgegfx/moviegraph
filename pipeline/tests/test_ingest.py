@@ -83,7 +83,7 @@ def _claim(value, rank="normal"):
 def test_parse_entity_keeps_cast_order_and_skips_deprecated():
     entity = {
         "id": "Q1",
-        "labels": {"en": {"value": "Heat"}},
+        "labels": {"mul": {"value": "Heat"}},
         "claims": {
             "P577": [_claim({"time": "+1995-12-15T00:00:00Z"}), _claim({"time": "+1996-02-01T00:00:00Z"})],
             "P161": [_claim({"id": f"Q{i}"}) for i in range(10, 17)],
@@ -91,13 +91,17 @@ def test_parse_entity_keeps_cast_order_and_skips_deprecated():
             "P2047": [_claim({"amount": "+170", "unit": "http://www.wikidata.org/entity/Q7727"})],
             "P345": [_claim("tt0113277")],
             "P179": [],
+            "P156": [_claim({"id": "Q5"})],
+            "P31": [_claim({"id": "Q11424"}), _claim({"id": "Q24869"})],
         },
     }
     row = wikidata.parse_entity(entity, cast_top_n=5)
+    assert row["class_qids"] == ["Q11424", "Q24869"]
     assert row["title"] == "Heat" and row["year"] == 1995
     assert row["cast_qids"] == ["Q10", "Q11", "Q12", "Q13", "Q14"]
     assert row["director_qids"] == ["Q99"]
-    assert row["runtime_min"] == 170.0 and row["imdb_id"] == "tt0113277" and row["series_qid"] is None
+    assert row["runtime_min"] == 170.0 and row["imdb_id"] == "tt0113277"
+    assert row["series_qids"] == [] and row["sequel_qids"] == ["Q5"]
 
 
 def test_match_title_exact_prefix_and_accents():
@@ -159,3 +163,35 @@ def test_released_filter():
     df = pl.DataFrame({"year": [1999, None, date.today().year, date.today().year + 1]})
     assert df.filter(released({"require_release_year": True}))["year"].to_list() == [1999, date.today().year]
     assert df.filter(released({})).height == 4
+
+
+def test_truncated_json_is_retried_and_not_cached(tmp_path, monkeypatch):
+    import httpx
+
+    from moviegraph import fetch
+
+    replies = [b'{"results": {"bindings": [{"a": 1}, {', b'{"ok": true}']
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=replies.pop(0)))
+    client = fetch.CachedClient("test", tmp_path / "http.db", max_retries=2)
+    client._http = httpx.Client(transport=transport)
+    monkeypatch.setattr(fetch.time, "sleep", lambda s: None)
+    assert client.post_json("https://example.org/sparql", data={"q": "x"}) == (200, {"ok": True})
+    assert client.retries == 1
+
+
+def test_candidates_merges_partitions_once_per_film():
+    class SparqlClient:
+        def __init__(self):
+            self.queries = []
+
+        def post_json(self, url, data):
+            self.queries.append(data["query"])
+            digit = data["query"].split('STRENDS(STR(?film), "')[1][0]
+            bindings = [{"film": {"value": "http://www.wikidata.org/entity/Q1" + digit},
+                         "title": {"value": "Film " + digit}, "sitelinks": {"value": "3"}}]
+            return 200, {"results": {"bindings": bindings}}
+
+    client = SparqlClient()
+    rows = wikidata.candidates(client, ["Q11424", "Q20650540"])
+    assert len(client.queries) == 20
+    assert sorted(r["qid"] for r in rows) == [f"Q1{d}" for d in range(10)]

@@ -1,0 +1,71 @@
+import numpy as np
+import polars as pl
+import pytest
+
+from moviegraph.features.combine import combine
+from moviegraph.similarity.knn import top_k
+
+
+def _blocks(rng, n, dims):
+    qids = [f"Q{i}" for i in range(n)]
+    return qids, {name: pl.DataFrame({"qid": qids, "vector": rng.normal(size=(n, d)).astype(np.float32)})
+                  for name, d in dims.items()}
+
+
+def test_combined_dot_is_weighted_sum_of_block_cosines():
+    rng = np.random.default_rng(0)
+    qids, blocks = _blocks(rng, 6, {"plot": 8, "genre": 3})
+    c = combine(qids, blocks, {"plot": 0.75, "genre": 0.25})
+    assert np.allclose(np.linalg.norm(c.vectors, axis=1), 1, atol=1e-5)
+    cos = {n: c.blocks[n][0] @ c.blocks[n][1] for n in c.blocks}
+    assert c.vectors[0] @ c.vectors[1] == pytest.approx(0.75 * cos["plot"] + 0.25 * cos["genre"], abs=1e-5)
+
+
+def test_missing_block_redistributes_weight():
+    rng = np.random.default_rng(1)
+    qids, blocks = _blocks(rng, 4, {"plot": 8, "genre": 3})
+    blocks["genre"] = blocks["genre"].filter(pl.col("qid") != "Q0")
+    c = combine(qids, blocks, {"plot": 0.75, "genre": 0.25})
+    assert c.weights[0].tolist() == pytest.approx([1.0, 0.0])
+    assert np.linalg.norm(c.vectors[0]) == pytest.approx(1.0, abs=1e-5)
+
+
+def test_top_k_excludes_self_and_same_series_and_ranks_by_score():
+    qids = ["Q0", "Q1", "Q2", "Q3"]
+    vecs = np.array([[1, 0], [0.99, 0.14], [0.9, 0.44], [0, 1]], dtype=np.float32)
+    c = combine(qids, {"plot": pl.DataFrame({"qid": qids, "vector": vecs})}, {"plot": 1.0})
+    df = top_k(c, series=["S", "S", None, None], k=3)
+    q0 = df.filter(pl.col("qid") == "Q0").sort("rank")
+    assert q0["similar_qid"].to_list() == ["Q2", "Q3"]  # Q1 is the same series, Q0 itself is out
+    assert q0["rank"].to_list() == [1, 2]
+    assert q0["score"].to_list() == pytest.approx(q0["bs_plot"].to_list(), abs=1e-6)
+    assert df.filter(pl.col("qid") == "Q2").height == 3
+
+
+def test_series_groups_skip_lists_and_follow_parents_and_sequels():
+    from moviegraph.similarity.series import LIST_ARTICLE, groups
+
+    films = pl.DataFrame({
+        "qid": ["toy1", "toy4", "up", "br", "br2049", "sw", "rogue", "solo"],
+        "series_qids": [["pixarlist", "toyS"], ["toyS"], ["pixarlist"], [], [], ["swS"], ["swAnth"], []],
+        "sequel_qids": [[], [], [], ["br2049"], ["br"], [], [], ["missing"]],
+    })
+    info = pl.DataFrame({
+        "qid": ["pixarlist", "toyS", "swS", "swAnth"],
+        "class_qids": [[LIST_ARTICLE], ["film series"], ["film series"], ["film series"]],
+        "parent_qids": [[], [], [], ["swS"]],
+    })
+    g = dict(zip(films["qid"], groups(films, info)))
+    assert g["toy1"] == g["toy4"] is not None
+    assert g["up"] is None and g["solo"] is None
+    assert g["br"] == g["br2049"] is not None and g["br"] != g["toy1"]
+    assert g["sw"] == g["rogue"] is not None
+
+
+def test_series_groups_ignore_studio_catalogues():
+    from moviegraph.similarity.series import groups
+
+    films = pl.DataFrame({"qid": ["zoo", "moana"], "series_qids": [["wdas"], ["wdas"]], "sequel_qids": [[], []]})
+    g = groups(films, None)
+    assert g[0] == g[1] is not None
+    assert groups(films, None, ignore={"wdas"}) == [None, None]

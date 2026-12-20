@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-MovieGraph: an offline Python pipeline turns Wikidata + Wikipedia into similar-movie lists, clusters, a graph and LLM-written reasons; a thin Next.js site serves the precomputed results. [docs/spec.md](docs/spec.md) is the source of truth: data model, eval thresholds, the seven milestones, and the dated decisions under "Milestones and decisions" (read that list before changing scope, models, ranking or refresh). Read the relevant section before implementing a step. Most pipeline modules are still `NotImplementedError` stubs whose docstrings name their job; the real code so far is the prompt loader, the work queue, the Ollama client and the eval gate.
+MovieGraph: an offline Python pipeline turns Wikidata + Wikipedia into similar-movie lists, clusters, a graph and LLM-written reasons; a thin Next.js site serves the precomputed results. [docs/spec.md](docs/spec.md) is the source of truth: data model, eval thresholds, the seven milestones, and the dated decisions under "Milestones and decisions" (read that list before changing scope, models, ranking or refresh). Read the relevant section before implementing a step. Pipeline modules not yet built are `NotImplementedError` stubs whose docstrings name their job; the real code so far is ingest, the plot feature block, combine, exact kNN with series grouping, the offline evals (`pipeline/evals/`: MovieLens co-rating, genre coherence, coverage, spot-check) with a local run registry (`data/runs/`), the prompt loader, the work queue, the Ollama client and the eval gate.
 
 [docs/journal.md](docs/journal.md) tracks where the project is on the plan. Read it at the start of a session. Keep it updated as work happens: when a checklist item or step changes state, a decision is made, or an exit check passes or fails, update the Status table and add a dated log entry (newest first). Link to the spec instead of copying it.
 
@@ -14,8 +14,9 @@ Pipeline (run from `pipeline/`, needs `uv`; copy `.env.example` to `.env` at the
 uv sync --extra dev
 uv run pytest -q                                   # all tests (same as `make test`)
 uv run pytest tests/test_prompts.py::test_render_and_missing_input -q   # one test
-uv run ruff check src tests                        # lint (CI runs this)
+uv run ruff check src tests evals                  # lint (CI runs this)
 uv run moviegraph prompts                          # load + validate every prompt file (CI runs this)
+uv run moviegraph features && uv run moviegraph similars && uv run moviegraph evals   # baseline + scores (--variant X)
 make reasons HOURS=1.5                             # resumable LLM session; needs Ollama running
 ```
 

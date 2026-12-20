@@ -4,13 +4,13 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current:** Step 1 (data and baseline), in progress: first full ingest done (config v2); rebuild with config v3 pending.
-**Next:** rebuild with config v3 (`uv run moviegraph ingest --force`, ~30–60 min); check the spot-check fills; then the MovieLens join and eval harness.
+**Current:** Step 1 done (milestone 1 exit check passed 2026-12-20). Step 2 (feature engineering) not started.
+**Next:** step 2: the remaining six blocks of variant A (genre, themes, director, writer style, cast, era), with themes via the LLM queue on Ollama; the 500-item benchmark to pick the model; writer-style coverage. Exit check: co-rating agreement beats the baseline's 2.58×.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
 | 0. Setup | Before milestone 1 | Done | Spec decisions, GPU, MovieLens 25M, spot-check list |
-| 1. Data and baseline | 1 | In progress | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
+| 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
 | 2. Feature engineering | 2 | Not started | Connects the LLM queue to Ollama and runs the 500-item benchmark; measures writer-style coverage |
 | 3. LLM embeddings | 3 | Not started | Variants A, B and C scored |
 | 4. Groups | 4 | Not started | |
@@ -25,7 +25,47 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Download MovieLens into `data/` and pin the version
 - [x] Write the fixed 50-title spot-check list (`pipeline/evals/datasets/spotcheck_50.csv`)
 
+### Step 1 checklist
+
+- [x] Ingest (first full run, config v2)
+- [x] Full rebuild with ingest v4 (anime and silent classes, release-year filter, mul labels, series links)
+- [x] MovieLens join (QID → movieId via IMDb ID)
+- [x] Genre mapping (`config/genres.yaml` v1)
+- [x] Plot-only baseline: `features` → `similars` (exact top-50, series excluded)
+- [x] Eval harness: co-rating agreement, genre coherence, coverage, spot-check report
+- [x] Local run registry (`data/runs/<run_id>/run.json`, `moviegraph runs`)
+- [x] Spot-check reviewed by eye on the rebuilt catalog (exit check)
+
 ## Log
+
+### 2026-12-20 (step 1 done)
+
+- The user reviewed the spot-check of run `20261220-103623-plot_only` and judged it OK: milestone 1's exit check passes. Baseline for milestone 2: co-rating 2.58× random, genre coherence 0.801.
+
+### 2026-12-20 (step 1: v4 catalog and baseline)
+
+- 08:38 full rebuild (ingest v4) from the user's terminal finished: 18,685 requests, 0 retries, 0 warnings. 10,000 films; reception ≥ 100 words 85%; IMDb ID 9,998; 1,379 in a series; spot-check 50/50 QIDs known. 97 anime films now in the catalog; the silent-film class added none to the top 10k. 3 titles keep a "(film)" suffix (no label on Wikidata).
+- Spot-check found one more studio catalogue modelled as a series, "Studio Ghibli Feature Films" (Q104830727), which kept all 23 Ghibli films out of each other's lists; added to `series_ignore`. Spirited Away now lists Ponyo.
+- Baseline on the v4 catalog (run `20261220-103623-plot_only`): co-rating 2.58× random (FAIL), genre coherence 0.801 (PASS), coverage 1.00 (PASS); 7,110 films matched in MovieLens. Series groups: 1,847 films in 588 groups. Akira → Ghost in the Shell 2, Jin-Roh, Metropolis (2001).
+
+### 2026-12-20 (step 1: candidates query fix)
+
+- 08:32 full rebuild (ingest v4) failed on its first request: the candidates SPARQL query returned a 200 whose JSON broke off at 55 MB, about 60 s in (the query service's limit; it appends its timeout error to the partial body). The "film" class alone now outruns the limit (46 MB in 61 s), though the same query passed on 2026-12-19.
+- Fixes: one query per film class and last QID digit (60 queries, the largest ~16 s), merged by QID; the HTTP client retries a 200 whose body isn't valid JSON and never caches it.
+- `--stage candidates --force` run here: 60 requests in 93 s, 0 retries, 166,201 candidates (v2: 164,605). Akira and Spirited Away are now candidates. The full rebuild reads these from the cache.
+
+### 2026-12-20 (step 1: baseline and eval harness)
+
+- torch was the CPU build. `pyproject.toml` now takes torch from the PyTorch cu132 index on Windows only (driver supports CUDA 13.5; Linux CI keeps PyPI). bge-base embeds the 10k plots in 2 min on the RTX 5060 Ti.
+- New commands: `moviegraph features`, `similars`, `evals`, `runs`. A `plot_only` variant (plot block, bge-base, weight 1.0) is the milestone 1 baseline and the `active_variant` for now (`weights.yaml` v2). Blocks are stored per variant (`data/features/<variant>/`); embeddings are cached by text hash (`data/cache/embeddings/`).
+- Eval package `pipeline/evals/` is now installed next to `moviegraph` and linted in CI. Co-rating agreement, as implemented: mean Jaccard of the ≥ 4-rating user sets over top-10 pairs, divided by the same for random pairs from the same sources. The spec leaves the pair score open, and "any user rated both ≥ 4" saturates on 25M ratings. Co-like counts are cached in `data/evals/`; the first count takes ~15 s.
+- `config/genres.yaml` v1: every genre on ≥ 10 films mapped to the 21 top-level genres (combined genres map to both); anime and animated-film classes (P31) map to animation. 9,634 of 10,000 films get a genre.
+- Spot-check found two ingest bugs, fixed in ingest v4 (code; config `version: 4`):
+  - Many Wikidata items now have only a `mul` label, so 526 titles fell back to the article name ("Hamnet (film)"). Requests now ask for `en|mul`; 3 such titles remain.
+  - Same-series films leaked into similars (Toy Story 4, Blade Runner 2049, Red Dragon): Toy Story's first P179 is "list of Pixar films", and Blade Runner has only P155/P156. Films now keep every P179 (`series_qids`) and sequel links (`sequel_qids`); `raw/series.parquet` adds each series' class and parent. `similarity/series.py` groups by connected component, skipping list articles and five studio catalogues listed in `weights.yaml` `similars.series_ignore` (Walt Disney Animation, DreamWorks Animation, DC Universe Animated Original Movies, Disney Renaissance, Family Classics). Result: 1,840 films in 588 groups; the largest are Marvel (61, includes Sony Spider-Man and Fox X-Men) and DC (54, includes the Lego films via Lego Batman), kept as franchises.
+- P31 classes (`class_qids`) are now kept too, for the animation genre.
+- `--stage wikidata --stage catalog --force` was run here (6 min, 750 requests, 0 retries), so the full rebuild reuses those responses. Candidates are still v2, so Akira and Spirited Away are still missing.
+- Baseline (`plot_only`, run `20261220-083039-plot_only`): co-rating 2.60× random (FAIL, needs 3×), genre coherence 0.801 (PASS), coverage 1.00 (PASS); 7,118 films matched in MovieLens. This is the milestone 1 number milestone 2 must beat. Spot-check by eye: franchise leaks gone; lists are plot-driven (Jaws → shark films, Seven Samurai → Kurosawa) with misses where plots differ in tone (Mad Max: Fury Road → Beavis and Butt-Head Do America).
 
 ### 2026-12-19 (step 1: first ingest run)
 

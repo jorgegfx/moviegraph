@@ -54,7 +54,54 @@ def ingest(
     catalog.run(stage or None, force=force, refresh=refresh)
 
 
-for name in ["features", "similars", "clusters", "graph", "evals", "publish"]:
+Variant = Annotated[str | None, typer.Option(help="Variant in config/weights.yaml (default: active_variant).")]
+
+
+def _logged(step: str) -> None:
+    from .logs import setup
+
+    setup(step)
+
+
+@app.command()
+def features(variant: Variant = None) -> None:
+    """Build the variant's feature blocks -> data/features/<variant>/<block>.parquet."""
+    from .features import blocks
+
+    _logged("features")
+    blocks.run(variant)
+
+
+@app.command()
+def similars(variant: Variant = None) -> None:
+    """Exact cosine kNN over the combined vectors -> data/similars/<variant>.parquet (top 50 per movie)."""
+    from .similarity import knn
+
+    _logged("similars")
+    knn.run(variant)
+
+
+@app.command()
+def evals(variant: Variant = None) -> None:
+    """Score a variant's similars (co-rating, genre coherence, coverage), write the spot-check, record the run."""
+    from evals import run as evals_run
+
+    _logged("evals")
+    evals_run.run(variant)
+
+
+@app.command()
+def runs() -> None:
+    """List recorded runs (data/runs/) with their main scores."""
+    from .publish.run_registry import runs as all_runs
+
+    keys = ["co_rating_vs_random", "genre_coherence", "coverage"]
+    for r in all_runs():
+        s = r["eval_scores"]
+        typer.echo(f"{r['run_id']:34} movies={r['movie_count']:<6} " + "  ".join(f"{k}={s.get(k)}" for k in keys))
+
+
+for name in ["clusters", "graph", "publish"]:
     def _cmd(name: str = name) -> None:
         raise NotImplementedError(f"'{name}' is not implemented yet; see docs/spec.md milestones")
     app.command(name=name)(_cmd)

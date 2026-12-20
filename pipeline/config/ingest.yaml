@@ -1,4 +1,5 @@
-version: 3                       # bump on any change; recorded in pipeline_runs
+version: 4                       # bump on any change; recorded in pipeline_runs
+# v4 (code): en|mul labels, P31 classes, all P179 series + P155/P156 sequels, raw/series.parquet
 
 # Wikidata classes that count as a film (instance of, P31; subclasses are not followed, so list each one).
 # Left out on purpose: television film, short film, video album, film project.

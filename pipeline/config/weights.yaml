@@ -1,7 +1,10 @@
-version: 1                     # bump on any change; recorded in pipeline_runs
-active_variant: hand_built     # hand_built | llm_embedding | hybrid
+version: 2                     # bump on any change; recorded in pipeline_runs
+active_variant: plot_only      # plot_only | hand_built | llm_embedding | hybrid
 
 variants:
+  plot_only:                   # milestone 1 baseline: plot embedding alone
+    blocks:
+      plot:         { weight: 1.00, model: bge_base }
   hand_built:                  # A: seven weighted blocks
     blocks:
       plot:         { weight: 0.40, model: bge_base }
@@ -29,6 +32,13 @@ similars:
   shown: 20
   rerank: { enabled: false, cosine: 0.9, popularity: 0.1 }   # v1: off, score = cosine; popularity = log(pageviews)
   exclude_same_series: true
+  series_ignore:               # Wikidata "series" that are studio catalogues, not franchises (checked 2026-12-20)
+    Q56070713: Walt Disney Animation Studios feature film
+    Q26196748: DreamWorks Animation feature films
+    Q2405799: DC Universe Animated Original Movies
+    Q906232: Disney Renaissance
+    Q5433076: Family Classics
+    Q104830727: Studio Ghibli Feature Films
 
 reasons:
   llm_top_n: 5

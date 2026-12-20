@@ -83,13 +83,17 @@ def _run(cfg: dict, wanted: set[str], force: bool, client: CachedClient, workers
         client, ranked["qid"].to_list(), workers["wikidata_workers"], cfg["cast_top_n"])))
 
     def build_labels() -> pl.DataFrame:
-        cols = ["genre_qids", "director_qids", "writer_qids", "cast_qids", "country_qids"]
+        cols = ["class_qids", "genre_qids", "director_qids", "writer_qids", "cast_qids", "country_qids"]
         qids = {q for c in cols for row in details[c].to_list() for q in row}
-        qids |= {q for q in details["series_qid"].to_list() if q}
+        qids |= {q for row in details["series_qids"].to_list() for q in row}
         return pl.DataFrame(wikidata.labels(client, sorted(qids), workers["wikidata_workers"]),
                             schema={"qid": pl.Utf8, "label": pl.Utf8})
 
     _stage(RAW / "labels.parquet", need("wikidata"), build_labels)
+    _stage(RAW / "series.parquet", need("wikidata"), lambda: pl.DataFrame(
+        wikidata.series_info(client, sorted({q for row in details["series_qids"].to_list() for q in row}),
+                             workers["wikidata_workers"]),
+        schema={"qid": pl.Utf8, "class_qids": pl.List(pl.Utf8), "parent_qids": pl.List(pl.Utf8)}))
 
     text = _stage(RAW / "wikipedia.parquet", need("wikipedia"), lambda: pl.DataFrame(wikipedia.fetch(
         client, ranked["wikipedia_title"].to_list(), workers["wikipedia_workers"], cfg["reception_max_words"])))
@@ -149,7 +153,7 @@ def report(ranked, details, text, films, cfg) -> None:
         log.info(f"lowest pageviews kept:      {films['pageviews'].min():,}")
         log.info(f"reception >= {cfg['reception_min_words']} words:     {films['has_reception'].sum()} ({films['has_reception'].mean():.0%})  -> search coverage")
         log.info(f"with IMDb ID:               {films['imdb_id'].is_not_null().sum()}  -> MovieLens join")
-        log.info(f"in a film series:           {films['series_qid'].is_not_null().sum()}")
+        log.info(f"in a film series:           {(films['series_qids'].list.len() > 0).sum()}")
         log.info(f"no director / writer / cast: {(films['director_qids'].list.len() == 0).sum()} / "
               f"{(films['writer_qids'].list.len() == 0).sum()} / {(films['cast_qids'].list.len() == 0).sum()}")
         log.info(f"years:                      {films['year'].min()}-{films['year'].max()}")

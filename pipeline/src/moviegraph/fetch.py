@@ -96,7 +96,16 @@ class CachedClient:
                 log.error("%s %s: HTTP %s %s", method, short, resp.status_code, resp.text[:200])
                 resp.raise_for_status()
                 raise httpx.HTTPStatusError(f"unexpected status {resp.status_code}", request=resp.request, response=resp)
-            body = resp.json() if resp.content else None
+            try:
+                body = resp.json() if resp.content else None
+            except json.JSONDecodeError as exc:
+                # A 200 cut off mid-stream (the query service appends its timeout error to the partial JSON).
+                if attempt == self.max_retries:
+                    raise RuntimeError(f"{method} {short}: invalid JSON after {attempt + 1} tries "
+                                       f"({len(resp.content):,} bytes): {exc}") from exc
+                self._retry(f"{method} {short}: invalid JSON ({len(resp.content):,} bytes)", attempt, delay)
+                delay *= 2
+                continue
             if isinstance(body, dict) and body.get("error", {}).get("code") == "maxlag":
                 if attempt == self.max_retries:
                     return resp.status_code, body  # not cached, so a rerun tries again

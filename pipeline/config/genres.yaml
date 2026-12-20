@@ -1,9 +1,148 @@
-# Wikidata genre QID -> top-level genre (~25). Fill in during milestone 1.
-# Example:
-# Q130232: drama          # drama film
-# Q188473: action         # action film
-# Q471839: science fiction
+# Wikidata genre QID (P136) -> top-level genres. Used by the genre block and the genre-coherence eval.
+# A value is one top-level genre or a list of them. Genres not listed are ignored (LGBTQ-related, independent,
+# Christmas, teen, ... describe audience or production, not genre). Covers every genre on >= 10 catalog films
+# (2026-12-20, config v2 catalog); rarer genres are left out.
+version: 1
+
 top_level: [action, adventure, animation, biography, comedy, crime, documentary, drama,
             family, fantasy, film noir, history, horror, musical, mystery, romance,
             science fiction, sport, thriller, war, western]
-mapping: {}
+
+# Instance-of classes (P31) that imply a genre. Most animated films carry animation only as a class.
+classes:
+  Q202866: animation          # animated film
+  Q29168811: animation        # animated feature film
+  Q20650540: animation        # anime film
+
+mapping:
+  Q130232: drama              # drama film
+  Q188473: action             # action film
+  Q157443: comedy             # comedy film
+  Q2484376: thriller          # thriller film
+  Q200092: horror             # horror film
+  Q471839: science fiction    # science fiction film
+  Q157394: fantasy            # fantasy film
+  Q959790: crime              # crime film
+  Q319221: adventure          # adventure film
+  Q1054574: romance           # romance film
+  Q859369: [comedy, drama]    # comedy drama
+  Q1200678: mystery           # mystery film
+  Q645928: biography          # biographical film
+  Q842256: musical            # musical film
+  Q118612349: [romance, comedy]  # romantic comedy film
+  Q860626: [romance, comedy]  # romantic comedy
+  Q369747: war                # war film
+  Q102429885: drama           # coming-of-age film
+  Q1361932: family            # family film
+  Q663106: comedy             # buddy film
+  Q19367312: [crime, thriller]   # crime thriller film
+  Q2143665: family            # children's film
+  Q17013749: history          # historical film
+  Q1535153: [action, fantasy] # superhero film
+  Q20443008: science fiction  # dystopian film
+  Q853630: horror             # slasher film
+  Q2421031: [film noir, crime]   # neo-noir
+  Q2297927: [action, thriller]   # spy film
+  Q224700: [comedy, horror]   # comedy horror
+  Q2678111: [action, comedy]  # action comedy film
+  Q172980: western            # Western film
+  Q496523: crime              # heist film
+  Q11304653: thriller         # suspense film
+  Q5778924: comedy            # black comedy film
+  Q1342372: horror            # monster film
+  Q109733304: thriller        # psychological thriller film
+  Q31888058: horror           # ghost film
+  Q1341051: science fiction   # post-apocalyptic film
+  Q113485322: [crime, drama]  # crime drama film
+  Q3990883: [action, thriller]   # action thriller
+  Q1919632: drama             # melodrama
+  Q2973181: science fiction   # speculative fiction film
+  Q1033891: action            # martial arts film
+  Q846544: action             # disaster film
+  Q1339864: sport             # sport film
+  Q43911809: horror           # supernatural horror film
+  Q10663882: [science fiction, horror]  # science fiction horror film
+  Q63214877: drama            # psychological drama film
+  Q2137852: horror            # vampire film
+  Q185867: film noir          # film noir
+  Q586250: [crime, drama]     # prison film
+  Q909586: horror             # splatter film
+  Q3072049: horror            # zombie film
+  Q652256: [adventure, history]  # epic film
+  Q109629396: horror          # psychological horror film
+  Q622548: comedy             # parody film
+  Q15898171: [adventure, thriller]  # survival film
+  Q104765957: science fiction # time-travel film
+  Q109733333: thriller        # political thriller film
+  Q3072039: [crime, drama]    # trial film
+  Q2642760: [action, crime]   # vigilante film
+  Q4984974: [action, comedy, crime]  # buddy cop film
+  Q93204: documentary         # documentary film
+  Q590103: thriller           # psychological thriller
+  Q2439025: thriller          # erotic thriller
+  Q761469: [science fiction, comedy]  # science fiction comedy
+  Q5897543: [crime, drama]    # hood film
+  Q108466999: [comedy, horror]   # comedy horror film
+  Q25533274: [crime, mystery] # detective film
+  Q20656232: [science fiction, action]  # science fiction action film
+  Q628165: adventure          # road movie
+  Q3272147: horror            # found footage film
+  Q3634883: fantasy           # supernatural film
+  Q7444356: crime             # gangster film
+  Q174526: science fiction    # cyberpunk
+  Q1433443: [adventure, history]  # sword-and-sandal film
+  Q604725: horror             # psychological horror fiction
+  Q1957385: fantasy           # cinematic fairy tale
+  Q1776156: action            # girls with guns
+  Q7168625: [history, drama]  # historical drama
+  Q895583: sport              # boxing film
+  Q2254193: thriller          # rape and revenge film
+  Q108084492: science fiction # arthouse science fiction film
+  Q3327002: history           # medieval film
+  Q22981906: adventure        # treasure hunt film
+  Q116514801: [history, drama]   # historical drama film
+  Q111278985: sport           # American football film
+  Q47009776: science fiction  # apocalyptic film
+  Q5258881: horror            # werewolf film
+  Q222639: adventure          # swashbuckler film
+  Q16950433: [comedy, thriller]  # comedy thriller
+  Q1788980: [crime, comedy]   # crime comedy film
+  Q542475: [history, drama]   # period drama film
+  Q102260466: horror          # body horror film
+  Q2096633: adventure         # pirate film
+  Q1077883: science fiction   # biopunk
+  Q138603203: comedy          # satirical film
+  Q18355406: horror           # satanic film
+  Q130130466: fantasy         # sword and sorcery film
+  Q1065444: [science fiction, action]  # kaiju
+  Q3745429: action            # ninja film
+  Q117536422: [romance, drama]   # romantic drama film
+  Q622370: documentary        # docudrama
+  Q102706436: fantasy         # magic realist film
+  Q2447078: science fiction   # alien invasion
+  Q192881: [comedy, drama]    # tragicomedy
+  Q202866: animation          # animated film
+  Q580850: [thriller, science fiction]  # techno-thriller
+  Q3028680: [action, musical] # Masala film
+  Q2101714: crime             # police film
+  Q5769663: horror            # Gothic film
+  Q53094: comedy              # black comedy
+  Q883179: [action, crime]    # blaxploitation film
+  Q248583: comedy             # screwball comedy film
+  Q794912: fantasy            # dark fantasy
+  Q141819660: sport           # basketball film
+  Q459435: comedy             # mockumentary
+  Q114413232: horror          # gothic horror film
+  Q109733630: crime           # police procedural film
+  Q138831212: animation       # adult animated film
+  Q109626272: horror          # natural horror film
+  Q3076696: sport             # association football film
+  Q2991560: comedy            # sex comedy
+  Q1747837: [comedy, horror]  # zombie comedy
+  Q624771: comedy             # slapstick
+  Q21010853: drama            # drama fiction
+  Q78528852: western          # contemporary Western film
+  Q3038946: [romance, drama]  # romantic drama
+  Q7362831: [romance, thriller]  # romantic thriller
+  Q468478: [science fiction, adventure]  # space opera
+  Q116456802: [war, drama]    # war drama
