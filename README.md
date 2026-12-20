@@ -20,7 +20,7 @@ Built on open data (Wikidata + Wikipedia) and open models running on a single lo
 | `pipeline/src/moviegraph/llm/prompts/` | Every prompt, one versioned file each |
 | `web/` | Next.js site on Vercel; Node only serves static JSON and one search route |
 | `contracts/` | SQL schema and JSON Schemas shared by both sides |
-| `docs/` | Spec, decision records, [journal](docs/journal.md), [LLM benchmarks](docs/benchmarks.md), [LLM findings](docs/llm-findings.md) (research record), [eval runs](docs/eval-runs.md), write-up |
+| `docs/` | Spec, decision records, [pipeline overview](docs/pipeline.md), [journal](docs/journal.md), [LLM benchmarks](docs/benchmarks.md), [LLM findings](docs/llm-findings.md) (research record), [eval runs](docs/eval-runs.md), write-up |
 
 ## Running the pipeline
 

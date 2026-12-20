@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 736" width="760" height="736" role="img" aria-label="Everything is computed offline; the site only reads the published files" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
+  <!-- Source of the diagram in docs/pipeline.md. Edit labels here; keep the colors fixed (white background for GitHub dark mode). -->
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#a3a394"/>
+    </marker>
+  </defs>
+  <rect width="760" height="736" fill="#ffffff"/>
+  <text x="24" y="30" font-size="15" font-weight="600" fill="#1f1f1f">Everything is computed offline; the site only reads the published files</text>
+
+  <!-- zones -->
+  <rect x="24" y="112" width="712" height="212" rx="8" fill="#f1f0ec" stroke="#e2e1da"/>
+  <text x="720" y="134" text-anchor="end" font-weight="600" fill="#5f5f5f">Local machine, offline</text>
+  <rect x="24" y="360" width="712" height="112" rx="8" fill="#f1f0ec" stroke="#e2e1da"/>
+  <text x="720" y="384" text-anchor="end" font-weight="600" fill="#5f5f5f">Cloud, per run_id</text>
+  <rect x="24" y="508" width="712" height="112" rx="8" fill="#f1f0ec" stroke="#e2e1da"/>
+  <text x="720" y="532" text-anchor="end" font-weight="600" fill="#5f5f5f">Vercel, Next.js</text>
+
+  <!-- connectors -->
+  <g fill="none" stroke="#a3a394" stroke-width="1.25">
+    <path d="M88 92V152" marker-end="url(#arrow)"/>
+    <path d="M152 180H170" marker-end="url(#arrow)"/>
+    <path d="M298 180H316" marker-end="url(#arrow)"/>
+    <path d="M444 180H462" marker-end="url(#arrow)"/>
+    <path d="M590 180H608" marker-end="url(#arrow)"/>
+    <path d="M234 248V208" marker-end="url(#arrow)"/>
+    <path d="M380 248V208" marker-end="url(#arrow)"/>
+    <path d="M526 248V208" marker-end="url(#arrow)"/>
+    <path d="M672 208V342H234V400" marker-end="url(#arrow)"/>
+    <path d="M526 342V400" marker-end="url(#arrow)"/>
+    <path d="M234 456V548" marker-end="url(#arrow)"/>
+    <path d="M526 456V548" marker-end="url(#arrow)"/>
+    <path d="M234 604V684H260" marker-end="url(#arrow)"/>
+    <path d="M526 604V684H500" marker-end="url(#arrow)"/>
+  </g>
+
+  <g stroke="#a3a394" stroke-width="1.25" fill="#ffffff">
+    <rect x="24" y="52" width="180" height="40" rx="8"/>
+    <rect x="24" y="152" width="128" height="56" rx="8"/>
+    <rect x="170" y="152" width="128" height="56" rx="8"/>
+    <rect x="316" y="152" width="128" height="56" rx="8"/>
+    <rect x="462" y="152" width="128" height="56" rx="8"/>
+    <rect x="160" y="248" width="440" height="56" rx="8"/>
+    <rect x="134" y="400" width="200" height="56" rx="8"/>
+    <rect x="426" y="400" width="200" height="56" rx="8"/>
+    <rect x="134" y="548" width="200" height="56" rx="8"/>
+    <rect x="426" y="548" width="200" height="56" rx="8"/>
+    <rect x="260" y="656" width="240" height="56" rx="8"/>
+  </g>
+  <!-- the eval gate, highlighted -->
+  <rect x="608" y="152" width="128" height="56" rx="8" fill="#dbe7f7" stroke="#2f7de1" stroke-width="2"/>
+
+  <g text-anchor="middle" font-weight="600" fill="#1f1f1f">
+    <text x="114" y="76">Wikidata + Wikipedia</text>
+    <text x="88" y="176">Ingest</text>
+    <text x="234" y="176">Features</text>
+    <text x="380" y="176">Similarity</text>
+    <text x="526" y="176">Clusters</text>
+    <text x="672" y="176">Eval gate</text>
+    <text x="380" y="272">Local LLM work queue (Ollama)</text>
+    <text x="234" y="424">Neon Postgres</text>
+    <text x="526" y="424">Cloudflare R2</text>
+    <text x="234" y="572">Search API route</text>
+    <text x="526" y="572">Pages</text>
+    <text x="380" y="680">Browser</text>
+  </g>
+  <g text-anchor="middle" font-size="11.5" fill="#5f5f5f">
+    <text x="88" y="194">10k-film catalog</text>
+    <text x="234" y="194">weighted vectors</text>
+    <text x="380" y="194">50 per film</text>
+    <text x="526" y="194">map and graph</text>
+    <text x="672" y="194">pass or stop</text>
+    <text x="380" y="290">themes and summaries, reasons, cluster names</text>
+    <text x="234" y="442">tables + pgvector</text>
+    <text x="526" y="442">static JSON files</text>
+    <text x="234" y="590">embed query, top 50 docs</text>
+    <text x="526" y="590">movie, cluster, graph</text>
+    <text x="380" y="698">sliders re-rank 50 candidates</text>
+  </g>
+  <g font-size="11.5" fill="#5f5f5f">
+    <text x="682" y="268">publish</text>
+    <text x="682" y="284">if passed</text>
+    <text x="242" y="494">pgvector query</text>
+    <text x="534" y="494">fetch JSON</text>
+  </g>
+</svg>

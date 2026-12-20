@@ -57,6 +57,10 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Log
 
+### 2026-12-20 (pipeline overview doc)
+
+- New [pipeline.md](pipeline.md) explains every stage from ingest to the Next.js site, with a diagram ([img/pipeline.svg](img/pipeline.svg)) and a table of what is built and what is still a stub. Linked from `CLAUDE.md` and README.
+
 ### 2026-12-20 (all benchmarks documented)
 
 - The user asked for every benchmark to be documented.
