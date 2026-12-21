@@ -187,6 +187,14 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 - **Rule of thumb:** for the count measures, treat single-run differences under about 10 in 100 as noise. Source-word share is stable to about 1 point.
 - **Consequence:** the v5 improvement over v2 was revised (F7). The llama-vs-qwen gaps (F6) are many times this noise.
 
+### F10. The full reception_summary run reproduces the sample measures, except generic filler
+
+- **Status:** provisional. One full run, 8,545 summaries (benchmarks.md, "reception_summary full run").
+- **Evidence:** against the four v5 samples (F9), the full run gives source words 71.0% (samples 73.5% ± 0.7 pt), unsupported pacing 28.4% (25.8 ± 5.0 in 100), quotes 55.2% (57.0 ± 4.5), "not mentioned" 2.9% (2.5 ± 0.6). Generic filler is 9.9% against 5.8 ± 1.0.
+- **Reading:** the samples were 100 random films, so a gap this size in one measure can be sampling noise (T1) as much as a real difference; the other measures say the 100-film sample was representative. Filler is a phrase list, not a judgment of quality.
+- **Rare failures at scale:** 1 empty answer after postprocessing (Q929998), 6 summaries naming a source (0.1%), 5 with money or percent figures. None appeared in 400 sample answers, which is consistent with rates near 0.1%.
+- **Implication:** v5 is fit for the movie documents. Dropping source names in postprocessing is a possible cheap fix, but at 6 of 8,545 it is not worth a re-run now.
+
 ## Threats to validity
 
 - **T1. Small samples:** 100 items per run. A count of 19 in 100 has a 95% interval of about 12–28.
@@ -258,4 +266,4 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `reception_summary-llama3.1_latest-20261220-152907.jsonl` | reception_summary v5 | llama3.1 | F9 (run 4) |
 | `reception_summary-qwen3_8b-20261220-153022.jsonl` | reception_summary v5 | qwen3 | F6 |
 
-Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md).
+Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md).

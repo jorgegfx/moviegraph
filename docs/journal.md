@@ -4,8 +4,8 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current:** Step 3 (LLM embeddings): `summary_model` set to `llama3.1:latest`; reception summaries ready to run.
-**Next:** `uv run moviegraph llm-job reception_summary --hours 2` in the user's terminal (8,546 films, ~1.5 h), then score variants B, B-base and C.
+**Current:** Step 3 (LLM embeddings): reception summaries done (8,545 of 8,546 films).
+**Next:** score variants B, B-base and C (`features`, `similars`, `evals`), then pick the winner. Plan for the next session is in the 2026-12-20 "end of day" log entry.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
@@ -51,11 +51,28 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Code: `reception_summary` job (prompt v2), movie documents, `movie_doc` block, variants B, B-base and C in `weights.yaml` v4
 - [x] `reception_summary` benchmark on both candidates
 - [x] Pick `summary_model` (user: `llama3.1:latest`)
-- [ ] Reception summaries for the 8,546 films with a Reception section (user's terminal)
+- [x] Reception summaries for the 8,546 films with a Reception section (user's terminal): 8,545 done, 1 failed
 - [ ] Variants B (`llm_embedding`), B-base (`llm_embedding_base`) and C (`hybrid`) scored
 - [ ] Winner picked (`active_variant`); spot-check of the winner reviewed by eye (user)
 
 ## Log
+
+### 2026-12-20 (end of day: where to resume)
+
+Stopped after the reception summaries. Nothing is running. Docs changes since commit `e13e502` (benchmarks.md, llm-findings.md F10, journal, pipeline.md status) are not committed yet.
+
+Next session, in order:
+1. Commit the docs changes (ask first).
+2. Score the LLM variants, each with `uv run moviegraph features --variant X`, then `similars`, then `evals` (from `pipeline/`): `llm_embedding` (B), `llm_embedding_base` (B on bge-base, comparison only), `hybrid` (C). The `features` log reports how many movie documents are cut at 512 tokens; record that.
+3. Add each run to [eval-runs.md](eval-runs.md) and compare with A (`hand_built`: co-rating 3.70× random, genre coherence 0.999).
+4. Checks that need no GPU: co-rating seed sensitivity (rescore with other random-pair seeds for error bars) and a themes ablation (A with themes weight 0, for F5).
+5. Optional: B with and without the "Critics:" line (Q5), to measure what the summaries add.
+6. Recommend a winner; the user reviews its spot-check, then set `active_variant` and record the decision in spec.md (read-only: ask first). That closes step 3.
+
+### 2026-12-20 (reception summaries done)
+
+- The user ran `llm-job reception_summary --hours 2`: 16:45 → 18:11, 5,924 films/hour, 8,545 done, 1 failed (*Street Fighter II: The Animated Movie*, empty after postprocessing on both tries). Output in `data/llm/reception_summary.parquet`.
+- Checked the output: one row per film, no nulls, 15–129 words (mean 74.7). The automatic measures match the v5 samples except generic filler (9.9% against 5–7 in 100). Recorded in [benchmarks.md](benchmarks.md) and [llm-findings.md](llm-findings.md) F10.
 
 ### 2026-12-20 (pipeline overview doc)
 

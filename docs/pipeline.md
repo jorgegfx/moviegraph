@@ -124,7 +124,7 @@ Every LLM call in the pipeline goes through one resumable work queue and a local
 | Job | Input | Output | Used by | Status |
 | --- | --- | --- | --- | --- |
 | `themes` | Plot | Themes as JSON | `themes` block, movie documents | Done: 10,000 films, 0 failed |
-| `reception_summary` | Reception text | ~80-word critics' summary | Movie documents | Prompt v5 chosen; full run pending |
+| `reception_summary` | Reception text | ~80-word critics' summary | Movie documents | Done: 8,545 of 8,546 films, 1 failed |
 | `cluster_names` | Cluster keywords, genres, top titles | Name + one-line description | `clusters` table | Stub (milestone 4) |
 | `reasons` | Top 2 blocks + shared fields per pair | One sentence of 25 words or fewer | `similar_movies.reason_text` | Stub (milestone 5) |
 
@@ -213,9 +213,9 @@ make publish                                              # milestone 7, gated o
 | --- | --- |
 | Ingest | Built: 10,000-film catalog |
 | Features: plot, genre, themes, director, cast, writer_style, era | Built |
-| Features: movie documents, variants B and C | Built; waits on the reception summary run |
+| Features: movie documents, variants B and C | Built; not yet scored |
 | LLM: themes | Built and run: 10,000 films |
-| LLM: reception summaries | Built; prompt v5 picked; full run (8,546 films, ~1.5 h) pending |
+| LLM: reception summaries | Built and run: 8,545 of 8,546 films |
 | Similarity: kNN, series grouping | Built |
 | Evals: co-rating, genre coherence, coverage, spot-check, run registry, gate | Built |
 | Clustering, graph, cluster names | Stubs (milestone 4) |

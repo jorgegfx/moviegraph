@@ -8,11 +8,50 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-20 16:45–18:11 | Production | reception_summary v5 | llama3.1 | 8,546 | [reception_summary full run](#2026-12-20-reception_summary-full-run-production-queue) |
 | 2026-12-20 15:26–15:30 | Sample, repeats | reception_summary v5 | llama3.1 ×3, qwen3 ×1 | 100 each | [v5 repeat runs](#2026-12-20-reception_summary-v5-repeat-runs-and-qwen) |
 | 2026-12-20 14:59–15:05 | Sample | reception_summary v2–v5 | llama3.1 ×4, qwen3 ×1 | 100 each | [llama3.1 vs. qwen3](#2026-12-20-reception_summary-prompt-llama31-vs-qwen3) |
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-20: reception_summary full run (production queue)
+
+**Question:** does prompt v5 behave over all 8,546 films as it did on the 100-film samples, and does the run complete?
+
+**Setup**
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph llm-job reception_summary --hours 2`, from the user's terminal |
+| Prompt | `reception_summary` v5, prompt fingerprint `79970d740c9509c8`; queue fingerprint `92cb45fe33ff147f` (prompt + Ollama tag) |
+| Model | `llama3.1:latest`, Ollama 0.40.25, 4 workers, `num_ctx` 4096, temperature 0.2, `max_tokens` 160 |
+| Items | Every catalog film with `has_reception` (Reception of 100+ words): 8,546, most popular first |
+| Log | `data/logs/llm-reception_summary-20261220-164508.log` |
+| Output | `data/llm/reception_summary.parquet` (qid, summary) |
+
+**Results** (measures from `evals/metrics/llm_outputs.py`, computed over the queue's outputs and inputs)
+
+| | Full run | v5 samples (4 × 100, mean) |
+| --- | --- | --- |
+| Wall time | 16:45:08 → 18:11:41, 1 h 27 min, one session | |
+| Throughput | 5,924 films/hour | 5,581 |
+| Done / failed | 8,545 / 1 | 100 / 0 each |
+| Words, mean (min–max) | 74.7 (15–129) | 75.7 |
+| Source words | 71.0% | 73.5% |
+| Unsupported pacing | 28.4% | 25.8% |
+| Generic filler | 9.9% | 5.8% |
+| With quotes | 55.2% (2.8 per summary) | 57.0% |
+| "Not mentioned" sentences | 2.9% | 2.5% |
+| Names a critic or publication | 6 (0.1%) | 0 |
+| Money or percent | 5 (0.1%) | 0 |
+| Preamble | 0 | 0 |
+
+**What the numbers say**
+- **Complete:** 8,545 of 8,546 films have a summary. The one failure is *Street Fighter II: The Animated Movie* (Q929998, 111-word Reception): both tries came back empty after postprocessing, so its movie document will have no "Critics:" line.
+- **Matches the samples:** source words, unsupported pacing, quotes and "not mentioned" are within the run-to-run spread seen in llm-findings F9. Generic filler is higher (9.9% against 5–7 in 100); see F10.
+- **Residue:** 6 summaries name a source (for example "Guardian" in *Thor: Ragnarok*, "Ebert" in *My Dinner with Andre*) despite the prompt; 42 summaries are under 30 words, mostly where the Reception text itself is short.
+- **Throughput:** 6% above the sample mean, as with themes (production keeps 4 requests in flight throughout).
 
 ## 2026-12-20: reception_summary v5, repeat runs and qwen
 
