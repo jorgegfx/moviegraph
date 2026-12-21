@@ -14,7 +14,9 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 | Genre coherence | Share of top-10 pairs that share at least one top-level genre (`config/genres.yaml`), over films that have a genre. Threshold: ≥ 0.8 |
 | Coverage | Share of films with a full list of 20 similars. Threshold: ≥ 0.99 |
 | Spot-check | Top 10 for the fixed 50 titles (`pipeline/evals/datasets/spotcheck_50.csv`), read by eye |
-| Determinism | Embeddings are cached by text hash, kNN is exact and the random pairs are seeded, so rerunning one configuration gives the same scores. Score differences between runs therefore come from configuration or data changes, not noise. How sensitive the score is to the choice of random pairs (the seed) is not yet measured (see "Open") |
+| Determinism | Embeddings are cached by text hash, kNN is exact and the random pairs are seeded, so rerunning one configuration gives the same scores. Score differences between runs therefore come from configuration or data changes. Whether a difference is larger than the measurement's own uncertainty is a separate question: see E6 and `moviegraph co-rating-ci` |
+| Year-matched co-rating | `co_rating_vs_year_matched` in every run from 2026-12-21 09:30, and `co-rating-ci --year-matched`: the same score, but each random partner is drawn from films released within 2 years of the source film. Random pairs that only share a year score 2.15× on the plain score and 1.07× on this one (E9), so this one measures agreement beyond period. The gate still uses the plain score (spec) |
+| Uncertainty | `uv run moviegraph co-rating-ci <variants...> --baseline <variant>` (`evals/run.py` `uncertainty`, measures in `evals/metrics/similars.py`): the score for random-pair seeds 0–19; a bootstrap over source films (1,000 resamples, random pairs from seed 0, 95% percentile interval); and the paired difference from the baseline on the source films both score, with the same resample for both. Output: `data/evals/co_rating_uncertainty-<timestamp>.json` |
 
 **Embedding speed:** `BAAI/bge-base-en-v1.5` embedded 9,999 plot texts in 118 s on the RTX 5060 Ti (about 85 texts/s, log `features-20261220-081910.log`). Before that, PyTorch was the CPU build; its speed was not recorded.
 
@@ -22,6 +24,20 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261221-093145-llm_embedding_nocast` | B4 | ingest v4 | B2 without cast names in the document (weights v6) | 3.260 | 0.936 | 1.000 | 7,110 | |
+| `20261221-093047-llm_embedding_noyear_era` | B3 | ingest v4 | B2 plus a separate era block 0.05 | 3.676 | 0.942 | 1.000 | 7,110 | |
+| `20261221-093024-llm_embedding_noyear` | B2 | ingest v4 | B without title, cap 2, and no year in the document | 3.477 | 0.942 | 1.000 | 7,110 | |
+| `20261221-091208-llm_embedding_notitle_cap` | B, no title, cap 2 | ingest v4 | `director_cap: 2` on the variant below (weights v5) | 4.177 | 0.918 | 1.000 | 7,110 | |
+| `20261221-091101-hybrid_cap` | C5 | ingest v4 | C4 with `director_cap: 2` | 3.408 | 0.999 | 1.000 | 7,110 | |
+| `20261221-091046-hybrid_era` | C4 | ingest v4 | C3 with era 0.10 (movie_doc 0.45) | 3.765 | 0.999 | 1.000 | 7,110 | |
+| `20261221-091030-hybrid_country` | C3 | ingest v4 | C2 plus country 0.10 (movie_doc 0.50) | 3.779 | 0.999 | 1.000 | 7,110 | |
+| `20261221-091014-hybrid_nopeople` | C2 | ingest v4 | C1 without the director/writer/cast line in the document | 3.654 | 1.000 | 1.000 | 7,110 | |
+| `20261221-090916-hybrid_notitle` | C1 | ingest v4 | C without the title line ("Released <year>." instead) | 4.024 | 0.999 | 1.000 | 7,110 | |
+| `20261221-090900-llm_embedding_notitle` | B, no title | ingest v4 | B without the title line | **4.260** | 0.918 | 1.000 | 7,110 | |
+| `20261221-091102-hybrid`, `-091103-hand_built`, `-091104-llm_embedding` | C, A, B | ingest v4 | Rescored only, to add the same-director measures (same lists, same scores) | — | — | — | — | |
+| `20261221-082346-hybrid` | hybrid (C) | ingest v4 | First C run: movie document (bge-small, 0.60) plus genre, director, writer style and era as in A | **3.865** | 0.999 | 1.000 | 7,110 | 56,704 |
+| `20261221-082330-llm_embedding_base` | llm_embedding_base (B-base) | ingest v4 | B with bge-base (768 dims) instead of bge-small | 3.691 | 0.900 | 1.000 | 7,110 | 60,843 |
+| `20261221-082125-llm_embedding` | llm_embedding (B) | ingest v4 | First B run: one bge-small embedding of the movie document (weights v4, reception summaries prompt v5) | 3.420 | 0.847 | 1.000 | 7,110 | 57,511 |
 | `20261220-144146-hand_built_exact` | hand_built_exact | ingest v4 | Director and cast without SVD (exact TF-IDF space); weights v3 | 3.418 | 0.999 | 1.000 | 7,110 | 54,599 |
 | `20261220-141502-hand_built` | hand_built (A) | ingest v4 | Seven blocks with LLM themes; first variant A run | **3.700** | 0.999 | 1.000 | 7,110 | 55,475 |
 | `20261220-103623-plot_only` | plot_only | ingest v4 | Studio Ghibli Feature Films (Q104830727) added to `series_ignore` | 2.577 | 0.802 | 1.000 | 7,110 | 54,190 |
@@ -34,12 +50,19 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 - **"Partial v4"** means only the Wikidata and catalog stages were rerun with v4 code, so the candidates were still v2: Akira and Spirited Away were missing.
 - **The full v4 rebuild** finished at 08:38 and adds 97 anime films.
 
-**Configs:** all runs used genres v1 and the `bge-base-en-v1.5` plot embedding. The `weights.yaml` version was 2 for every run except `hand_built_exact` (v3).
+**Configs:** all runs used genres v1. Every run before 2026-12-21 used the `bge-base-en-v1.5` plot embedding. The `weights.yaml` version was 2 for every run before `hand_built_exact` (v3); the 2026-12-21 runs used v4 (hash `c8c0340c4e005a1b`).
+
+**Movie documents (B, B-base, C):** mean 967 tokens; 9,652 of 10,000 (97%) go over 512 tokens and are cut at the end of the plot. 8,545 documents include a reception summary.
+
+**Embedding speed, movie documents:** bge-small embedded 10,000 documents in about 40 s, bge-base in about 103 s (logs `features-20261221-082013.log`, `features-20261221-082131.log`). Each full B run (features, similars, evals) took 1–2 min; C took 16 s because every embedding was cached.
 
 **Raw parts of the score** (mean Jaccard, top-10 pairs / random pairs):
 
 | Run | Top-10 pairs | Random pairs |
 | --- | --- | --- |
+| `hybrid` | 0.0304 | 0.0079 |
+| `llm_embedding_base` | 0.0283 | 0.0077 |
+| `llm_embedding` | 0.0263 | 0.0077 |
 | `hand_built_exact` | 0.0267 | 0.0078 |
 | `hand_built` | 0.0287 | 0.0077 |
 | plot_only, 10:36 | 0.0197 | 0.0076 |
@@ -63,6 +86,7 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
   - So the spec's choice, sequels in a separate "Same series" row, has no measured cost.
   - Both changes are about 1% of the score.
 - **Caveat:** the score uses one fixed draw of random pairs, and its sensitivity to the seed is unmeasured. Differences of about 0.01–0.03 may be within that uncertainty.
+- **Update 2026-12-21 (E6):** the seed alone moves the plot-only score by SD 0.016 (range 2.572–2.614), and the bootstrap interval is ±0.06. Both changes here (+0.025, +0.011) are within that noise. The conclusion becomes "no measurable effect either way", not "slightly better".
 
 ### E3. Hand-built features (variant A) lift co-rating from 2.58× to 3.70× random
 
@@ -99,6 +123,248 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 - **By eye:** the spot-check barely moved; Breathless and Singin' in the Rain are still weak.
 - **Decision:** keep SVD 64. `hand_built_exact` stays in `weights.yaml` as the recorded experiment.
 
+### E5. Variant C scores highest (3.87×); one embedding of the movie document reaches 3.42× (bge-small) and 3.69× (bge-base)
+
+- **Evidence:** the three 2026-12-21 runs against `hand_built` (3.700):
+
+  | Variant | Co-rating × random | Genre coherence |
+  | --- | --- | --- |
+  | C `hybrid` | **3.865** | 0.999 |
+  | A `hand_built` | 3.700 | 0.999 |
+  | B-base `llm_embedding_base` | 3.691 | 0.900 |
+  | B `llm_embedding` | 3.420 | 0.847 |
+
+  - All three pass the 3× gate.
+  - C beats A by 0.165 (4.5%). C swaps A's plot and themes for the movie document and drops cast.
+  - B with no hand-built blocks still beats the plot-only baseline by a wide margin (3.42 against 2.58), and the larger embedding model adds 0.27.
+- **The lists differ much more than the scores do.** Mean shared films in the top 10:
+
+  | | B | B-base | C |
+  | --- | --- | --- | --- |
+  | A | 0.60 | 0.82 | 3.20 |
+  | B | | 2.42 | 1.53 |
+  | B-base | | | 1.16 |
+
+  A and B-base score within 0.01 of each other but share less than one film in ten. Co-rating cannot pick between lists that are this different, so the spot-check matters more than usual here.
+- **By eye (spot-check, top 5):**
+  - C fixes A's two weak lists: Breathless → Contempt, Alphaville, La Piscine; Singin' in the Rain → Hello, Dolly!, Seven Brides for Seven Brothers, Funny Face (A had Sex and the City third). Spirited Away gives five Ghibli films. Jaws still includes a Jurassic Park sequel (another franchise, so not excluded).
+  - B and B-base group by subject: Jaws → Orca, Deep Blue Sea, Lake Placid, The Shallows. Breathless → Le Samouraï, The 400 Blows, Contempt (good).
+  - **B matches title words.** Mad Max: Fury Road → Wrath of Man, *Fury* (2014), Doctor Strange in the Multiverse of *Madness*, Shazam! *Fury* of the Gods (B); *Fury*, *Max* (2015), The Rover, Warrior, *Max* Payne (B-base). The title is the first line of the document, so the embedding weighs it heavily. C keeps this out of its top 5 (Pacific Rim: Uprising, Rampage, Mortal Engines), but its Mad Max list is still weak.
+- **Caveats:**
+  - ~~The seed sensitivity of co-rating is still unmeasured.~~ Measured the same day (E6): C's lead over A holds (paired 95% interval +0.065 to +0.257); A and B-base cannot be told apart.
+  - 97% of documents are cut at 512 tokens, so B sees only the start of most plots.
+  - C changes three things at once against A (movie document for plot, no themes block, no cast), so this run does not say which of them helps.
+- **Status:** C leads on co-rating (E6), but the user's spot-check review on 2026-12-21 failed about half its lists (E7), so no winner is picked yet.
+
+### E6. Co-rating's uncertainty is about ±0.1; C's lead over A is outside it, B-base's tie with A is not
+
+- **Evidence:** `moviegraph co-rating-ci hybrid llm_embedding_base llm_embedding hand_built hand_built_exact plot_only --baseline hand_built` (6 s; `data/evals/co_rating_uncertainty-20261221-084326.json`):
+
+  | Variant | Seed 0 (reported) | Seeds 0–19: mean ± SD (range) | Bootstrap 95% | Minus A, paired 95% | Resamples above A |
+  | --- | --- | --- | --- | --- | --- |
+  | C `hybrid` | 3.865 | 3.909 ± 0.027 (3.865–3.961) | 3.766–3.970 | **+0.163** (+0.065 to +0.257) | 99.8% |
+  | A `hand_built` | 3.700 | 3.708 ± 0.016 (3.682–3.743) | 3.598–3.801 | | |
+  | B-base `llm_embedding_base` | 3.691 | 3.720 ± 0.033 (3.645–3.793) | 3.610–3.787 | −0.009 (−0.114 to +0.104) | 44.4% |
+  | B `llm_embedding` | 3.420 | 3.445 ± 0.025 (3.384–3.501) | 3.335–3.509 | −0.280 (−0.393 to −0.177) | 0.0% |
+  | `hand_built_exact` | 3.418 | 3.450 ± 0.024 (3.415–3.514) | 3.330–3.505 | −0.284 (−0.372 to −0.199) | 0.0% |
+  | `plot_only` | 2.577 | 2.596 ± 0.016 (2.572–2.614) | 2.515–2.643 | −1.123 (−1.228 to −1.023) | 0.0% |
+
+- **Two sources of uncertainty:**
+  - **The random draw (seed):** SD 0.016–0.033. Small next to the next one.
+  - **Which films are scored (bootstrap):** the 95% interval is about ±0.1 around each score. This is the one that matters when asking whether a variant would win on other films too.
+- **Paired comparison:** most of the film-to-film variation is shared between variants, so the paired difference is tighter than the two separate intervals suggest. It uses one seed for both variants; adding the seed SD of both (about 0.04 combined) does not bring C's lower bound (+0.065) to 0.
+- **Seed 0 runs low:** for every variant, seed 0 is below the 20-seed mean (by 0.008–0.044), and for C it is the lowest of the 20. The reported scores are therefore slightly conservative. The ranking does not change with the seed.
+- **Conclusions:**
+  - C beats A: confirmed.
+  - B-base and A are tied on co-rating. The choice between them rests on the spot-check and on cost (B-base is one embedding, A needs seven blocks).
+  - B (bge-small) and `hand_built_exact` are clearly below A; E4's negative result holds.
+  - E2's differences of 0.01–0.03 are noise.
+- **Not covered:** this is the uncertainty of the measurement on a fixed set of lists. Rebuilding the lists can also change them (e.g. a different LLM run for themes or summaries, F9), and that is not measured here.
+
+### E7. The user's spot-check of C: about half the lists fail, mostly from director dominance and title words
+
+- **Evidence:** the user's review of `20261221-082346-hybrid/spotcheck.md` (top 5, 50 titles), 2026-12-21.
+  - **Good (17):** City Lights, Rashomon, Seven Samurai, Rear Window, The Searchers, Annie Hall, Pulp Fiction, Fargo, No Country for Old Men, Goodfellas, Spirited Away, Pan's Labyrinth, Parasite, 3 Idiots, Taxi Driver, Die Hard, Double Indemnity.
+  - **Director matches, genre check fails (9):**
+    - The Godfather: 5 of 5 Coppola, no mob films (Goodfellas expected).
+    - The Dark Knight: 5 of 5 Nolan, no superhero films.
+    - Schindler's List: 4 of 5 Spielberg, no Holocaust or WWII drama.
+    - Blade Runner: 5 of 5 Ridley Scott, no noir or cyberpunk.
+    - Titanic: 4 Cameron films; only A Night to Remember fits.
+    - The Silence of the Lambs: Demme films, while Se7en, Zodiac and Manhunter are missing.
+    - Groundhog Day: Ramis films, no time-loop films.
+    - Arrival: 4 Villeneuve films; only Ex Machina fits.
+    - Singin' in the Rain: Kelly and Donen films; How to Marry a Millionaire is not a musical; An American in Paris is missing (B-base had it first).
+  - **Acceptable with one or two odd picks (5):** Casablanca, Jaws, The Shining, Akira, Toy Story.
+  - **Bad:**
+    - Metropolis: Metropolis (2001) by title; no silent-era neighbours.
+    - Bicycle Thieves: The Wild One, The Great Santini; Umberto D and Rome, Open City missing.
+    - Breathless: I Stand Alone, Absence of Malice; The 400 Blows and Jules and Jim missing.
+    - 2001: A Space Odyssey: Sphere, Red Planet, Spartacus, Fear and Desire; Solaris or Interstellar expected.
+    - Mad Max: Fury Road: generic 2015–2018 blockbusters.
+    - Amélie: Lolita (1962); only Delicatessen fits.
+    - Eternal Sunshine: French Kiss, Under the Tuscan Sun; Being John Malkovich, Adaptation, Her missing, so the writer signal is not working.
+    - Everything Everywhere All at Once: Everything, Everything (title); Hulk and Dawn of the Planet of the Apes do not fit.
+    - The Matrix: The Avengers (1998), Black Widow; Dark City and Ghost in the Shell missing.
+    - Star Wars: two Star Trek films and Fantastic Four, apparently on the word "Star".
+    - City of God and A Separation: half right.
+- **The user's diagnosis:**
+  - Director weight is too high: it helps when the director *is* the style (Kurosawa, Ghibli, the Coens) and hurts when the check is genre or theme.
+  - Title words leak: Metropolis (2001), Everything, Everything, Knives Out under Get Out, The Big Heat under Heat, The Last Samurai, Star Trek.
+  - Thin metadata yields generic neighbours.
+  - Era and country carry almost no weight.
+  - The score does not separate good lists from bad (Bicycle Thieves → The Wild One at 0.774), so it must not serve as a confidence threshold.
+- **Checked against the data the same day:**
+  - **Director dominance: confirmed.** Share of top-10 pairs with a shared director, and share of films with ≥ 5 of 10 same-director neighbours:
+
+    | Variant | Pairs sharing a director | Films with ≥ 5 of 10 |
+    | --- | --- | --- |
+    | plot_only | 0.009 | 0.000 |
+    | B `llm_embedding` | 0.026 | 0.006 |
+    | B-base | 0.036 | 0.008 |
+    | A `hand_built` | 0.133 | 0.073 |
+    | C `hybrid` | **0.183** | **0.129** |
+
+    C counts the director twice: the movie document's text says "Directed by …" (plus writers and cast), and the separate director block (0.10) adds it again. Writer style (0.10) adds the same people a third time when the director also writes.
+  - **Title words: plausible, consistent with E5.** The title is the document's first line. The examples come from C and B alike.
+  - **Thin metadata: not supported as stated.** The flagged films have normal plot lengths (Bicycle Thieves 518 words, Amélie 686, Breathless 287; catalog median 622), all have a reception summary, and the text before the plot is 116–159 words, as for the good lists (Pulp Fiction 157, Fargo 141). What some share is coarse genre data: Bicycle Thieves and Breathless have 2 top-level genres each, so the genre block (0.15) rewards any drama. Neorealism and the New Wave are movements, not genres, and nothing in the features encodes them except the text.
+  - **Country:** 99.95% of catalog films have a country (P495), but no variant has a country block. Era is 0.05 in C.
+  - **A Separation:** not a credits gap. About Elly and The Salesman are not in the 10k catalog (top 10k by pageviews); A Separation is the only Farhadi film, so no director neighbour is possible.
+  - **Metropolis (2001):** adapted from Tezuka's manga, which drew on Lang's film, so it is a real but weak link. The failure is that it ranks first, and nothing silent follows.
+- **Implications:**
+  - Co-rating rewards director grouping (MovieLens fans of a director rate their films), so it ranks C first while the spot-check fails it. E6's confirmed lead is a lead on a measure that partly rewards this failure mode.
+  - The genre coherence metric (0.999) cannot see these failures either.
+  - No winner yet; step 3 stays open.
+
+### E8. Taking the title out of the movie document is the largest gain so far; the fixes for C trade co-rating for fewer director lists
+
+- **Setup (weights v5):**
+  - New movie-document switches `title` and `people`.
+  - A `country` block (TF-IDF over P495 countries with 2+ films: 72 countries, 9,989 films).
+  - `similars.director_cap`, which can be set per variant.
+  - New measures in every `evals` run: `same_director_share` (top-10 pairs sharing a director) and `director_dominated_share` (films with ≥ 5 of 10 same-director neighbours).
+  - C's fixes form a ladder, one change per step, so each step's effect can be read alone.
+- **Evidence:** `co-rating-ci` with C as the baseline (`data/evals/co_rating_uncertainty-20261221-091120.json`; the `_cap` B run against B without title, same day):
+
+  | Variant | Co-rating | Minus C, paired 95% | Same-director pairs | Films ≥ 5 of 10 same director | Genre coherence |
+  | --- | --- | --- | --- | --- | --- |
+  | B, no title | **4.260** | +0.397 (+0.285 to +0.513) | 0.050 | 0.018 | 0.918 |
+  | B, no title, cap 2 | 4.177 | (−0.082 against B, no title: −0.157 to −0.003) | 0.037 | 0.000 | 0.918 |
+  | C1 no title | 4.024 | +0.163 (+0.072 to +0.261) | 0.189 | 0.137 | 0.999 |
+  | C (before) | 3.865 | | 0.183 | 0.129 | 0.999 |
+  | C3 + country | 3.779 | −0.084 (−0.177 to +0.006) | 0.155 | 0.098 | 0.999 |
+  | C4 + era 0.10 | 3.765 | −0.099 (−0.192 to −0.004) | 0.159 | 0.103 | 0.999 |
+  | C2 no people line | 3.654 | −0.209 (−0.300 to −0.117) | 0.151 | 0.094 | 1.000 |
+  | B (before) | 3.420 | −0.444 | 0.026 | 0.006 | 0.847 |
+  | C5 cap 2 | 3.408 | −0.457 (−0.559 to −0.362) | 0.092 | 0.000 | 0.999 |
+  | A (for reference) | 3.700 | | 0.133 | 0.073 | 0.999 |
+
+- **Step effects:**
+
+  | Step | Co-rating |
+  | --- | --- |
+  | Title out | +0.84 in B; +0.16 in C |
+  | People line out | −0.37 |
+  | Country | +0.13 |
+  | Era 0.05 → 0.10 | −0.01 (noise) |
+  | Director cap | −0.36 in C; −0.08 in B |
+
+- **Why taking the title out helps so much:** without it, B's lists come from content. With it, they partly come from shared title words (E5, E7). Documents get only 5 tokens shorter (967 → 962), so truncation does not explain the gain.
+- **The people line, co-rating and the spot-check:** shared people are what MovieLens fans reward, so removing them costs co-rating but cuts director lists. The cap goes further and costs more, because co-rating partly rewards the failure the spot-check found (E7).
+- **By eye** (top 5 of the 24 titles the user flagged, plus 4 good ones, read by Claude; the user has not reviewed these runs):
+  - **B without title** fixes most genre and theme failures:
+    - The Godfather → Donnie Brasco, Goodfellas, State of Grace.
+    - Schindler's List → Son of Saul, Downfall, The Pianist, The Reader.
+    - Blade Runner → Total Recall, The Matrix.
+    - Bicycle Thieves → La Strada, Nights of Cabiria (and 1900).
+    - Titanic → A Night to Remember first.
+    - The Silence of the Lambs → Cape Fear, Mystic River.
+    - The Matrix → Ghost in the Shell, Johnny Mnemonic.
+    - Singin' in the Rain → An American in Paris second.
+    - Metropolis → THX 1138, The City of Lost Children, Frankenstein (no title match, still no silent films).
+    - The Dark Knight → Batman films. The superhero check passes, though Following is a Nolan film.
+  - **Still weak in B without title:** Mad Max (YA dystopias), Arrival (Extinction, Oblivion), Groundhog Day (no time loops), Eternal Sunshine (romances), Everything Everywhere (films with Asian-American casts, not multiverse films), 2001 (Sphere, Capricorn One), Pulp Fiction (generic crime; no Tarantino film). Star Wars → two Ewok films.
+  - **The capped C (C5)** holds two films by the director and fills the rest with weaker picks: The Godfather → The Conversation, Apocalypse Now, then Man on Fire and Bicycle Thieves; Titanic → Avatar: The Way of Water, The Abyss. It is weaker than B without title by eye.
+  - **The cap on B** removes good picks where the director is the style: Seven Samurai loses Yojimbo and Kagemusha, City Lights loses Limelight. They would move to the director row.
+- **Design consequence:** in B, few lists group by director, so a "More from this director" row filled from the 50 candidates would often be empty (Pulp Fiction has no Tarantino candidate). The row is therefore built from the catalog, like "Same series" (spec decision 2026-12-21).
+- **Series grouping gap:** Star Wars → *Ewoks: The Battle for Endor* and *Caravan of Courage*. These films are not linked to Star Wars through P179 or P155/P156.
+- **Caveats:**
+  - B without title has the lowest genre coherence of the passing variants (0.918), because it has no genre block. That still passes the 0.8 gate.
+  - The by-eye reading above is Claude's, on 28 titles; the user's review of B without title is pending.
+  - Removing the title changes the search index: queries naming a film ("like Heat") cannot match on the title in the embedding. The spec's rule-based query parser handles "like <title>" before retrieval, so this should not matter, but search is unbuilt.
+- **Status:** recommendation changes from C to B without title (`llm_embedding_notitle`), with or without the cap; the user decides after reviewing its spot-check.
+
+### E9. The user's spot-check of B without title (capped): about 28 of 47 right; the release year pulls, and co-rating rewards the year
+
+- **Evidence: the user's review** of `20261221-091208-llm_embedding_notitle_cap/spotcheck.md`, 2026-12-21.
+  - About 28 of 47 lists are right, against about 17 for C. Title leakage is mostly gone. The cap works: at most 2 films by the director, the rest in "More from this director".
+  - **Fixed:**
+    - The Godfather (Donnie Brasco, Goodfellas, State of Grace).
+    - Schindler's List (Son of Saul, The Pianist, Downfall).
+    - The Dark Knight (Batman films).
+    - Jaws (Orca, The Shallows, Deep Blue Sea).
+    - Dr. Strangelove (Fail-Safe, Catch-22, MASH: the best list).
+    - The Good, the Bad and the Ugly (Duck, You Sucker!, My Name Is Nobody, Django).
+    - Akira (Ghost in the Shell, Evangelion).
+    - Breathless (The 400 Blows, Le Samouraï).
+    - Solid now: Lawrence of Arabia, Double Indemnity, Casablanca, Singin' in the Rain, The Searchers, The Shining, Back to the Future, Goodfellas, Rashomon.
+    - Metropolis has no title leak, but still no silent films.
+  - **Release year pulls:**
+    - Groundhog Day → three 1993 films, no time loops.
+    - Eternal Sunshine → The Forgotten, The Notebook, Closer (all 2004).
+    - Mad Max → 2015 YA dystopias.
+    - The Godfather → The Mechanic, Super Fly (1972).
+  - **Cast or country identity over genre:**
+    - Everything Everywhere → Asian-American films, not multiverse films.
+    - A Separation → Indian films after two Iranian ones.
+    - City of God → US hood films (Friday).
+    - Amélie → French but not whimsical (Fat Girl).
+  - **Premise, tone and structure missed:** Groundhog Day (time loops), Eternal Sunshine (memory erasure), Pulp Fiction (nonlinear crime; now generic 90s crime). Arrival got worse (Extinction, Oblivion, The Creator), and it is the spec's own search example.
+  - **Single bad picks:** Barbie as the Princess and the Pauper (Pan's Labyrinth), Gladiator II (Star Wars), Ray Gunn and Subservience (Blade Runner). Heat has no heist films (Thief turns up under Taxi Driver).
+  - **Series gap:** the Ewok films are spin-offs and belong in Same series.
+  - **Debatable:** Chaplin (1992) and Hitchcock (2012), biopics *about* the director, probably belong in the director row.
+  - **The user's next fixes, in order:** strip the year (and check country or ethnicity words) from the embedded text; embed premise and tone; re-rank with a small genre and keyword overlap term. The scores stay compressed (0.76–0.88; Barbie at 0.792), so no threshold.
+- **Checked against the data the same day:**
+  - **Year pull: confirmed.** Share of top-10 pairs from the same release year (random pairs: 2.2%):
+
+    | plot_only | A | C | B | B no title | B2 no year | B3 no year + era |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | 2.6% | 3.3% | 6.1% | 11.6% | 14.1% | 2.9% | 3.2% |
+
+    Without the title, "Released 1993." became the document's first line.
+  - **Country:** 87.5% of B-without-title pairs share a country, against 83.8% for plot_only, 77.9% for A and 53.9% for random pairs. Higher, but not by much; the identity matches the user saw come more from the text than from a country line (there is none).
+  - **Co-rating rewards the year itself.** Random pairs with nothing in common but their release year score 2.15× random on co-rating (within 2 years: 2.04×; within 5: 1.88×), close to the plot-only baseline's 2.58×. MovieLens users rate the films of the period they were active in. Every co-rating comparison so far partly rewards matching on year. Hence the year-matched score (Method), on which same-year random pairs score 1.07×.
+  - **Year-matched scores** (`co-rating-ci --year-matched`, `data/evals/co_rating_uncertainty-year_matched-20261221-093348.json`; paired against B without title, capped, 1.945):
+
+    | Variant | Plain | Year-matched | Paired difference, year-matched (95%) |
+    | --- | --- | --- | --- |
+    | B, no title | 4.260 | **1.989** | +0.044 (+0.018 to +0.071) |
+    | B, no title, cap 2 | 4.177 | 1.945 | |
+    | C | 3.865 | 1.845 | −0.100 (−0.153 to −0.049) |
+    | B-base | 3.691 | 1.759 | −0.185 |
+    | A | 3.700 | 1.740 | −0.206 |
+    | B3 no year + era | 3.676 | 1.730 | −0.214 (−0.249 to −0.181) |
+    | B2 no year | 3.477 | 1.645 | −0.299 |
+    | `hybrid_cap` | 3.408 | 1.630 | −0.314 |
+    | B | 3.420 | 1.618 | −0.327 |
+    | B4 no cast | 3.260 | 1.532 | −0.413 (−0.448 to −0.377) |
+    | plot_only | 2.577 | 1.226 | −0.718 |
+
+    - The ranking barely changes, and every gap stays outside noise.
+    - The year line's gain is mostly *not* exact-year matching. B2 loses 0.30 even year-matched, and the separate era block (B3) wins back only 0.09. A plausible reading: "Released 1993." places the film in a period (decade, style, audience) more broadly than ±2 years. That fits the user's Metropolis point: era needs some signal, just not this one.
+  - **By eye** (Claude, B3 and B4 on 20 flagged titles):
+    - **B3 removes the year pull:**
+      - Groundhog Day → Palm Springs, a time-loop film, first.
+      - The Godfather → Donnie Brasco, Scarface (both), Carlito's Way.
+      - Mad Max → Zardoz, Battlefield Earth.
+      - A Separation adds It Was Just an Accident (Iranian).
+    - **Still missing premise and tone:** Arrival (Sphere, The Cloverfield Paradox, Extinction), Eternal Sunshine (romances), Everything Everywhere (Joy Ride, Big World), Pulp Fiction (generic crime).
+    - **B4 (no cast) does not fix Everything Everywhere:** the plot and themes carry the same identity signal. It costs the most co-rating, so it is dropped.
+- **Decisions:**
+  - B3 (no title, no year, era 0.05, cap 2) is the new base, pending the premise experiment.
+  - A `premise` LLM job (kind, premise, tone, structure; no names, places, nationalities or years) is built and not yet run (llm-findings Q8). Variants B5 (premise line first in the document) and B6 (premise as its own block, 0.30) are in `weights.yaml` v7.
+- **Open for the user:** should the gate's co-rating check move to the year-matched score? The 3× threshold was set for the plain score; year-matched values are about half as large, so the threshold would need resetting too. That is a spec change.
+
 ## Record-keeping gaps (found 2026-12-20, fixed for future runs)
 
 - **Changes without a version bump:** adding Ghibli to `series_ignore`, between `103558` and `103623`, changed `weights.yaml` without bumping its version, so both runs say weights v2. Run records now also store a SHA-256 of each config file (`config_hashes`), so such a change shows even without a bump.
@@ -108,6 +374,13 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 ## Open
 
-- **Seed sensitivity of co-rating:** rescore the existing similars with several random-pair seeds to put an interval on each score. This decides whether differences like E2's (≈ 0.01–0.03) mean anything.
+- ~~**Seed sensitivity of co-rating**~~: done 2026-12-21 (E6). Run `co-rating-ci` for every future comparison.
+- **Run-to-run variance of LLM-built inputs:** rebuild themes or summaries a second time and rescore, to see how much the lists themselves move (E6, "Not covered").
 - **Leave-one-out ablation of variant A's blocks** (E3, llm-findings F5).
-- **Variants B (`llm_embedding`), B-base (`llm_embedding_base`) and C (`hybrid`):** these wait on the reception summaries (step 3).
+- ~~**Title words in B (E5)**~~: done 2026-12-21 (E8): removing the title gives +0.84 in B.
+- **What C's gain comes from (E5):** C with themes and cast added back, and C with the plot block instead of the movie document.
+- **B without title on bge-base**, for comparison only (search stays on bge-small).
+- **Genre and keyword overlap re-rank (E9, the user's fix 3):** after the premise experiment.
+- **Biopics about the director** (Chaplin, Hitchcock) in the main list: treat "film about the director" as same-director? Needs Wikidata "main subject" (P921).
+- **Ewok films and other spin-offs outside series grouping (E8):** check what Wikidata links them to Star Wars (P8345 media franchise?) and whether grouping should follow it.
+- **What the reception summaries add (llm-findings Q5):** B with and without the "Critics:" line.

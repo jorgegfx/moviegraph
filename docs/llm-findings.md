@@ -195,6 +195,26 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 - **Rare failures at scale:** 1 empty answer after postprocessing (Q929998), 6 summaries naming a source (0.1%), 5 with money or percent figures. None appeared in 400 sample answers, which is consistent with rates near 0.1%.
 - **Implication:** v5 is fit for the movie documents. Dropping source names in postprocessing is a possible cheap fix, but at 6 of 8,545 it is not worth a re-run now.
 
+### F11. Movie documents with LLM themes and summaries work as similarity input, but the LLM parts' share of the gain is unmeasured
+
+- **Status:** provisional. One run per variant on 2026-12-21 (eval-runs.md E5).
+- **Evidence:** one bge-small embedding of the movie document (title, genres, people, LLM themes, reception summary, plot) gives co-rating 3.42× random against the plot embedding's 2.58×; bge-base gives 3.69×. Variant C (the movie document plus four hand-built blocks) gives 3.87×, the best so far.
+- **What it does not show:** whether the LLM text helps. The document also adds title, genres and people, which the plot-only baseline lacks. Q5 (B without the "Critics:" line) and the same with no themes line would separate them.
+- **Truncation:** documents average 967 tokens and 97% are cut at 512. The plot goes last, so the themes and the summary are always inside the window; what is lost is the end of the plot.
+- **Side effect:** the title sits at the start of the document, and B matches on title words (Mad Max: Fury Road → *Fury*, *Max*, *Max Payne*). This comes from the document layout, not from the LLM outputs.
+- **Update 2026-12-21 (eval-runs E8):** with the title line removed, the same document scores 4.26× (paired 95% interval against C: +0.29 to +0.51), the best so far, and by eye its lists follow theme and subject (Schindler's List → Son of Saul, Downfall, The Pianist). Whether the LLM themes and summary drive that is still untested (Q5); the title was masking what the rest of the document carries.
+
+### F12. Premise v1: the kind field is specific, the structure field is noise, and the examples leak into answers
+
+- **Status:** provisional. One run each on the 50 spot-check films and 100 random films (benchmarks.md, "premise v1").
+- **Evidence:** 150 of 150 valid JSON answers, none at the token limit, about 5,100 films/hour.
+  - `kind` is specific: 98% distinct on the spot-check, 87% on the random sample. It names exactly what the spot-check found missing: time loop, multiverse, memory erasure, first contact.
+  - `structure` says "nonlinear" for 74% of spot-check films and 42% of random ones, most of them told in order.
+  - 5 of 50 spot-check answers echo the prompt's examples (3 of 100 random), including Groundhog Day word for word (T9).
+  - 6 of 50 use a forbidden nationality, war or year word (4 of 100).
+- **Reading:** the model fills each field it is asked for, whether the text supports it or not (as with pacing in F6 and F7). A field with no default ("structure") draws the most marked answer.
+- **Implication:** v2 sets "linear" as the default, swaps the examples for ones that describe no spot-check film, and shows how to drop a nationality. Whether v2 fixes these needs its own run.
+
 ## Threats to validity
 
 - **T1. Small samples:** 100 items per run. A count of 19 in 100 has a 95% interval of about 12–28.
@@ -205,6 +225,9 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 - **T6. Quantization:** both models run as Q4_K_M. Results may differ at higher precision or with other builds of the same model.
 - **T7. Input truncation:** plots are cut to 900 words and Reception sections to 600 words, so the model never sees the end of long sections.
 - **T8. Language and source:** English Wikipedia only. Films with short or missing Reception sections (1,454 of 10,000) get no summary at all.
+
+- **T9. Prompt examples overlap the test set:** the `premise` prompt's examples ("a man relives the same day", "first-contact sci-fi", "slow-burn") describe spot-check titles (Groundhog Day, Arrival). Gains on those titles must be read with that in mind; titles the examples don't describe are the fairer test.
+- **T10. The LLM knows famous films:** prompts pass the title, so llama can draw on what it learned about the film, not only the given text. That helps product quality but means premise and theme quality on famous films overstates quality on obscure ones.
 
 ## Open questions and planned experiments
 
@@ -217,6 +240,7 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 | Q5 | Does the reception summary help the movie-document embedding? | Variant B with and without the "Critics:" line | 3 |
 | Q6 | Do the proxies agree with people? (T3) | Human labels on the 100 v5 summaries; correlation with each proxy | 5 |
 | Q7 | How faithful are the summaries, as an LLM judge sees them? | `judge_reason`-style judge for summaries, calibrated on Q6's labels | 5 |
+| Q8 | Does an LLM premise line (kind, premise, tone, structure) fix the lists that miss premise and tone? (eval-runs E9) | `premise` job; B5 (premise first in the document) and B6 (premise as its own block) against B3; spot-check | 3 |
 
 ## Appendix A: prompt versions
 
@@ -248,6 +272,15 @@ Below is the Reception section of the Wikipedia article for the film {{ title }}
 
 v2–v4 were never committed to git; this table is their only record. v5 is in `pipeline/src/moviegraph/llm/prompts/reception_summary.md`.
 
+**premise** (added 2026-12-21; v1 benchmarked, F12). Header: `model: premise_model` (llama3.1:latest), temperature 0.1, `max_tokens` 120, inputs `title`, `plot` (cut to 800 words), `critics` (the reception summary, or "(no critics' summary)"); JSON output with `premise`, `kind`, `tone`, `structure`. Postprocess joins them as "<Kind>. <Premise>. Tone: <tone>. Told as: <structure>."
+
+| Version | Fingerprint | Text |
+| --- | --- | --- |
+| v1 | `7ee725b57d6fcee1` | Read the plot of the film {{ title }}, and what critics said about it. / Plot: {{ plot }} / Critics: {{ critics }} / Describe the film so it can be matched with films that share its premise, kind, tone and structure. / - premise: the core situation or hook in one sentence of at most 20 words, such as "a man relives the same day until he changes". / - kind: 2 to 5 words naming the specific kind of film, such as "time-loop comedy", "first-contact sci-fi", "heist thriller". / - tone: 2 to 4 adjectives, such as "melancholy, slow-burn, cerebral". / - structure: 1 to 4 words on how the story is told, such as "linear", "nonlinear ensemble", "frame story". / Do not name characters, actors, directors, places, countries, nationalities, ethnicities or years. / Answer with JSON only: {"premise": "...", "kind": "...", "tone": "...", "structure": "..."} |
+| v2 | `8b011005502dc321` | As v1, with new examples and rules: premise "a retired thief agrees to one last job"; kind "heist thriller", "survival drama", "body-swap comedy"; tone "tense, wry, bleak"; structure: "linear" if the story is told in order; use another term only when it clearly applies: "nonlinear" (scenes shown out of chronological order), "frame story", "parallel storylines", "anthology", "real time". / Do not name characters, actors, directors, places, countries, nationalities, ethnicities, wars or years: write "a soldier", not "a German soldier". |
+
+The examples in v1 name Groundhog Day's premise and Arrival's kind, two of the spot-check titles it is meant to fix. If those two improve most, part of it may be the examples rather than the method (threat T9). The v1 benchmark confirmed it (F12), so v1 was never used for a full run.
+
 ## Appendix B: evidence index
 
 Benchmark run files in `data/llm/benchmarks/` (local only):
@@ -265,5 +298,7 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `reception_summary-llama3.1_latest-20261220-152803.jsonl` | reception_summary v5 | llama3.1 | F9 (run 3) |
 | `reception_summary-llama3.1_latest-20261220-152907.jsonl` | reception_summary v5 | llama3.1 | F9 (run 4) |
 | `reception_summary-qwen3_8b-20261220-153022.jsonl` | reception_summary v5 | qwen3 | F6 |
+| `premise-spotcheck-llama3.1_latest-20261221-093945.jsonl` | premise v1 (50 spot-check films) | llama3.1 | F12 |
+| `premise-llama3.1_latest-20261221-094102.jsonl` | premise v1 (100 random, seed 0) | llama3.1 | F12 |
 
-Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md).
+Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md); F11 rests on eval-runs E5, E8 and E9.

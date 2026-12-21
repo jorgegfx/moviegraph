@@ -15,19 +15,23 @@ from typing import Any
 
 import polars as pl
 
-from ..settings import CATALOG, DATA, load_config, load_env
+from ..settings import CATALOG, DATA, PIPELINE, load_config, load_env
 from .jobs import call_with_validation
+from .jobs import premise as premise_job
 from .jobs import reception_summary as reception_summary_job
 from .jobs import themes as themes_job
 from .ollama_client import OllamaClient
 from .prompts import Prompt, PromptError, load_prompt
 from .queue import WorkQueue
 
+SPOTCHECK = PIPELINE / "evals" / "datasets" / "spotcheck_50.csv"
+
 log = logging.getLogger("moviegraph.llm")
 
 QUEUE = DATA / "llm" / "queue.db"
 BENCHMARKS = DATA / "llm" / "benchmarks"
-JOBS: dict[str, ModuleType] = {"themes": themes_job, "reception_summary": reception_summary_job}  # prompt id -> job
+JOBS: dict[str, ModuleType] = {"themes": themes_job, "reception_summary": reception_summary_job,
+                               "premise": premise_job}  # prompt id -> job
 
 
 def job_module(job: str) -> ModuleType:
@@ -82,15 +86,20 @@ def run_job(job: str, hours: float, model: str | None = None) -> dict[str, float
     return stats
 
 
-def benchmark(job: str, n: int, model: str | None = None, seed: int = 0) -> dict[str, Any]:
-    """Time N calls on a random sample (no queue, no retries) and save every output for review."""
+def benchmark(job: str, n: int, model: str | None = None, seed: int = 0, spotcheck: bool = False) -> dict[str, Any]:
+    """Time N calls on a random sample (no queue, no retries) and save every output for review. With `spotcheck`,
+    the sample is the fixed 50 spot-check films instead, so outputs can be read next to their similar lists."""
     mod = job_module(job)
     prompt = load_prompt(mod.PROMPT)
     tag = model_tag(prompt, model)
     client = client_for(prompt, tag)
     workers = int(load_config("models")["llm"].get("parallel", 1))
     items = mod.build_items(pl.read_parquet(CATALOG / "films.parquet"))
-    sample = random.Random(seed).sample(items, min(n, len(items)))
+    if spotcheck:
+        wanted = set(pl.read_csv(SPOTCHECK)["qid"].drop_nulls().to_list())
+        sample = [it for it in items if it[0] in wanted]
+    else:
+        sample = random.Random(seed).sample(items, min(n, len(items)))
 
     def one(item):
         qid, _, inputs = item
@@ -119,6 +128,7 @@ def benchmark(job: str, n: int, model: str | None = None, seed: int = 0) -> dict
         "prompt": prompt.id, "version": prompt.version, "fingerprint": prompt.fingerprint, "model": tag,
         "temperature": prompt.temperature, "max_tokens": prompt.max_tokens, "num_ctx": llm.get("num_ctx"),
         "tag_options": (llm.get("tag_options") or {}).get(tag, {}), "seed": seed,
+        "sample": "spotcheck_50" if spotcheck else f"random {n}",
         "started": dt.datetime.fromtimestamp(time.time() - wall).isoformat(timespec="seconds"),
         **client.server_info(tag),
         "items": len(rows), "workers": workers,
@@ -131,7 +141,8 @@ def benchmark(job: str, n: int, model: str | None = None, seed: int = 0) -> dict
     if prompt.output == "text" and ok:
         summary["mean_words"] = round(sum(len(r["output"].split()) for r in ok) / len(ok), 1)
     BENCHMARKS.mkdir(parents=True, exist_ok=True)
-    path = BENCHMARKS / f"{prompt.id}-{re.sub(r'[^A-Za-z0-9.]+', '_', tag)}-{dt.datetime.now():%Y%m%d-%H%M%S}.jsonl"
+    name = f"{prompt.id}{'-spotcheck' if spotcheck else ''}-{re.sub(r'[^A-Za-z0-9.]+', '_', tag)}"
+    path = BENCHMARKS / f"{name}-{dt.datetime.now():%Y%m%d-%H%M%S}.jsonl"
     with path.open("w", encoding="utf-8") as f:
         f.write(json.dumps({"summary": summary}) + "\n")
         for r in rows:

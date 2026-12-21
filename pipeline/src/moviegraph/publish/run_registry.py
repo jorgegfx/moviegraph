@@ -17,7 +17,15 @@ from ..settings import CONFIG, RUNS, load_config
 CONFIGS = ("ingest", "weights", "genres", "models")
 # LLM outputs each block is built from (prompt ids). The record names the prompt and model configured now,
 # which matches the stored outputs as long as the job was rerun after the last prompt or model change.
-BLOCK_PROMPTS = {"themes": ["themes"], "movie_doc": ["themes", "reception_summary"]}
+BLOCK_PROMPTS = {"themes": ["themes"], "movie_doc": ["themes", "reception_summary"], "premise": ["premise"]}
+
+
+def _prompts(blocks: dict[str, dict]) -> set[str]:
+    """Prompt ids behind a variant's blocks; a movie document uses the premise only with `premise: true`."""
+    out = {p for b in blocks for p in BLOCK_PROMPTS.get(b, [])}
+    if (blocks.get("movie_doc") or {}).get("premise"):
+        out.add("premise")
+    return out
 DEFAULT_PLOT_MODEL = "bge_base"  # as in features/blocks.py
 
 
@@ -42,7 +50,7 @@ def model_versions(variant: str) -> dict[str, str]:
     out = {f"{b}.embedding": embeddings[s["model"]] for b, s in blocks.items() if "model" in s}
     if "writer_style" in blocks and "model" not in blocks["writer_style"]:
         out["writer_style.embedding"] = embeddings[blocks.get("plot", {}).get("model") or DEFAULT_PLOT_MODEL]
-    for pid in sorted({p for b in blocks for p in BLOCK_PROMPTS.get(b, [])}):
+    for pid in sorted(_prompts(blocks)):
         from ..llm import load_prompt
 
         out[f"{pid}.llm"] = tags[load_prompt(pid).model]
@@ -53,7 +61,7 @@ def block_prompt_fingerprints(variant: str) -> dict[str, str]:
     from ..llm import load_prompt
 
     blocks = load_config("weights")["variants"][variant]["blocks"]
-    return {pid: load_prompt(pid).fingerprint for pid in sorted({p for b in blocks for p in BLOCK_PROMPTS.get(b, [])})}
+    return {pid: load_prompt(pid).fingerprint for pid in sorted(_prompts(blocks))}
 
 
 def record(run_id: str, variant: str, movie_count: int, eval_scores: dict[str, Any],

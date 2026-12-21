@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "required": ["premise", "kind", "tone", "structure"],
+  "additionalProperties": false,
+  "properties": {
+    "premise": {"type": "string", "minLength": 10, "maxLength": 200},
+    "kind": {"type": "string", "minLength": 3, "maxLength": 60},
+    "tone": {"type": "string", "minLength": 3, "maxLength": 80},
+    "structure": {"type": "string", "minLength": 3, "maxLength": 60}
+  }
+}

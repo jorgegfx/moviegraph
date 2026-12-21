@@ -69,3 +69,20 @@ def test_series_groups_ignore_studio_catalogues():
     g = groups(films, None)
     assert g[0] == g[1] is not None
     assert groups(films, None, ignore={"wdas"}) == [None, None]
+
+
+def test_director_cap_moves_extra_same_director_films_to_the_end():
+    import polars as pl
+
+    from moviegraph.similarity.knn import cap_same_director, mark_same_director
+
+    films = pl.DataFrame({"qid": ["S", "A", "B", "C", "D", "E"],
+                          "director_qids": [["X"], ["X"], ["X", "Y"], [], ["X"], None]})
+    df = pl.DataFrame({"qid": ["S"] * 5, "similar_qid": ["A", "B", "C", "D", "E"],
+                       "rank": pl.Series([1, 2, 3, 4, 5], dtype=pl.Int16), "score": [0.9, 0.8, 0.7, 0.6, 0.5]})
+    marked = mark_same_director(df, films)
+    assert marked["same_director"].to_list() == [True, True, False, True, False]
+    capped = cap_same_director(marked, cap=1)
+    assert capped["similar_qid"].to_list() == ["A", "C", "E", "B", "D"]
+    assert capped["rank"].to_list() == [1, 2, 3, 4, 5]
+    assert cap_same_director(marked, cap=5)["similar_qid"].to_list() == ["A", "B", "C", "D", "E"]

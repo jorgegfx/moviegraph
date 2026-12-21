@@ -1,4 +1,4 @@
-"""Build per-feature blocks: plot, genre, themes, director, writer style, cast, era, movie doc.
+"""Build per-feature blocks: plot, genre, themes, director, writer style, cast, country, era, movie doc, premise.
 
 Each block is written to data/features/<variant>/<block>.parquet as `qid` + `vector` (float32 list). A movie with no
 data for a block is left out of that block's file; combine gives it a zero vector there and, with
@@ -165,17 +165,31 @@ def themes_block(films: pl.DataFrame, svd_dims: int | None, min_films: int = 2) 
     return id_tfidf_block(docs, qids, min_films, svd_dims, "themes")
 
 
-def movie_doc_block(films: pl.DataFrame, model_key: str) -> pl.DataFrame:
+def movie_doc_block(films: pl.DataFrame, variant: str, spec: dict[str, Any]) -> pl.DataFrame:
     """Embedding of the movie document (features/movie_docs.py); also writes the documents for search and publish.
 
     Search embeds queries with the same model (web/lib/embed.ts), so variants that search uses keep bge_small.
     """
     from . import movie_docs
 
-    docs = movie_docs.run()
+    docs = movie_docs.run(variant, spec.get("premise", False), **{k: spec.get(k, True) for k in movie_docs.SWITCHES})
     texts = docs["doc_text"].to_list()
-    movie_docs.log_truncation(texts, model_key)
-    return _frame(docs["qid"].to_list(), embed(texts, model_key))
+    movie_docs.log_truncation(texts, spec["model"])
+    return _frame(docs["qid"].to_list(), embed(texts, spec["model"]))
+
+
+PREMISES = DATA / "llm" / "premise.parquet"  # written by `moviegraph llm-job premise`
+
+
+def premise_block(films: pl.DataFrame, model_key: str) -> pl.DataFrame:
+    """Embedding of the LLM premise line alone (kind, premise, tone, structure), so its weight can be set apart
+    from the rest of the movie document."""
+    if not PREMISES.exists():
+        raise FileNotFoundError(f"{PREMISES} not found: run `moviegraph llm-job premise` first")
+    premises = dict(pl.read_parquet(PREMISES).select("qid", "premise").iter_rows())
+    qids = [q for q in films["qid"].to_list() if premises.get(q)]
+    log.info("block premise: %d of %d films have a premise", len(qids), films.height)
+    return _frame(qids, embed([premises[q] for q in qids], model_key))
 
 
 def _people(films: pl.DataFrame, column: str, spec: dict[str, Any], label: str) -> pl.DataFrame:
@@ -183,19 +197,21 @@ def _people(films: pl.DataFrame, column: str, spec: dict[str, Any], label: str) 
     return id_tfidf_block(docs, films["qid"].to_list(), spec.get("min_films", 1), spec.get("svd_dims"), label)
 
 
-Builder = Callable[[pl.DataFrame, dict[str, Any], dict[str, Any]], pl.DataFrame]
+Builder = Callable[[pl.DataFrame, dict[str, Any], dict[str, Any], str], pl.DataFrame]
 
 BUILDERS: dict[str, Builder] = {
-    "plot": lambda films, spec, blocks: plot_block(films, spec["model"]),
-    "genre": lambda films, spec, blocks: genre_block(films),
-    "themes": lambda films, spec, blocks: themes_block(films, spec.get("svd_dims"), spec.get("min_films", 2)),
-    "director": lambda films, spec, blocks: _people(films, "director_qids", spec, "director"),
-    "cast": lambda films, spec, blocks: _people(films, "cast_qids", spec, "cast"),
-    "writer_style": lambda films, spec, blocks: writer_style_block(
+    "plot": lambda films, spec, blocks, variant: plot_block(films, spec["model"]),
+    "genre": lambda films, spec, blocks, variant: genre_block(films),
+    "themes": lambda films, spec, blocks, variant: themes_block(films, spec.get("svd_dims"), spec.get("min_films", 2)),
+    "director": lambda films, spec, blocks, variant: _people(films, "director_qids", spec, "director"),
+    "cast": lambda films, spec, blocks, variant: _people(films, "cast_qids", spec, "cast"),
+    "writer_style": lambda films, spec, blocks, variant: writer_style_block(
         films, spec.get("model") or blocks.get("plot", {}).get("model") or DEFAULT_PLOT_MODEL,
         spec.get("exclude_self", True)),
-    "era": lambda films, spec, blocks: era_block(films),
-    "movie_doc": lambda films, spec, blocks: movie_doc_block(films, spec["model"]),
+    "country": lambda films, spec, blocks, variant: _people(films, "country_qids", {"min_films": 2, **spec}, "country"),
+    "era": lambda films, spec, blocks, variant: era_block(films),
+    "movie_doc": lambda films, spec, blocks, variant: movie_doc_block(films, variant, spec),
+    "premise": lambda films, spec, blocks, variant: premise_block(films, spec["model"]),
 }
 
 
@@ -211,7 +227,7 @@ def run(variant: str | None = None) -> list[str]:
     out = FEATURES / variant
     out.mkdir(parents=True, exist_ok=True)
     for name, spec in blocks.items():
-        df = BUILDERS[name](films, spec, blocks)
+        df = BUILDERS[name](films, spec, blocks, variant)
         df.write_parquet(out / f"{name}.parquet")
         dims = len(df["vector"][0]) if df.height else 0
         log.info("block %-12s %d of %d movies x %d dims", name, df.height, films.height, dims)

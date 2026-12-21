@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "movie/{qid}.json",
   "type": "object",
-  "required": ["qid", "title", "year", "genres", "overview", "wikipedia_url", "cluster_id", "same_series", "candidates"],
+  "required": ["qid", "title", "year", "genres", "overview", "wikipedia_url", "cluster_id", "same_series", "more_from_director", "candidates"],
   "properties": {
     "qid": {"type": "string", "pattern": "^Q[0-9]+$"},
     "title": {"type": "string"},
@@ -17,12 +17,17 @@
       "type": "array",
       "items": {"type": "object", "required": ["qid", "title", "year"]}
     },
+    "more_from_director": {
+      "type": "array",
+      "items": {"type": "object", "required": ["qid", "title", "year"]}
+    },
+    "director_cap": {"type": ["integer", "null"], "minimum": 0},
     "candidates": {
       "type": "array",
       "maxItems": 50,
       "items": {
         "type": "object",
-        "required": ["qid", "title", "year", "score", "block_scores", "reason_text", "reason_labels"],
+        "required": ["qid", "title", "year", "score", "block_scores", "same_director", "reason_text", "reason_labels"],
         "properties": {
           "qid": {"type": "string"},
           "score": {"type": "number"},
@@ -31,6 +36,7 @@
             "required": ["plot", "genre", "themes", "director", "writer_style", "cast", "era"],
             "additionalProperties": {"type": "number"}
           },
+          "same_director": {"type": "boolean"},
           "reason_text": {"type": ["string", "null"]},
           "reason_labels": {"type": "array", "items": {"type": "string"}}
         }

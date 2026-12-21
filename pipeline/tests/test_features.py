@@ -80,3 +80,32 @@ def test_movie_document_orders_short_fields_before_plot():
     ]
     bare = document({"title": "X", "year": None, "plot": "Y"}, {}, None, None)
     assert bare == "X.\nPlot: Y"
+
+
+def test_movie_document_without_title_or_people():
+    from moviegraph.features.movie_docs import document
+
+    labels = {"D1": "Michael Mann", "C1": "Al Pacino"}
+    film = {"title": "Heat", "year": 1995, "director_qids": ["D1"], "cast_qids": ["C1"], "plot": "A thief."}
+    assert document(film, labels, None, None, title=False).split("\n") == [
+        "Released 1995.", "Directed by Michael Mann. Starring Al Pacino.", "Plot: A thief."]
+    assert document(film, labels, None, None, title=False, people=False) == "Released 1995.\nPlot: A thief."
+    assert document({**film, "year": None}, labels, None, None, title=False, people=False) == "Plot: A thief."
+
+
+def test_movie_document_without_year_or_cast():
+    from moviegraph.features.movie_docs import document
+
+    labels = {"D1": "Michael Mann", "C1": "Al Pacino"}
+    film = {"title": "Heat", "year": 1995, "director_qids": ["D1"], "cast_qids": ["C1"], "plot": "A thief."}
+    assert document(film, labels, None, None, title=False, year=False) == (
+        "Directed by Michael Mann. Starring Al Pacino.\nPlot: A thief.")
+    assert document(film, labels, None, None, year=False, cast=False) == "Heat.\nDirected by Michael Mann.\nPlot: A thief."
+
+
+def test_movie_document_puts_premise_first():
+    from moviegraph.features.movie_docs import document
+
+    doc = document({"title": "X", "year": 1993, "plot": "Y"}, {}, None, None, title=False, year=False,
+                   premise="Time-loop comedy. A man relives a day.")
+    assert doc == "Time-loop comedy. A man relives a day.\nPlot: Y"

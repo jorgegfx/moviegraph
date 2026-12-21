@@ -43,6 +43,28 @@ def test_co_rating_beats_random_when_similars_share_fans():
     assert s["co_rating_pairs"] == 2
 
 
+def test_co_rating_seeds_and_bootstrap():
+    from evals.metrics.similars import co_rating_bootstrap, co_rating_seeds
+
+    rng = np.random.default_rng(1)
+    n = 30
+    likes = rng.integers(50, 150, n)
+    counts = rng.integers(0, 20, (n, n))
+    counts = np.minimum((counts + counts.T) // 2, np.minimum.outer(likes, likes))
+    np.fill_diagonal(counts, likes)
+    cl = CoLikes(np.arange(n), likes, counts.astype(np.int32), n_users=1000)
+    ml = pl.DataFrame({"qid": [f"Q{i}" for i in range(n)], "movieId": list(range(n))})
+    src = [f"Q{i}" for i in range(n) for _ in range(3)]
+    good = pl.DataFrame({"qid": src, "similar_qid": [f"Q{(i + k) % n}" for i in range(n) for k in (1, 2, 3)],
+                         "rank": [1, 2, 3] * n})
+    by_seed = co_rating_seeds(good, ml, cl, range(5), top_n=10)
+    assert by_seed[0] == pytest.approx(co_rating(good, ml, cl, seed=0)["co_rating_vs_random"])
+    assert len(set(by_seed.round(6))) > 1  # the random draw moves the score
+    boot = co_rating_bootstrap(good, ml, cl, n_boot=200)
+    assert boot.shape == (200,) and boot.min() <= by_seed[0] <= boot.max()
+    assert np.allclose(co_rating_bootstrap(good, ml, cl, n_boot=50, against=good), 0.0)
+
+
 def test_genres_from_mapping_and_classes():
     films = pl.DataFrame({"qid": ["Q1", "Q2"], "genre_qids": [["G1", "G9"], ["G2"]], "class_qids": [[], ["C1"]]})
     cfg = {"mapping": {"G1": "drama", "G2": ["romance", "comedy"]}, "classes": {"C1": "animation"}}
@@ -85,3 +107,58 @@ def test_run_record_names_llm_inputs_of_blocks():
     assert set(run_registry.block_prompt_fingerprints("hybrid")) == {"themes", "reception_summary"}
     assert run_registry.block_prompt_fingerprints("plot_only") == {}
     assert set(run_registry.config_hashes()) == {"ingest", "weights", "genres", "models"}
+
+
+def test_same_director_share():
+    from evals.metrics.similars import same_director
+
+    films = pl.DataFrame({"qid": ["S", "T", "A", "B"], "director_qids": [["X"], [], ["X"], ["Y"]]})
+    sims = pl.DataFrame({"qid": ["S", "S", "T"], "similar_qid": ["A", "B", "A"], "rank": [1, 2, 1]})
+    out = same_director(sims, films, dominated=1)
+    assert out == {"same_director_share": 0.5, "director_dominated_share": 1.0}
+
+
+def test_same_year_and_country_share():
+    from evals.metrics.similars import same_year_country
+
+    films = pl.DataFrame({"qid": ["S", "A", "B"], "year": [1993, 1993, 1970],
+                          "country_qids": [["US"], ["US", "FR"], ["IT"]]})
+    sims = pl.DataFrame({"qid": ["S", "S"], "similar_qid": ["A", "B"], "rank": [1, 2]})
+    out = same_year_country(sims, films)
+    assert out["same_year_share"] == 0.5 and out["same_country_share"] == 0.5
+    assert 0 <= out["same_year_share_random"] <= 1
+
+
+def test_year_matched_baseline_draws_partners_from_nearby_years():
+    from evals.metrics.similars import pair_scores
+
+    n = 20
+    likes = np.full(n, 100)
+    counts = np.diag(likes).astype(np.int32)
+    counts[:10, :10] = 100  # the 1950 films share every fan; the 2010 films share none with them
+    cl = CoLikes(np.arange(n), likes, counts, n_users=1000)
+    ml = pl.DataFrame({"qid": [f"Q{i}" for i in range(n)], "movieId": list(range(n))})
+    years = {f"Q{i}": (1950 if i < 10 else 2010) for i in range(n)}
+    sims = pl.DataFrame({"qid": ["Q0"] * 9, "similar_qid": [f"Q{i}" for i in range(1, 10)], "rank": list(range(1, 10))})
+    plain = pair_scores(sims, ml, cl, seed=0)
+    matched = pair_scores(sims, ml, cl, seed=0, years=years, window=2)
+    assert (plain[0] == matched[0]).all() and len(matched[0]) == 9
+    assert np.allclose(matched[2], 1.0)  # every year-matched partner is a 1950 film
+    assert plain[2].min() == 0.0  # the plain baseline also draws 2010 films
+    # unchanged default: same as before the option existed
+    assert np.allclose(plain[2], pair_scores(sims, ml, cl, seed=0)[2])
+
+
+def test_premise_measures():
+    from evals.metrics import llm_outputs as m
+
+    rows = [
+        {"ok": True, "raw": '{"premise": "A man relives the same day until he changes.", "kind": "Time-loop comedy",'
+                            ' "tone": "wry", "structure": "nonlinear, repetitive"}'},
+        {"ok": True, "raw": '{"premise": "A German officer leads a war.", "kind": "war epic",'
+                            ' "tone": "melancholy, cerebral", "structure": "linear"}'},
+        {"ok": False, "raw": ""},
+    ]
+    out = m.premise_measures(rows)
+    assert out["valid"] == 2 and out["nonlinear_share"] == 0.5 and out["linear_share"] == 0.5
+    assert out["forbidden_words"] == 1 and out["example_echo"] == 2 and out["distinct_kind_share"] == 1.0

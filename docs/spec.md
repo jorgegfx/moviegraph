@@ -98,7 +98,7 @@ Similars and groups are computed independently from the same vectors: similars u
 **Similars (powers "pick a movie, see similars")**
 
 1. Cosine similarity on the full weighted vectors. At \~10k movies, exact brute-force kNN in batches is fast enough (FAISS `IndexFlatIP` or NumPy); no approximate index needed.
-2. Keep the top 50 candidates per movie with their per-block scores, excluding itself and other entries in the same Wikidata film series (P179). The site re-weights these with the user’s sliders and shows the top 20. Sequels and franchise entries go in a separate "Same series" row on the movie page.
+2. Keep the top 50 candidates per movie with their per-block scores, excluding itself and other entries in the same Wikidata film series (P179). The site re-weights these with the user’s sliders and shows the top 20. Sequels and franchise entries go in a separate "Same series" row on the movie page. The director's other films go in a "More from this director" row, built from the catalog like "Same series". Each candidate carries a `same_director` flag; with `similars.director_cap: N` in `weights.yaml`, at most N same-director films stay in the top 20 (in the pipeline's default ranking and after the site re-weights), and the rest are left to the director row.
 3. No popularity re-rank in v1: the final score is the cosine. If obscure near-duplicates crowd out well-known matches, a later version can add 0.9 × cosine + 0.1 × normalized log(pageviews).
 4. Reason: the top two blocks by weighted contribution, plus shared keywords, cast and crew, go to an LLM as evidence. It writes one sentence of at most 25 words that may cite only that evidence, e.g. “Both are patient heist dramas built on a cat-and-mouse between a cop and a thief.” Reasons are generated locally with a 7–9B open model for the top 5 similars of the 10k most popular movies (about 50k sentences) and cached; every other pair shows short labels ("same director").
 
@@ -149,6 +149,7 @@ The pipeline publishes five tables (Parquet, loaded into Postgres or exported to
 | wikipedia\_url | text | Source link for attribution |
 | tmdb\_id, imdb\_id | text | From Wikidata; used only for outbound links |
 | series\_qid | text | Wikidata film series, for the “Same series” row |
+| director\_qids | text\[\] | Wikidata director IDs, for the “More from this director” row |
 | popularity | float | English Wikipedia pageviews, last 12 months |
 | cluster\_id | int | Broad cluster |
 | subcluster\_id | int | Fine cluster |
@@ -163,6 +164,7 @@ The pipeline publishes five tables (Parquet, loaded into Postgres or exported to
 | rank | int | 1–50 under default weights |
 | score | float | Cosine similarity under default weights, 0–1 (no popularity re-rank in v1) |
 | block\_scores | real\[\] | Per-block cosine similarities, so the site can re-weight in the browser |
+| same\_director | boolean | Shares a director with the source movie; drives `director_cap` |
 | reason\_labels | text\[\] | e.g. `["same director", "similar plot"]` |
 | reason\_text | text | LLM sentence for the top 5 under default weights, else null |
 | reason\_evidence | jsonb | Block scores and shared fields given to the LLM, kept for evals |
@@ -292,6 +294,10 @@ Seven milestones take the project from a notebook to a public demo with a write-
 - Cluster representatives are stored as QIDs (text), like every other movie reference.
 - Writer-style coverage is measured in milestone 2 before its weight is trusted.
 - Non-commercial: no ads, donations or paywall; licensing handled as in Data licensing.
+
+**Decisions (2026-12-21)**
+
+- Same-director films: a separate "More from this director" row on the movie page, built from the catalog like "Same series". The main list can cap same-director films (`similars.director_cap`); whether the shipped variant uses a cap, and at what N, is decided with the step 3 winner. Reason: the user's spot-check of variant C found lists made only of the director's films where the check was about genre or theme (eval-runs E7).
 
 **Still open**
 

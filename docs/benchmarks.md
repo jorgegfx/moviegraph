@@ -8,12 +8,41 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-21 09:39–09:41 | Sample | premise v1 | llama3.1 | 50 spot-check + 100 random | [premise v1](#2026-12-21-premise-v1-spot-check-and-random-samples) |
 | 2026-12-20 16:45–18:11 | Production | reception_summary v5 | llama3.1 | 8,546 | [reception_summary full run](#2026-12-20-reception_summary-full-run-production-queue) |
 | 2026-12-20 15:26–15:30 | Sample, repeats | reception_summary v5 | llama3.1 ×3, qwen3 ×1 | 100 each | [v5 repeat runs](#2026-12-20-reception_summary-v5-repeat-runs-and-qwen) |
 | 2026-12-20 14:59–15:05 | Sample | reception_summary v2–v5 | llama3.1 ×4, qwen3 ×1 | 100 each | [llama3.1 vs. qwen3](#2026-12-20-reception_summary-prompt-llama31-vs-qwen3) |
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-21: premise v1, spot-check and random samples
+
+**Question:** does the new `premise` prompt (eval-runs E9) give usable kind, premise, tone and structure lines, and how long would the full run take?
+
+**Setup**
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt premise --spotcheck` (the 50 spot-check films), then `uv run moviegraph benchmark --prompt premise --n 100` (seed 0), from `pipeline/`, run by Claude Code with the user's approval |
+| Prompt | `premise` v1, fingerprint `7ee725b57d6fcee1` (text in llm-findings.md, Appendix A) |
+| Model | `llama3.1:latest` (`premise_model`), Ollama 0.40.25, Q4_K_M, 4 workers, `num_ctx` 4096, temperature 0.1, `max_tokens` 120 |
+| Files | `data/llm/benchmarks/premise-spotcheck-llama3.1_latest-20261221-093945.jsonl`, `premise-llama3.1_latest-20261221-094102.jsonl` |
+
+**Results** (`moviegraph bench-report`; measures defined in `evals/metrics/llm_outputs.py`)
+
+| Sample | Films/hour | Valid | Hit token limit | Output tokens | "Nonlinear" | "Linear" | Forbidden words | Example echo | Distinct kinds | Premise words |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 50 spot-check | 4,235 | 50 | 0 | 61.2 | 74% | 22% | 6 | 5 | 98% | 12.5 |
+| 100 random | 5,094 | 100 | 0 | 59.4 | 42% | 48% | 4 | 3 | 87% | 12.2 |
+
+- **Full run estimate:** 10,000 films at about 5,100 films/hour is about 2 hours. The spot-check rate is lower because only 50 items keep 4 workers busy for less time.
+- **By eye (the 50 spot-check lines):**
+  - `kind` is specific and mostly right: "Time-loop comedy" (Groundhog Day), "Multiverse sci-fi comedy" (Everything Everywhere), "Romantic drama, sci-fi, memory exploration" (Eternal Sunshine), "First-contact sci-fi" (Arrival), "Cold War satire, black comedy" (Dr. Strangelove), "Spaghetti Western" (The Good, the Bad and the Ugly), "Quirky romantic comedy" (Amélie), "Silent romantic comedy" (City Lights). Pulp Fiction's premise names its structure: "Interconnected crime stories with non-linear narrative".
+  - `structure` is noise: "nonlinear" for linear films (The Godfather, The Dark Knight, The Matrix, Seven Samurai, Spirited Away, Metropolis).
+  - Groundhog Day's premise is the prompt's example word for word; "melancholy … cerebral" tones (the example) appear for Blade Runner, 2001, Arrival and Metropolis.
+  - Forbidden words: "German industrialist", "Jewish workers", "British officer", "WWI", "Comanche", "Nazi-occupied". Get Out's premise names race ("A Black man … white girlfriend's family"), which is the film's premise, not a leak.
+- **Decision:** revise to v2 before the full run: examples that describe no spot-check film, "linear" as the default structure, and an example of how to drop a nationality.
 
 ## 2026-12-20: reception_summary full run (production queue)
 

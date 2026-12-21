@@ -109,3 +109,18 @@ def test_reception_summary_drops_cut_off_last_sentence():
     assert reception_summary.postprocess('Lush and "gorgeous." Some found it "too busy", with a "vein of') == \
         'Lush and "gorgeous."'
     assert reception_summary.postprocess("Only one unfinished sentence") == "Only one unfinished sentence"
+
+
+def test_premise_items_and_postprocess():
+    import polars as pl
+
+    from moviegraph.llm import load_prompt
+    from moviegraph.llm.jobs import premise
+
+    films = pl.DataFrame({"qid": ["Q1"], "popularity": [5.0], "title": ["Groundhog Day"], "plot": ["A day. " * 900]})
+    [(qid, _, inputs)] = premise.build_items(films)
+    assert qid == "Q1" and set(inputs) == set(load_prompt("premise").inputs)
+    assert len(inputs["plot"].split()) == premise.MAX_PLOT_WORDS + 1
+    out = premise.postprocess({"premise": "a weatherman relives the same day.", "kind": "time-loop comedy",
+                               "tone": "Wry, Warm", "structure": "repeating day"})
+    assert out == "Time-loop comedy. A weatherman relives the same day. Tone: wry, warm. Told as: repeating day."

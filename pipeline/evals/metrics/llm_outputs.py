@@ -18,6 +18,14 @@ Reception summaries (text output, compared against the film's Reception section)
 Themes (JSON output):
 - themes_per_film, distinct_themes, shared_use_share (share of theme uses whose theme appears in >= 2 sample
   films: the themes block keeps only themes with min_films 2), and the most common themes.
+
+Premise (JSON output, read from the raw answer):
+- nonlinear_share / linear_share: answers whose `structure` says "nonlinear" (or "non-linear") / "linear" alone.
+- forbidden_words: answers using a word from FORBIDDEN (nationalities, ethnicities, wars and periods, years),
+  which the prompt forbids; a fixed list, so it misses names and places it does not hold.
+- example_echo: answers repeating a prompt version's own examples: its premise sentence, or two or more of its
+  tone adjectives (v1: EXAMPLE_PREMISE, EXAMPLE_TONE; v2: EXAMPLE_PREMISE_V2, EXAMPLE_TONE_V2).
+- distinct_kind_share: distinct `kind` values (lowercased) per answer; premise_words: mean words of `premise`.
 """
 
 from __future__ import annotations
@@ -41,6 +49,16 @@ NOT_MENTIONED = re.compile(r"not (specifically |explicitly )?(mentioned|commente
 PREAMBLE = re.compile(r"\s*(here|summary)", re.IGNORECASE)
 PUBLICATIONS = re.compile(r"Rotten Tomatoes|Metacritic|CinemaScore|Ebert|Variety|New York Times|Guardian|Times|"
                           r"Chronicle|Post|Empire|Hollywood Reporter|Tribune|Siskel|Kael|Rolling Stone")
+
+
+FORBIDDEN = re.compile(
+    r"\b(American|British|English|German|French|Italian|Spanish|Mexican|Brazilian|Japanese|Chinese|Korean|"
+    r"Indian|Iranian|Russian|Soviet|Irish|Scottish|Australian|Jewish|Black|African|Asian|Arab|Comanche|Nazi|"
+    r"WWI|WWII|World War|Cold War|Vietnam|Holocaust|Middle East|(1[89]|20)\d\d)\b")
+EXAMPLE_PREMISE = "relives the same day until he changes"  # premise v1's examples; v2's are below
+EXAMPLE_TONE = ("melancholy", "slow-burn", "cerebral")
+EXAMPLE_PREMISE_V2 = "agrees to one last job"
+EXAMPLE_TONE_V2 = ("tense", "wry", "bleak")
 
 
 def load_run(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -88,4 +106,30 @@ def themes_measures(rows: list[dict[str, Any]], top: int = 5) -> dict[str, Any]:
         "distinct_themes": len(films_per_theme),
         "shared_use_share": round(sum(films_per_theme[t] >= 2 for t in uses) / max(len(uses), 1), 3),
         "most_common": ", ".join(f"{t} ({c})" for t, c in films_per_theme.most_common(top)),
+    }
+
+
+def premise_measures(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    ok = []
+    for r in rows:
+        if not r.get("ok"):
+            continue
+        try:
+            ok.append(json.loads(re.search(r"\{.*\}", r["raw"], re.DOTALL).group(0)))
+        except (AttributeError, json.JSONDecodeError):
+            continue
+    n = max(len(ok), 1)
+    structure = [d.get("structure", "").lower() for d in ok]
+    text = [" ".join(str(d.get(k, "")) for k in ("premise", "kind", "tone", "structure")) for d in ok]
+    return {
+        "items": len(rows), "valid": len(ok),
+        "nonlinear_share": round(sum(bool(re.search(r"non-?linear", s)) for s in structure) / n, 2),
+        "linear_share": round(sum(bool(re.search(r"(?<!non)(?<!non-)\blinear", s)) for s in structure) / n, 2),
+        "forbidden_words": sum(bool(FORBIDDEN.search(t)) for t in text),
+        "example_echo": sum(any(p in d.get("premise", "").lower()
+                                or sum(w in d.get("tone", "").lower() for w in t) >= 2
+                                for p, t in [(EXAMPLE_PREMISE, EXAMPLE_TONE), (EXAMPLE_PREMISE_V2, EXAMPLE_TONE_V2)])
+                            for d in ok),
+        "distinct_kind_share": round(len({d.get("kind", "").lower().strip() for d in ok}) / n, 2),
+        "premise_words": round(sum(len(d.get("premise", "").split()) for d in ok) / n, 1),
     }

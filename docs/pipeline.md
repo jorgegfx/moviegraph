@@ -29,7 +29,7 @@ Every stage reads and writes Parquet under the repo-root `data/` folder, which g
 | `raw/` | One Parquet file per ingest stage |
 | `catalog/` | `films.parquet`, the catalog every later stage starts from |
 | `llm/` | The SQLite work queue, LLM outputs and benchmark files |
-| `features/` | Feature blocks and `movie_docs.parquet` |
+| `features/` | Feature blocks and each variant's `movie_docs.parquet` |
 | `similars/` | One candidate table per weights variant |
 | `runs/` | One `run.json` per eval run (the run registry) |
 | `logs/` | One log file per command run |
@@ -57,7 +57,7 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 
 ## Step 2: Features
 
-`moviegraph features --variant X` builds one vector per film from weighted feature blocks. The blocks a variant uses and their weights are set in `config/weights.yaml` (version 4).
+`moviegraph features --variant X` builds one vector per film from weighted feature blocks. The blocks a variant uses and their weights are set in `config/weights.yaml` (version 7).
 
 **Feature blocks** (`features/blocks.py`):
 
@@ -69,15 +69,18 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 | `director` | Wikidata directors | TF-IDF over directors with 2+ films, SVD to 64 dims |
 | `cast` | First 5 cast members | TF-IDF over actors with 3+ films, SVD to 64 dims |
 | `writer_style` | The writers' other films | Mean plot embedding of the writers' other films in the catalog |
+| `country` | Wikidata countries of origin (P495) | TF-IDF over countries with 2+ films (72 dims), so a shared rare country counts for more than a shared US |
 | `era` | Release year | A point on a quarter circle: same year gives cosine 1, 1910 vs 2030 gives 0 |
 | `movie_doc` | Movie document (below) | bge-small or bge-base embedding |
+| `premise` | LLM premise line | bge-small embedding of the premise line alone |
 
 **LLM inputs to features.** Two LLM jobs (step 5) must run before the blocks that use them:
 
 - `themes` reads the Plot and returns themes as JSON (`data/llm/themes.parquet`). It feeds the `themes` block.
 - `reception_summary` reads the Reception text and writes about 80 words on how critics saw the film's tone, pacing, themes and style (`data/llm/reception_summary.parquet`).
+- `premise` reads the Plot and the reception summary and returns kind, premise, tone and structure as JSON, joined into one line (Heat, v1: "Crime drama, heist thriller. Professional thieves are pursued by a determined detective in a cat-and-mouse game. Tone: complex, nuanced, melancholy. Told as: nonlinear, character-driven.") in `data/llm/premise.parquet`. It feeds the `premise` block and the document's `premise: true` switch. Added 2026-12-21: v1 benchmarked (llm-findings F12: `kind` good, `structure` noise), v2 written, no full run yet.
 
-**Movie documents** (`features/movie_docs.py`) give each film one text, written to `data/features/movie_docs.parquet` in this order: title and year, genres, director, writers and stars, themes, the critics' summary, then the plot. The plot goes last because the embedder stops at 512 tokens, so any cut falls on it. The same document text is the search index, so the web app's query embedder must match the `bge_small` model exactly.
+**Movie documents** (`features/movie_docs.py`) give each film one text, written to `data/features/<variant>/movie_docs.parquet` in this order: title and year, genres, director, writers and stars, themes, the critics' summary, then the plot. Switches on the block leave parts out: `title: false` writes "Released <year>." instead of the title line (title words leaked into similarity, eval-runs E7), `year: false` drops the year too (lists filled from one year, E9), `people: false` drops the director, writer and cast line, `cast: false` only the cast. `premise: true` puts the LLM premise line first. The plot goes last because the embedder stops at 512 tokens, so any cut falls on it. The same document text is the search index, so the web app's query embedder must match the `bge_small` model exactly.
 
 **Combine** (`features/combine.py`): each block is L2-normalized, then the blocks are concatenated with each scaled by √weight. The cosine of two film vectors is then the weighted sum of their per-block cosines. A film missing a block gets zeros there, and its other weights are scaled up so its vector stays unit length.
 
@@ -88,6 +91,9 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 | `llm_embedding` (B) | movie_doc 1.00 on bge-small |
 | `llm_embedding_base` | movie_doc 1.00 on bge-base (a comparison only) |
 | `hybrid` (C) | movie_doc 0.60, genre 0.15, director 0.10, writer_style 0.10, era 0.05 |
+| `llm_embedding_notitle` | B with `title: false`; `_cap` adds `director_cap: 2` |
+| `llm_embedding_noyear` → `_premise_block` | B without title and year, cap 2; then a separate era block (B3); without cast (B4); with the premise line in the document (B5) or as its own block (B6) (eval-runs E9) |
+| `hybrid_notitle` → `hybrid_cap` | C with one fix added per step: no title; no people line; country 0.10; era 0.10; `director_cap: 2` (2026-12-21 experiments, eval-runs E8) |
 
 `active_variant` picks which variant gets published. Comparing A, B and C is the project's headline result.
 
@@ -97,7 +103,8 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 
 1. **Exact kNN** (`similarity/knn.py`): the combined vectors are multiplied in batches of 1,024 with NumPy. At 10,000 films, brute force is fast enough, so there is no approximate index.
 2. **Series exclusion** (`similarity/series.py`): films are grouped by franchise through Wikidata series (P179), parent series and sequel links (P155/P156). Films in the same group never appear in each other's lists; the site shows them in a "Same series" row instead. Studio catalogues such as "Studio Ghibli Feature Films" are listed in `similars.series_ignore`, so they don't count as franchises.
-3. **Output columns:** `qid`, `similar_qid`, `rank` (1–50), `score` (the combined cosine) and one `bs_<block>` column per block with that block's raw cosine.
+3. **Same director** (`knn.py`): `same_director` marks candidates sharing a director with the film. With `similars.director_cap: N` (a variant can override any `similars` setting), only the first N keep their place and the rest move to the end of the 50, so the top 20 holds at most N; the site shows the director's films in a "More from this director" row built from the catalog.
+4. **Output columns:** `qid`, `similar_qid`, `rank` (1–50), `score` (the combined cosine), `same_director` and one `bs_<block>` column per block with that block's raw cosine.
 
 The per-block scores matter twice downstream. The site's weight sliders re-rank the 50 stored candidates in the browser with no server call. The LLM reasons use the top two blocks as evidence. There is no popularity re-rank in v1 (`similars.rerank.enabled: false`): the score is the cosine.
 
@@ -119,12 +126,13 @@ Clusters and the graph use the same film vectors as the similars, but in a reduc
 
 ## Step 5: LLM jobs
 
-Every LLM call in the pipeline goes through one resumable work queue and a local Ollama server. There are four jobs; each has a builder in `llm/jobs/<job>.py` and runs with `moviegraph llm-job <job> --hours N`.
+Every LLM call in the pipeline goes through one resumable work queue and a local Ollama server. There are five jobs; each has a builder in `llm/jobs/<job>.py` and runs with `moviegraph llm-job <job> --hours N`.
 
 | Job | Input | Output | Used by | Status |
 | --- | --- | --- | --- | --- |
 | `themes` | Plot | Themes as JSON | `themes` block, movie documents | Done: 10,000 films, 0 failed |
 | `reception_summary` | Reception text | ~80-word critics' summary | Movie documents | Done: 8,545 of 8,546 films, 1 failed |
+| `premise` | Plot + reception summary | Kind, premise, tone, structure as JSON, joined into one line | `premise` block, movie documents (`premise: true`) | Built; v1 benchmarked, v2 not yet run (2026-12-21) |
 | `cluster_names` | Cluster keywords, genres, top titles | Name + one-line description | `clusters` table | Stub (milestone 4) |
 | `reasons` | Top 2 blocks + shared fields per pair | One sentence of 25 words or fewer | `similar_movies.reason_text` | Stub (milestone 5) |
 
@@ -134,7 +142,7 @@ Every LLM call in the pipeline goes through one resumable work queue and a local
 
 **Model server:** Ollama on the RTX 5060 Ti (16 GB), 4 parallel requests, 4,096-token context. Summaries and themes use `llama3.1:latest` (8B, Q4_K_M). Benchmarks (`moviegraph benchmark`, `moviegraph bench-report`) compare prompts and models; results are in [benchmarks.md](benchmarks.md) and [llm-findings.md](llm-findings.md).
 
-Themes and summaries run before Features. Reasons run after Similarity, because they explain the final top 5 per film (about 50,000 sentences). Cluster names run after Clustering.
+Themes, summaries and premises run before Features. Reasons run after Similarity, because they explain the final top 5 per film (about 50,000 sentences). Cluster names run after Clustering.
 
 ## Step 6: Evals and the gate
 
@@ -145,13 +153,16 @@ Themes and summaries run before Features. Reasons run after Similarity, because 
 | Co-rating agreement | MovieLens 25M: overlap of users rating both films 4+, top-10 similars vs random pairs | ≥ 3× random | Yes |
 | Genre coherence | Share of top-10 similars sharing a top-level genre | ≥ 80% | Yes |
 | Coverage | Films with a full 20-item list | ≥ 99% | Yes |
-| Spot-check | 50 well-known titles reviewed by eye | Human sign-off | Yes |
+| Spot-check | 50 well-known titles reviewed by eye; lists "More from this director" too | Human sign-off | Yes |
+| Diagnostics (no threshold) | Year-matched co-rating (random partners within 2 years); same-director, same-year and same-country shares of top-10 pairs; `co-rating-ci` for seed spread, bootstrap interval and paired differences | Recorded with every run | Yes |
 | Cluster quality | HDBSCAN DBCV; noise share; largest cluster share | > 0.3; < 25%; < 10% | Milestone 4 |
 | Cluster name fit | LLM judge on the 10 representative titles | ≥ 90% | Milestone 4 |
 | Reason faithfulness | LLM judge vs stored evidence, calibrated on 200 human labels | ≥ 95%, judge agreement ≥ 90% | Milestone 5 |
 | Search relevance, grounding | 60 hand-written queries; returned titles were retrieved | nDCG@10 ≥ 0.6; 100% | Milestone 6 |
 
-The current best run is `hand_built` (A) with co-rating 3.70× random and genre coherence 0.999; the plot-only baseline scores 2.58× and 0.806. Every run is logged in [eval-runs.md](eval-runs.md). MovieLens is used only locally for evals and never published ([ADR 0001](adr/0001-open-data-only.md)).
+No winner yet (2026-12-21). By the user's spot-check, the best lists come from the movie document without title, capped at 2 same-director films (`llm_embedding_notitle_cap`, about 28 of 47 right, co-rating 4.18×; year-matched 1.95×). Its successor without the year (`llm_embedding_noyear_era`) is the base for the premise experiment. A scores 3.70× and the plot-only baseline 2.58×.
+
+**Co-rating rewards the release year by itself:** random pairs that only share a year score 2.15× random. The year-matched score removes that (same-year random pairs: 1.07×); the gate still uses the plain score until the spec changes (eval-runs E9). Every run is logged in [eval-runs.md](eval-runs.md). MovieLens is used only locally for evals and never published ([ADR 0001](adr/0001-open-data-only.md)).
 
 ## Step 7: Publish
 
@@ -200,6 +211,7 @@ A full run, from `pipeline/` with Ollama running. Long LLM jobs resume where the
 uv run moviegraph ingest                                  # catalog
 uv run moviegraph llm-job themes --hours 2                # LLM themes
 uv run moviegraph llm-job reception_summary --hours 2     # critics' summaries
+uv run moviegraph llm-job premise --hours 2.5             # kind, premise, tone, structure
 uv run moviegraph features --variant hybrid               # blocks + combine
 uv run moviegraph similars --variant hybrid               # 50 candidates per film
 uv run moviegraph evals    --variant hybrid               # scores + run record
@@ -209,15 +221,16 @@ make reasons HOURS=1.5                                    # milestone 5
 make publish                                              # milestone 7, gated on evals
 ```
 
-| Stage | State on 2026-12-20 |
+| Stage | State on 2026-12-21 |
 | --- | --- |
 | Ingest | Built: 10,000-film catalog |
-| Features: plot, genre, themes, director, cast, writer_style, era | Built |
-| Features: movie documents, variants B and C | Built; not yet scored |
+| Features: plot, genre, themes, director, cast, writer_style, country, era, movie_doc, premise | Built (premise block waits on the premise run) |
+| Features: movie documents with `title`, `year`, `people`, `cast`, `premise` switches; 16 variants | Built; 13 scored |
 | LLM: themes | Built and run: 10,000 films |
 | LLM: reception summaries | Built and run: 8,545 of 8,546 films |
-| Similarity: kNN, series grouping | Built |
-| Evals: co-rating, genre coherence, coverage, spot-check, run registry, gate | Built |
+| LLM: premise | Built; v1 benchmarked, v2 not run |
+| Similarity: kNN, series grouping, same-director flag and cap | Built |
+| Evals: co-rating (plain and year-matched), `co-rating-ci`, genre coherence, coverage, same-director/year/country shares, spot-check, run registry, gate | Built |
 | Clustering, graph, cluster names | Stubs (milestone 4) |
 | LLM reasons and judge | Stubs (milestone 5) |
 | Search parser, eval set | Milestone 6 |

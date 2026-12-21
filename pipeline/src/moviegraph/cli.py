@@ -36,13 +36,15 @@ def llm_job(job: str, hours: float = 1.5, model: Model = None) -> None:
 
 
 @app.command()
-def benchmark(prompt: str = "themes", n: int = 100, model: Model = None) -> None:
+def benchmark(prompt: str = "themes", n: int = 100, model: Model = None,
+              spotcheck: Annotated[bool, typer.Option(help="Use the 50 spot-check films instead of a random sample.")] = False,
+              ) -> None:
     """Time N calls of one prompt on a random sample; saves outputs to data/llm/benchmarks/ for review."""
     from .llm import runner
     from .logs import setup
 
     setup(f"benchmark-{prompt}")
-    runner.benchmark(prompt, n, model)
+    runner.benchmark(prompt, n, model, spotcheck=spotcheck)
 
 
 @app.command("bench-report")
@@ -67,6 +69,8 @@ def bench_report(files: Annotated[list[Path] | None, typer.Argument(
             measures = m.summary_measures(rows, sources)
         elif summary["prompt"] == "themes":
             measures = m.themes_measures(rows)
+        elif summary["prompt"] == "premise":
+            measures = m.premise_measures(rows)
         else:
             measures = {"items": len(rows), "valid": sum(bool(r.get("ok")) for r in rows)}
         tables.setdefault(summary["prompt"], []).append(
@@ -129,6 +133,21 @@ def evals(variant: Variant = None) -> None:
 
     _logged("evals")
     evals_run.run(variant)
+
+
+@app.command("co-rating-ci")
+def co_rating_ci(
+    variants: Annotated[list[str], typer.Argument(help="Variants whose similars to score.")],
+    baseline: Annotated[str | None, typer.Option(help="Also report each variant's paired difference from this.")] = None,
+    seeds: int = 20,
+    boot: int = 1000,
+    year_matched: Annotated[bool, typer.Option(help="Random pairs from films released within 2 years.")] = False,
+) -> None:
+    """Uncertainty of co-rating: spread over random-pair seeds and a bootstrap over source films."""
+    from evals import run as evals_run
+
+    _logged("evals")
+    evals_run.uncertainty(variants, baseline, seeds, boot, year_matched=year_matched)
 
 
 @app.command()

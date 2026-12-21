@@ -13,6 +13,7 @@ CREATE TABLE movies (
   tmdb_id        text,                      -- outbound links only
   imdb_id        text,                      -- outbound links only
   series_qid     text,
+  director_qids  text[],                    -- for the "More from this director" row
   popularity     real,                      -- 12-month pageviews
   cluster_id     int,
   subcluster_id  int,
@@ -27,6 +28,7 @@ CREATE TABLE similar_movies (
   rank            int  NOT NULL,            -- 1-50 under default weights
   score           real NOT NULL,
   block_scores    real[] NOT NULL,          -- order: plot, genre, themes, director, writer_style, cast, era
+  same_director   boolean NOT NULL DEFAULT false,  -- shares a director with qid; drives director_cap
   reason_labels   text[],
   reason_text     text,                     -- LLM sentence, top 5 only
   reason_evidence jsonb,

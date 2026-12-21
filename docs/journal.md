@@ -4,15 +4,15 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current:** Step 3 (LLM embeddings): reception summaries done (8,545 of 8,546 films).
-**Next:** score variants B, B-base and C (`features`, `similars`, `evals`), then pick the winner. Plan for the next session is in the 2026-12-20 "end of day" log entry.
+**Current:** Step 3 (LLM embeddings). The user's review favours the movie document without title, capped at 2 same-director films (about 28 of 47 lists right; C: 17). Year removed from the document (B3, the new base). `premise` LLM job built; v1 benchmarked and revised to v2 (F12).
+**Next:** `premise` v2 benchmark, then the full run in the user's terminal (~2 h), then B5/B6 and the user's spot-check. Resume plan in the 2026-12-21 "end of session" log entry.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
 | 0. Setup | Before milestone 1 | Done | Spec decisions, GPU, MovieLens 25M, spot-check list |
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
-| 3. LLM embeddings | 3 | In progress | Variants A, B and C scored |
+| 3. LLM embeddings | 3 | In progress | 13 variants scored; the user's review favours B without title, capped (28 of 47 right); year removed (B3); premise v2 next; co-rating found to reward release year (E9) |
 | 4. Groups | 4 | Not started | |
 | 5. Reasons and eval gate | 5 | Not started | 200 human labels needed; build the labeling tool early |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | Not started | Offline search eval; first gated run in Neon and R2 |
@@ -52,10 +52,125 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] `reception_summary` benchmark on both candidates
 - [x] Pick `summary_model` (user: `llama3.1:latest`)
 - [x] Reception summaries for the 8,546 films with a Reception section (user's terminal): 8,545 done, 1 failed
-- [ ] Variants B (`llm_embedding`), B-base (`llm_embedding_base`) and C (`hybrid`) scored
-- [ ] Winner picked (`active_variant`); spot-check of the winner reviewed by eye (user)
+- [x] Variants B (`llm_embedding`), B-base (`llm_embedding_base`) and C (`hybrid`) scored
+- [x] Co-rating uncertainty: `co-rating-ci` (seed spread, bootstrap, paired differences) (E6)
+- [x] User's spot-check of C: about half the lists fail (director dominance, title words) (E7)
+- [x] Fix variants: title, people, country, era, director cap (E8); spec decision and contracts for "More from this director"
+- [x] User's spot-check of B without title, capped: about 28 of 47 right (E9)
+- [x] Year pull measured; year-matched co-rating added; `year` and `cast` switches (B2–B4) (E9)
+- [x] `premise` job built; v1 benchmarked (F12); v2 written
+- [ ] `premise` v2 benchmark (spot-check 50 + random 100)
+- [ ] `premise` full run, 10k films (user's terminal, ~2 h)
+- [ ] B5 (`llm_embedding_premise`) and B6 (`llm_embedding_premise_block`) scored, plain and year-matched
+- [ ] User's spot-check of the better of B5/B6
+- [ ] Decide: co-rating gate on the year-matched score? (spec change)
+- [ ] Winner picked (`active_variant`), cap or no cap; spot-check of the winner reviewed by eye (user)
 
 ## Log
+
+### 2026-12-21 (end of session: where to resume)
+
+Nothing is running. Nothing from 2026-12-21 is committed (pipeline code, tests, configs `weights.yaml` v7 and `models.yaml`, contracts, `spec.md`, all docs; new untracked files: `llm/jobs/premise.py`, `llm/prompts/premise.md` and `.schema.json`, `web/package-lock.json`). 58 tests, ruff and `moviegraph prompts` pass.
+
+State of the evidence:
+- **Best lists, by the user:** `llm_embedding_notitle_cap` (no title, cap 2), about 28 of 47 right.
+- **Base for the next step:** `llm_embedding_noyear_era` (B3: no title, no year, era 0.05, cap 2). By Claude's reading it removes the year pull. It has not been reviewed by the user.
+- **Still failing:** premise, tone and structure (Arrival, Eternal Sunshine, Everything Everywhere, Pulp Fiction, Groundhog Day partly), cast or country identity (Everything Everywhere, A Separation, City of God, Amélie), single bad picks (Barbie under Pan's Labyrinth).
+- **Measure validity:** co-rating rewards the release year alone (2.15× random for same-year random pairs). Every eval now also reports `co_rating_vs_year_matched`. The gate is unchanged.
+
+Next session, in order:
+1. Commit the 2026-12-21 work (ask first).
+2. Run the `premise` v2 benchmarks (`benchmark --prompt premise --spotcheck`, then `--n 100`; about 2 minutes, ask first). Compare with v1 in `bench-report`: "nonlinear" share, forbidden words, example echo. If v2 is clean, record it in benchmarks.md and llm-findings.md.
+3. The user runs `uv run moviegraph llm-job premise --hours 2.5` from `pipeline/` in their own terminal (~2 h at 5,100 films/hour).
+4. Score B5 and B6 (`features`, `similars`, `evals`), then `co-rating-ci ... --year-matched --baseline llm_embedding_noyear_era`. Give the user the better one's spot-check.
+5. Then the user's fix 3: a small genre and keyword overlap term in a re-rank, for single bad picks.
+6. Pick the winner and cap setting with the user; set `active_variant`, update the contract's `block_scores` (it lists only A's seven blocks), record the decision in spec.md (ask first).
+
+Known issues, not blocking:
+- Web CI fails before and after this work: `npm run typecheck` (`lib/cdn.ts` passes `next` to `fetch` without Next.js types loaded) and `npm run check:contracts` (default Ajv can't load the draft 2020-12 meta-schema; `ajv/dist/2020` validates the sample).
+- Series grouping misses spin-offs (the Ewok films under Star Wars).
+- Biopics about the director (Chaplin, Hitchcock) sit in the main list.
+- The spot-check's "More from this director" line lists same-director *candidates*; the site's row is meant to come from the catalog (spec decision 2026-12-21), and the publish writer that builds it is not written yet.
+
+### 2026-12-21 (step 3: premise v1 benchmark)
+
+- With the user's approval, ran `benchmark --prompt premise --spotcheck` and `--n 100` ([benchmarks.md](benchmarks.md), [llm-findings.md](llm-findings.md) F12): 150 of 150 valid, 5,094 films/hour, so the full run takes about 2 hours.
+- `kind` is specific and names what the spot-check missed (time loop, multiverse, memory erasure, first contact). `structure` says "nonlinear" for 74% of spot-check films. 5 of 50 answers echo the prompt's examples (Groundhog Day word for word), and 6 of 50 use a forbidden nationality or war word.
+- New measures `premise_measures` in `evals/metrics/llm_outputs.py`; `bench-report` reports them. 58 tests pass.
+- Prompt v2 written (`8b011005502dc321`): examples that describe no spot-check film, "linear" as the default structure, and how to drop a nationality. Not run yet; v1 will not get a full run.
+
+### 2026-12-21 (step 3: user's review of B without title; year pull; premise job built)
+
+- The user reviewed `llm_embedding_notitle_cap`. About 28 of 47 lists are right (C: 17); title leakage is mostly gone, and the cap works.
+- New problems the user found: lists filled from one release year; cast or country identity over genre; premise, tone and structure missed (Arrival got worse). The user's fixes, in order: strip the year, embed premise and tone, re-rank with a genre and keyword term. Full review in [eval-runs.md](eval-runs.md) E9.
+- Checked against the data:
+  - Year pull confirmed: 14.1% of top-10 pairs from the same year (plot_only 2.6%, random 2.2%).
+  - **Co-rating itself rewards the year:** random pairs that only share a release year score 2.15× random.
+  - New measures: `co_rating_vs_year_matched` in every eval (random partners within 2 years; same-year random pairs then score 1.07×), `co-rating-ci --year-matched`, and same-year and same-country shares.
+  - The ranking holds on the year-matched score, and B without title still leads (1.99).
+- New switches `year` and `cast` (weights v6):
+  - B2 (no year) removes the year pull (2.9%) but loses 0.30 year-matched.
+  - B3 (plus era 0.05) wins back 0.09 and, by eye, fixes the year lists (Groundhog Day → Palm Springs first).
+  - B4 (no cast) does not fix Everything Everywhere and costs the most, so it is dropped.
+- `premise` job built (prompt v1, `premise_model` = llama3.1:latest), with the `premise` block and the document's `premise: true` switch. New variants B5 and B6 (weights v7). `benchmark --spotcheck` runs on the 50 spot-check films. 57 tests pass; ruff and `moviegraph prompts` pass.
+- No LLM was called (agreed 2026-12-20: report each LLM command first).
+
+### 2026-12-21 (step 3: fixes for the spot-check failures)
+
+- The user approved: fix variants, and a director cap in the spec.
+- Code (weights v5):
+  - Movie-document switches `title` and `people`. Documents are now written per variant to `data/features/<variant>/movie_docs.parquet`.
+  - New `country` block.
+  - `same_director` column and `similars.director_cap` in similars; any `similars` setting can be overridden per variant.
+  - Same-director measures in every `evals` run.
+  - The spot-check lists "More from this director".
+  - 52 tests pass; ruff passes.
+- Spec (read-only flag cleared and restored) and contracts updated together:
+  - Spec: a "More from this director" row built from the catalog like "Same series", plus the optional cap, decided 2026-12-21.
+  - Contracts: `movies.director_qids` and `similar_movies.same_director` (`schema.sql`); `more_from_director`, `director_cap` and the candidates' `same_director` (`movie.schema.json`, sample, `types.ts`); `reweight.ts` applies the cap after re-weighting.
+  - The publish writer is still a stub, so no writer changed.
+- Results in [eval-runs.md](eval-runs.md) E8:
+  - Title out: +0.84 in B (4.26×, best so far), +0.16 in C.
+  - People line out: −0.37. Country: +0.13. Era 0.10: no change.
+  - Cap: −0.36 in C, −0.08 in B.
+  - By Claude's reading, B without title fixes most of the flagged genre and theme lists. The capped C fills its lists with weak picks.
+- Web checks fail before and after these changes, so they predate them:
+  - `npm run typecheck`: `lib/cdn.ts` passes `next` to `fetch`, but no Next.js types are loaded.
+  - `npm run check:contracts`: the script's default Ajv build can't load the draft 2020-12 meta-schema.
+  - The new sample validates with Ajv 2020. `npm install` was run here for the first time (`web/package-lock.json` is new and untracked).
+- Found: the Ewok films are outside Star Wars' series group.
+
+### 2026-12-21 (step 3: user's spot-check of C fails about half the lists)
+
+- The user reviewed C's spot-check: 17 lists good, 9 dominated by the director, 5 acceptable, the rest bad. Full review and checks in [eval-runs.md](eval-runs.md) E7.
+- Checked against the data:
+  - Director dominance is real (18.3% of C's top-10 pairs share a director; A 13.3%, B-base 3.6%). C counts the director twice: in the movie document's text and in the director block.
+  - Thin metadata is not: the flagged films have normal plot and summary lengths. They have coarse genres (2 top-level genres) and no country signal.
+  - A Separation has no Farhadi neighbours because no other Farhadi film is in the catalog.
+- Co-rating rewards director grouping, so E6's confirmed lead for C does not settle the choice. No winner yet.
+
+### 2026-12-21 (step 3: co-rating uncertainty)
+
+- New `moviegraph co-rating-ci <variants> --baseline X`: co-rating for random-pair seeds 0–19, a bootstrap over source films, and paired differences from the baseline. Measures in `evals/metrics/similars.py`, one new test; 49 tests pass, ruff passes. `co_rating` itself is unchanged (same scores).
+- Ran it on all six variants against A ([eval-runs.md](eval-runs.md) E6): the seed SD is 0.016–0.033; the bootstrap 95% interval is about ±0.1.
+- **C beats A:** +0.163, paired 95% interval +0.065 to +0.257 (above 0 in 99.8% of resamples). B-base ties A (−0.009, −0.114 to +0.104). B and `hand_built_exact` are clearly below A. E2's 0.01–0.03 differences are noise.
+- The recommendation stays C; the user's spot-check review is next.
+
+### 2026-12-21 (step 3: variants B, B-base and C scored)
+
+- Ran `features`, `similars` and `evals` for the three LLM variants here (weights v4): B 1 min 14 s, B-base 2 min, C 16 s (all cached).
+- Movie documents: mean 967 tokens, 9,652 of 10,000 (97%) cut at 512 tokens, at the end of the plot.
+
+  | Run | Variant | Co-rating × random | Genre coherence | Coverage |
+  | --- | --- | --- | --- | --- |
+  | `20261221-082346-hybrid` | C | **3.865** | 0.999 | 1.000 |
+  | `20261220-141502-hand_built` | A | 3.700 | 0.999 | 1.000 |
+  | `20261221-082330-llm_embedding_base` | B-base | 3.691 | 0.900 | 1.000 |
+  | `20261221-082125-llm_embedding` | B | 3.420 | 0.847 | 1.000 |
+
+- All three pass the gate. The lists differ far more than the scores: A and B-base share 0.8 of 10 top films, A and C share 3.2.
+- Spot-check by eye: C fixes A's weak Breathless and Singin' in the Rain lists and gives five Ghibli films for Spirited Away. B matches title words (Mad Max: Fury Road → *Fury*, *Max Payne*). Written up in [eval-runs.md](eval-runs.md) E5 and [llm-findings.md](llm-findings.md) F11.
+- Recommendation: C. Still to do: the user's spot-check review (`data/runs/20261221-082346-hybrid/spotcheck.md`), then `active_variant` and the spec.md decision (ask first). The seed-sensitivity check would show whether the 0.165 lead over A is outside noise.
 
 ### 2026-12-20 (end of day: where to resume)
 

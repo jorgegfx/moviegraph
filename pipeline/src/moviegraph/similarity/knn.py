@@ -4,6 +4,12 @@ Output: data/similars/<variant>.parquet, one row per (qid, similar_qid) with `ra
 (the cosine of the combined vectors) and one `bs_<block>` column per block holding that block's raw cosine,
 which the site re-weights in the browser. The movie itself and other films of its series group (series.py: P179,
 parent series, P155/P156) are excluded.
+
+`same_director` marks candidates that share a director with the movie. With `similars.director_cap: N`, only the
+first N of them keep their place; the rest move, in order, behind every other candidate, so the top 20 holds at
+most N films by the same director and the site shows the rest in a "More from this director" row (spec,
+decision 2026-12-21). The site applies the same cap after re-weighting. A variant can override any `similars`
+setting under `variants.<variant>.similars`.
 """
 
 from __future__ import annotations
@@ -50,20 +56,47 @@ def top_k(c: Combined, series: list[str | None], k: int, batch: int = 1024) -> p
     return df.with_columns(**{name: pl.Series(v) for name, v in block_cols.items()})
 
 
+def mark_same_director(df: pl.DataFrame, films: pl.DataFrame) -> pl.DataFrame:
+    dirs = films.select("qid", pl.col("director_qids").fill_null([]).alias("_d"))
+    out = (df.join(dirs, on="qid", how="left")
+           .join(dirs.rename({"qid": "similar_qid", "_d": "_d2"}), on="similar_qid", how="left")
+           .with_columns(pl.col("_d").list.set_intersection("_d2").list.len().gt(0).fill_null(False)
+                         .alias("same_director")))
+    return out.drop("_d", "_d2").sort("qid", "rank")
+
+
+def cap_same_director(df: pl.DataFrame, cap: int) -> pl.DataFrame:
+    """Keep the first `cap` same-director candidates in place; move the rest, in order, to the end of the list."""
+    over = (pl.col("same_director").cast(pl.Int32).cum_sum().over("qid") > cap) & pl.col("same_director")
+    return (df.with_columns(over.alias("_over")).sort("qid", "_over", "rank")
+            .with_columns(pl.int_range(1, pl.len() + 1).over("qid").cast(pl.Int16).alias("rank"))
+            .drop("_over"))
+
+
+def settings(cfg: dict, variant: str) -> dict:
+    return {**cfg["similars"], **(cfg["variants"][variant].get("similars") or {})}
+
+
 def run(variant: str | None = None) -> pl.DataFrame:
     cfg = load_config("weights")
     variant = variant or cfg["active_variant"]
+    sim_cfg = settings(cfg, variant)
     films = pl.read_parquet(CATALOG / "films.parquet")
     c = combine_run(variant)
-    if cfg["similars"].get("exclude_same_series", True):
+    if sim_cfg.get("exclude_same_series", True):
         info = pl.read_parquet(RAW / "series.parquet") if (RAW / "series.parquet").exists() else None
-        series = groups(films, info, set(cfg["similars"].get("series_ignore") or {}))
+        series = groups(films, info, set(sim_cfg.get("series_ignore") or {}))
         sizes = pl.Series(series).drop_nulls().value_counts(sort=True)
         log.info("series groups: %d films in %d groups; largest %s", sizes["count"].sum(), sizes.height,
                  sizes["count"].head(5).to_list())
     else:
         series = [None] * films.height
-    df = top_k(c, series, cfg["similars"]["candidates"])
+    df = mark_same_director(top_k(c, series, sim_cfg["candidates"]), films)
+    if sim_cfg.get("director_cap") is not None:
+        df = cap_same_director(df, sim_cfg["director_cap"])
+        moved = df.filter(pl.col("same_director") & (pl.col("rank") <= sim_cfg["shown"])).group_by("qid").len()
+        log.info("director cap %d: at most %d same-director films in each top %d (%d films have any)",
+                 sim_cfg["director_cap"], moved["len"].max() if moved.height else 0, sim_cfg["shown"], moved.height)
     SIMILARS.mkdir(parents=True, exist_ok=True)
     df.write_parquet(SIMILARS / f"{variant}.parquet")
     counts = df.group_by("qid").len()["len"]

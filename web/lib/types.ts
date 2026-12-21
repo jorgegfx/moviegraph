@@ -7,6 +7,7 @@ export interface Candidate {
   year: number;
   score: number;
   block_scores: Record<BlockName, number>;
+  same_director: boolean; // shares a director with the movie; see MovieFile.director_cap
   reason_text: string | null;
   reason_labels: string[];
 }
@@ -22,5 +23,7 @@ export interface MovieFile {
   imdb_id: string | null;
   cluster_id: number;
   same_series: { qid: string; title: string; year: number }[];
+  more_from_director: { qid: string; title: string; year: number }[]; // from the catalog, like same_series
+  director_cap?: number | null; // at most this many same-director candidates in the main list; null = no cap
   candidates: Candidate[]; // 50, ranked under default weights
 }
