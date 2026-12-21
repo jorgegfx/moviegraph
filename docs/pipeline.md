@@ -78,11 +78,11 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 
 - `themes` reads the Plot and returns themes as JSON (`data/llm/themes.parquet`). It feeds the `themes` block.
 - `reception_summary` reads the Reception text and writes about 80 words on how critics saw the film's tone, pacing, themes and style (`data/llm/reception_summary.parquet`).
-- `premise` reads the Plot and the reception summary and returns kind, premise, tone and structure as JSON, joined into one line (Heat, v1: "Crime drama, heist thriller. Professional thieves are pursued by a determined detective in a cat-and-mouse game. Tone: complex, nuanced, melancholy. Told as: nonlinear, character-driven.") in `data/llm/premise.parquet`. It feeds the `premise` block and the document's `premise: true` switch. Added 2026-12-21: v1 benchmarked (llm-findings F12: `kind` good, `structure` noise), v2 written, no full run yet.
+- `premise` reads the Plot and the reception summary and returns kind, premise, tone and structure as JSON, joined into one line (Heat, v2: "Crime drama, heist thriller. A professional thief and a dedicated cop engage in a cat-and-mouse game. Tone: tense, nuanced, melancholy.") in `data/llm/premise.parquet`. It feeds the `premise` block and the document's `premise: true` switch. Added 2026-12-21. v1 and v2 were benchmarked (llm-findings F12, F13). `structure` is still asked for but left out of the line, because most of its answers are wrong. Nationality words are a known limitation (T11). No full run yet.
 
 **Movie documents** (`features/movie_docs.py`) give each film one text, written to `data/features/<variant>/movie_docs.parquet` in this order: title and year, genres, director, writers and stars, themes, the critics' summary, then the plot. Switches on the block leave parts out: `title: false` writes "Released <year>." instead of the title line (title words leaked into similarity, eval-runs E7), `year: false` drops the year too (lists filled from one year, E9), `people: false` drops the director, writer and cast line, `cast: false` only the cast. `premise: true` puts the LLM premise line first. The plot goes last because the embedder stops at 512 tokens, so any cut falls on it. The same document text is the search index, so the web app's query embedder must match the `bge_small` model exactly.
 
-**Combine** (`features/combine.py`): each block is L2-normalized, then the blocks are concatenated with each scaled by √weight. The cosine of two film vectors is then the weighted sum of their per-block cosines. A film missing a block gets zeros there, and its other weights are scaled up so its vector stays unit length.
+**Combine** (`features/combine.py`): each block is L2-normalized, then the blocks are concatenated with each scaled by √weight. The cosine of two film vectors is then the weighted sum of their per-block cosines. A film missing a block gets zeros there, and its other weights are scaled up so its vector stays unit length. Step by step, with the exact formula when a block is missing: [How weights and vectors become similarities](#how-weights-and-vectors-become-similarities).
 
 | Variant | Blocks and weights |
 | --- | --- |
@@ -106,7 +106,109 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 3. **Same director** (`knn.py`): `same_director` marks candidates sharing a director with the film. With `similars.director_cap: N` (a variant can override any `similars` setting), only the first N keep their place and the rest move to the end of the 50, so the top 20 holds at most N; the site shows the director's films in a "More from this director" row built from the catalog.
 4. **Output columns:** `qid`, `similar_qid`, `rank` (1–50), `score` (the combined cosine), `same_director` and one `bs_<block>` column per block with that block's raw cosine.
 
-The per-block scores matter twice downstream. The site's weight sliders re-rank the 50 stored candidates in the browser with no server call. The LLM reasons use the top two blocks as evidence. There is no popularity re-rank in v1 (`similars.rerank.enabled: false`): the score is the cosine.
+The per-block scores matter twice downstream. The site's weight sliders re-rank the 50 stored candidates in the browser with no server call. The LLM reasons use the top two blocks as evidence. There is no popularity re-rank in v1 (`similars.rerank.enabled: false`): the score is the cosine. The full path, from block vectors to the browser re-rank, is walked through in [How weights and vectors become similarities](#how-weights-and-vectors-become-similarities).
+
+## How weights and vectors become similarities
+
+This section is a code walkthrough of one path: from a film's data to a block vector, from the blocks to one film vector, and from film vectors to the stored scores. It ends with the browser re-rank. Line numbers are as of 2026-12-21. The formula is in the spec ([spec.md](spec.md), Combination); this section shows how the code carries it out, and where the code differs from it.
+
+```
+weights.yaml ─┐
+films.parquet ─┼─► blocks.run ──► data/features/<variant>/<block>.parquet   (qid, vector) per block
+LLM outputs ──┘        │
+                       ▼
+                 combine.run ──► Combined: unit block matrices, per-film weights, film vectors
+                       │
+                       ▼
+                   knn.run ──► data/similars/<variant>.parquet   (rank, score, bs_<block>, same_director)
+                       │
+                       ▼
+          publish (not built) ──► per-film JSON ──► web/lib/reweight.ts (slider re-rank of the 50)
+```
+
+### 1. The variant picks the blocks and their settings
+
+`moviegraph features --variant X` ([cli.py](../pipeline/src/moviegraph/cli.py#L112)) calls `blocks.run` ([blocks.py](../pipeline/src/moviegraph/features/blocks.py#L218)).
+
+- It reads `variants.<X>.blocks` from `config/weights.yaml`. Each entry is a block name with a `weight` and that block's settings (`model`, `svd_dims`, `min_films`, the document switches).
+- For each block, it calls the builder registered in `BUILDERS` ([L202](../pipeline/src/moviegraph/features/blocks.py#L202)).
+- It writes `data/features/<X>/<block>.parquet`: one row per film that has data for the block, `qid` plus `vector`.
+- `weight` is not used here. Blocks are built without weights, so changing only weights skips this step's work: embeddings come from the cache.
+
+### 2. How each block's vector is made
+
+Every builder ends in `_frame` ([L64](../pipeline/src/moviegraph/features/blocks.py#L64)). It drops films with no data and films whose vector is all zeros, so a missing block means a missing row, never a zero row.
+
+| Block | Builder | Vector | Cosine between two films means |
+| --- | --- | --- | --- |
+| `plot` | `plot_block` [L73](../pipeline/src/moviegraph/features/blocks.py#L73) | bge embedding of the Plot text (768 dims for bge-base) | Plot meaning; bge cosines sit high (0.41–1 among A's stored pairs, mean 0.77) |
+| `movie_doc` | `movie_doc_block` [L168](../pipeline/src/moviegraph/features/blocks.py#L168) | bge embedding of the movie document ([movie_docs.py](../pipeline/src/moviegraph/features/movie_docs.py); 384 dims for bge-small) | Everything the document says, cut at 512 tokens |
+| `premise` | `premise_block` [L184](../pipeline/src/moviegraph/features/blocks.py#L184) | bge embedding of the LLM premise line alone | Kind, premise and tone |
+| `genre` | `genre_block` [L79](../pipeline/src/moviegraph/features/blocks.py#L79) | Multi-hot over the top-level genres | Share of genres in common (0 to 1, never negative) |
+| `themes` | `themes_block` [L157](../pipeline/src/moviegraph/features/blocks.py#L157) → `id_tfidf_block` | TF-IDF over LLM theme words used by 2+ films, SVD to 128 | Shared themes, rare ones counting more |
+| `director`, `cast`, `country` | `_people` [L195](../pipeline/src/moviegraph/features/blocks.py#L195) → `id_tfidf_block` [L92](../pipeline/src/moviegraph/features/blocks.py#L92) | TF-IDF over Wikidata IDs used by `min_films`+ films (cast: first `top_n`), SVD when `svd_dims` is set | Shared people or countries |
+| `writer_style` | `writer_style_block` [L135](../pipeline/src/moviegraph/features/blocks.py#L135) | Mean plot embedding of the writers' *other* films | Whether the two films' writers write similar plots |
+| `era` | `era_block` [L122](../pipeline/src/moviegraph/features/blocks.py#L122) | (cos θ, sin θ), θ = (year − 1910) / 120 · 90° | cos of the angle between the years: 1 for the same year, 0 for 1910 vs 2030 |
+
+Details that change what the scores mean:
+
+- **Embeddings** come from `embed` ([L35](../pipeline/src/moviegraph/features/blocks.py#L35)), which uses `sentence_transformers.SentenceTransformer` with the Hugging Face model named in `config/models.yaml` (`embeddings.bge_small`, `bge_base`).
+  - `normalize_embeddings=True`, so each vector is already unit length.
+  - Texts are encoded as passages, with no query instruction.
+  - Vectors are cached in `data/cache/embeddings/<model_key>.parquet` by a SHA-256 hash of the text, so only new or changed texts are embedded again. That is why `title: false` on `movie_doc` costs a fresh embedding pass, but a weight change doesn't.
+- **TF-IDF** uses `sublinear_tf=True` and IDF over the catalog, so a director with 2 films counts for more than one with 30, and a shared rare country more than a shared United States.
+- **SVD can make cosines negative.** Raw TF-IDF cosines are 0 or more, but after `TruncatedSVD` two films with no ID in common can score below 0. Among A's stored pairs, `bs_director` goes down to −0.67 and `bs_cast` to −0.58. A negative block cosine lowers the total score, so having different directors counts against a pair, not just as zero. `hand_built_exact` (no SVD) exists to test this (eval-runs).
+- **The era block barely separates films:** A's stored pairs average 0.97 on it, because films ten years apart still score cos(7.5°) = 0.99. Its 0.05 weight therefore moves scores by thousandths.
+
+### 3. Combine: one unit vector per film
+
+`combine.run` ([combine.py](../pipeline/src/moviegraph/features/combine.py#L57)) reads every block file of the variant and calls `combine` ([L31](../pipeline/src/moviegraph/features/combine.py#L31)). For n films and blocks b = 1..k, with the yaml weights W_b:
+
+1. **Align and normalize** (L36–44): each block becomes an n × d_b matrix, in catalog order. Films with no row get zeros. `l2_normalize` ([L26](../pipeline/src/moviegraph/features/combine.py#L26)) makes each non-zero row unit length, written b̂_i for film i. A block nobody has becomes one zero column.
+2. **Normalize the weights** (L46–47): w_b = W_b / Σ W. The yaml weights need not sum to 1.
+3. **Per-film weights** (L45, L48–50): `present[i, b]` is 1 when film i has block b. With `missing_block: redistribute`, film i's weights are p_ib = w_b · present_ib / Σ_c (w_c · present_ic). A film missing a block spreads that block's share over its other blocks, in proportion to their weights. With `zero`, p_ib = w_b · present_ib and the vector is shorter than 1.
+4. **Concatenate** (L53): v_i = [√p_i1 · b̂_i1 ‖ √p_i2 · b̂_i2 ‖ … ‖ √p_ik · b̂_ik]. Every row has length 1, because Σ_b p_ib = 1.
+
+The result, `Combined`, keeps `blocks` (the unit block matrices), `weights` (p, n × k) and `vectors`.
+
+**The score of two films** is the dot product of their vectors:
+
+  score(i, j) = v_i · v_j = Σ_b √(p_ib · p_jb) · cos_b(i, j)
+
+- **When both films have every block**, p_ib = p_jb = w_b, and the score is Σ_b w_b · cos_b(i, j). This is the spec's "weighted sum of block cosines", and each weight is that block's exact share.
+- **When either film misses a block**, cos_b = 0 for that block, and every other block is weighted by the geometric mean of the two films' own weights. The score is then not Σ_b w_b · cos_b.
+  - Measured on A's 500,000 stored pairs: the formula above matches `score` to 6 × 10⁻⁷ on every pair. Σ_b w_b · `bs_b` matches only on the 191,301 pairs (38%) where both films have all seven blocks. On the rest it is off by 0.074 on average, and by up to 0.31.
+  - Only 5,552 of 10,000 films have all seven of A's blocks. `writer_style` is missing for 3,135, `director` for 2,165, `cast` for 1,302 and `genre` for 363.
+  - Tests: `test_combined_dot_is_weighted_sum_of_block_cosines` and `test_score_with_a_missing_block_uses_both_films_weights` in `tests/test_similars.py`.
+- B-style variants are not affected: every film has `movie_doc` and `era`. B6's `premise` block will be missing for films where the LLM job fails.
+
+### 4. kNN: the 50 candidates and their block scores
+
+`moviegraph similars --variant X` calls `knn.run` ([knn.py](../pipeline/src/moviegraph/similarity/knn.py#L80)). It reads the merged `similars` settings: global, overridden by `variants.<X>.similars` (`settings`, [L76](../pipeline/src/moviegraph/similarity/knn.py#L76)). Then `top_k` ([L30](../pipeline/src/moviegraph/similarity/knn.py#L30)) runs:
+
+1. **Scores** (L38): for 1,024 films at a time, `vectors[batch] @ vectors.T`. Every pair is scored with exact cosines; there is no approximate index.
+2. **Exclusions** (L40–42): the film itself and every film in its series group (`similarity/series.py`) are set to −∞.
+3. **Top 50** (L43–48): `argpartition` finds the 50 best, then a stable sort orders them. `rank` 1 is the highest `score`.
+4. **Block scores** (L55): `bs_<block>` = b̂_ib · b̂_jb for each kept pair, the raw cosine with **no weight applied**, and 0 when either film misses the block. These are the `block_scores` the site and the LLM reasons get.
+
+Then `mark_same_director` ([L59](../pipeline/src/moviegraph/similarity/knn.py#L59)) flags pairs sharing a director. If `director_cap` is set, `cap_same_director` ([L68](../pipeline/src/moviegraph/similarity/knn.py#L68)) keeps the first N flagged candidates in place and moves the rest, in order, behind all others. This only changes `rank`; `score` keeps the cosine. `similars.rerank` (popularity) is off in v1, and `similarity/rerank.py` is a stub.
+
+Scores are compressed: in A, the rank-1 candidate averages 0.72 and the rank-50 one 0.62. That is why the spec doesn't use the raw score as a confidence threshold.
+
+### 5. Re-ranking in the browser
+
+`reweight` ([web/lib/reweight.ts](../web/lib/reweight.ts)) re-ranks the 50 stored candidates with the slider weights:
+
+  s(j) = Σ_b (W_b / Σ W) · block_scores_b(j)
+
+It then sorts, applies the same director cap (it drops the extra same-director candidates instead of moving them), and keeps 20.
+
+**Known gap: this is not the pipeline's formula when a film misses a block.**
+- The browser uses one weight per block for every pair, and counts a missing block as a cosine of 0. The pipeline instead moves that block's weight to the film's other blocks (step 3).
+- So with the sliders left at the variant's own weights, the site's list differs from the pipeline's. For A, simulating `reweight` on the stored candidates keeps on average 14.1 of the pipeline's top 20, and the list is identical for only 0.6% of films.
+- For B and its no-title variants (one block), and for B2–B5 (`movie_doc` and `era`, which every film has), the two agree exactly. B6 will differ for films without a premise line.
+- Fixing this needs a presence flag per block for each film in the published JSON, because a stored `block_scores` of 0 can't tell "missing" from "no overlap" (genre). `reweight` could then use Σ √(p_ib · p_jb) · cos_b with the slider weights, and the default sliders would reproduce the pipeline's list.
+- The measurement comes from a scratch script, not repo code yet. It should become a repo measure before it is cited as evidence. Open in the journal.
 
 ## Step 4: Clustering and graph
 
@@ -132,7 +234,7 @@ Every LLM call in the pipeline goes through one resumable work queue and a local
 | --- | --- | --- | --- | --- |
 | `themes` | Plot | Themes as JSON | `themes` block, movie documents | Done: 10,000 films, 0 failed |
 | `reception_summary` | Reception text | ~80-word critics' summary | Movie documents | Done: 8,545 of 8,546 films, 1 failed |
-| `premise` | Plot + reception summary | Kind, premise, tone, structure as JSON, joined into one line | `premise` block, movie documents (`premise: true`) | Built; v1 benchmarked, v2 not yet run (2026-12-21) |
+| `premise` | Plot + reception summary | Kind, premise, tone (and structure, not kept) as JSON, joined into one line | `premise` block, movie documents (`premise: true`) | Built; v2 benchmarked, full run next (2026-12-21) |
 | `cluster_names` | Cluster keywords, genres, top titles | Name + one-line description | `clusters` table | Stub (milestone 4) |
 | `reasons` | Top 2 blocks + shared fields per pair | One sentence of 25 words or fewer | `similar_movies.reason_text` | Stub (milestone 5) |
 
@@ -211,7 +313,7 @@ A full run, from `pipeline/` with Ollama running. Long LLM jobs resume where the
 uv run moviegraph ingest                                  # catalog
 uv run moviegraph llm-job themes --hours 2                # LLM themes
 uv run moviegraph llm-job reception_summary --hours 2     # critics' summaries
-uv run moviegraph llm-job premise --hours 2.5             # kind, premise, tone, structure
+uv run moviegraph llm-job premise --hours 2.5             # kind, premise, tone
 uv run moviegraph features --variant hybrid               # blocks + combine
 uv run moviegraph similars --variant hybrid               # 50 candidates per film
 uv run moviegraph evals    --variant hybrid               # scores + run record

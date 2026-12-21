@@ -123,4 +123,6 @@ def test_premise_items_and_postprocess():
     assert len(inputs["plot"].split()) == premise.MAX_PLOT_WORDS + 1
     out = premise.postprocess({"premise": "a weatherman relives the same day.", "kind": "time-loop comedy",
                                "tone": "Wry, Warm", "structure": "repeating day"})
-    assert out == "Time-loop comedy. A weatherman relives the same day. Tone: wry, warm. Told as: repeating day."
+    assert out == "Time-loop comedy. A weatherman relives the same day. Tone: wry, warm."  # structure left out (F13)
+    assert premise.postprocess({"premise": "a man waits", "kind": "drama", "tone": " ", "structure": "linear"}) \
+        == "Drama. A man waits."

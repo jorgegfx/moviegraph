@@ -214,6 +214,24 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
   - 6 of 50 use a forbidden nationality, war or year word (4 of 100).
 - **Reading:** the model fills each field it is asked for, whether the text supports it or not (as with pacing in F6 and F7). A field with no default ("structure") draws the most marked answer.
 - **Implication:** v2 sets "linear" as the default, swaps the examples for ones that describe no spot-check film, and shows how to drop a nationality. Whether v2 fixes these needs its own run.
+- **Update 2026-12-21:** v2 was run; see F13.
+
+### F13. Premise v2: example copying ends, structure is still mostly wrong, and the nationality rule is ignored
+
+- **Status:** provisional. One run each on the 50 spot-check films and 100 random films (benchmarks.md, "premise v2").
+- **Evidence:** 150 of 150 answers are valid, none hit the token limit, and the rate is about 5,500 films/hour.
+  - No premise copies its example; Groundhog Day's is now its own sentence. The 11 echoes the measure counts are all tone pairs from "tense, wry, bleak", common words for dark thrillers. The measure can't tell copying from a fair choice here, so the count is no evidence either way.
+  - "Nonlinear" falls from 74% to 38% of spot-check films, and from 42% to 22% of random ones. About 8 of the 20 spot-check answers other than "linear" are right.
+  - Forbidden words: 7 of 50 and 6 of 100, about the same as v1. Some are the premise itself ("Nazi" in Schindler's List, "Black" in Get Out); most are leaks ("Brazilian slum", "Scottish clan leader", "Russian coup").
+  - `kind` stays specific (96% and 83% distinct).
+- **Reading:**
+  - A default ("linear") halves the marked answers, but an 8B model can't judge narrative structure from a plot summary.
+  - A negative rule with an example ("a soldier", not "a German soldier") does not stop nationality words, as in F7, where rules about what to leave out also failed.
+  - The defects left are in fields or words that code can drop. Fixing them in the prompt would take more versions.
+- **Implication (decided by the user, 2026-12-21):**
+  - `structure` is left out of the joined line (`jobs/premise.py` `postprocess`). The prompt stays at v2, and the field is still asked for, but its answers aren't stored.
+  - The nationality words are accepted as a known limitation (T11), to be checked in B5 and B6 through `same_country_share`.
+  - Shared tone words ("tense, bleak") may pull dark thrillers together. Watch for that in the spot-check.
 
 ## Threats to validity
 
@@ -227,6 +245,7 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 - **T8. Language and source:** English Wikipedia only. Films with short or missing Reception sections (1,454 of 10,000) get no summary at all.
 
 - **T9. Prompt examples overlap the test set:** the `premise` prompt's examples ("a man relives the same day", "first-contact sci-fi", "slow-burn") describe spot-check titles (Groundhog Day, Arrival). Gains on those titles must be read with that in mind; titles the examples don't describe are the fairer test.
+- **T11. Premise lines still carry nationality and war words:** premise v2 forbids them, yet 7 of 50 spot-check and 6 of 100 random answers use one (F13). Some are the premise itself ("Nazi" in Schindler's List, "Black" in Get Out); most are leaks ("Brazilian slum", "Scottish clan leader", "Russian coup"). Places not on the measure's list ("Texas", "U.S. submarine") get through too, so the count understates it. Accepted for now by the user's decision (2026-12-21). A gain for B5 or B6 could partly come from country matching, so check `same_country_share` against B3 before crediting the premise.
 - **T10. The LLM knows famous films:** prompts pass the title, so llama can draw on what it learned about the film, not only the given text. That helps product quality but means premise and theme quality on famous films overstates quality on obscure ones.
 
 ## Open questions and planned experiments
@@ -272,7 +291,7 @@ Below is the Reception section of the Wikipedia article for the film {{ title }}
 
 v2–v4 were never committed to git; this table is their only record. v5 is in `pipeline/src/moviegraph/llm/prompts/reception_summary.md`.
 
-**premise** (added 2026-12-21; v1 benchmarked, F12). Header: `model: premise_model` (llama3.1:latest), temperature 0.1, `max_tokens` 120, inputs `title`, `plot` (cut to 800 words), `critics` (the reception summary, or "(no critics' summary)"); JSON output with `premise`, `kind`, `tone`, `structure`. Postprocess joins them as "<Kind>. <Premise>. Tone: <tone>. Told as: <structure>."
+**premise** (added 2026-12-21; v1 benchmarked, F12; v2 benchmarked, F13). Header: `model: premise_model` (llama3.1:latest), temperature 0.1, `max_tokens` 120, inputs `title`, `plot` (cut to 800 words), `critics` (the reception summary, or "(no critics' summary)"); JSON output with `premise`, `kind`, `tone`, `structure`. Postprocess joined them as "<Kind>. <Premise>. Tone: <tone>. Told as: <structure>." in both benchmarks. From the v2 full run on, it joins only "<Kind>. <Premise>. Tone: <tone>." (F13), with no prompt change.
 
 | Version | Fingerprint | Text |
 | --- | --- | --- |
@@ -300,5 +319,7 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `reception_summary-qwen3_8b-20261220-153022.jsonl` | reception_summary v5 | qwen3 | F6 |
 | `premise-spotcheck-llama3.1_latest-20261221-093945.jsonl` | premise v1 (50 spot-check films) | llama3.1 | F12 |
 | `premise-llama3.1_latest-20261221-094102.jsonl` | premise v1 (100 random, seed 0) | llama3.1 | F12 |
+| `premise-spotcheck-llama3.1_latest-20261221-131109.jsonl` | premise v2 (50 spot-check films) | llama3.1 | F13 |
+| `premise-llama3.1_latest-20261221-131221.jsonl` | premise v2 (100 random, seed 0) | llama3.1 | F13 |
 
 Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md); F11 rests on eval-runs E5, E8 and E9.

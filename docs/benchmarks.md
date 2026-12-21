@@ -8,6 +8,7 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-21 13:10–13:12 | Sample | premise v2 | llama3.1 | 50 spot-check + 100 random | [premise v2](#2026-12-21-premise-v2-spot-check-and-random-samples) |
 | 2026-12-21 09:39–09:41 | Sample | premise v1 | llama3.1 | 50 spot-check + 100 random | [premise v1](#2026-12-21-premise-v1-spot-check-and-random-samples) |
 | 2026-12-20 16:45–18:11 | Production | reception_summary v5 | llama3.1 | 8,546 | [reception_summary full run](#2026-12-20-reception_summary-full-run-production-queue) |
 | 2026-12-20 15:26–15:30 | Sample, repeats | reception_summary v5 | llama3.1 ×3, qwen3 ×1 | 100 each | [v5 repeat runs](#2026-12-20-reception_summary-v5-repeat-runs-and-qwen) |
@@ -15,6 +16,42 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-21: premise v2, spot-check and random samples
+
+**Question:** does premise v2 fix what the v1 run found (copied examples, "nonlinear" for films told in order, nationality words), and is it ready for the full run?
+
+**Setup:** the same as v1 below, except for the prompt and the files.
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt premise --spotcheck`, then `uv run moviegraph benchmark --prompt premise --n 100` (seed 0), from `pipeline/`. Run by Claude Code with the user's approval. |
+| Prompt | `premise` v2, fingerprint `8b011005502dc321` (llm-findings.md, Appendix A) |
+| Files | `data/llm/benchmarks/premise-spotcheck-llama3.1_latest-20261221-131109.jsonl`, `premise-llama3.1_latest-20261221-131221.jsonl` |
+
+**Results** (`moviegraph bench-report`; the v1 rows are repeated for comparison)
+
+| Sample | Version | Films/hour | Valid | Hit token limit | Output tokens | "Nonlinear" | "Linear" | Forbidden words | Example echo | Distinct kinds | Premise words |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 50 spot-check | v1 | 4,235 | 50 | 0 | 61.2 | 74% | 22% | 6 | 5 | 98% | 12.5 |
+| 50 spot-check | v2 | 4,258 | 50 | 0 | 57.3 | 38% | 60% | 7 | 6 | 96% | 12.8 |
+| 100 random | v1 | 5,094 | 100 | 0 | 59.4 | 42% | 48% | 4 | 3 | 87% | 12.2 |
+| 100 random | v2 | 5,539 | 100 | 0 | 56.2 | 22% | 74% | 6 | 5 | 83% | 13.3 |
+
+- **Full run estimate:** about 10,000 films at about 5,500 films/hour comes to about 1.8 hours.
+- **Example echo:** no v2 premise copies its example, and Groundhog Day now reads "A man is stuck in a time loop, reliving the same day repeatedly." All 11 v2 echoes come from the tone measure: two of "tense, wry, bleak" in one answer. That covers No Country, Fargo, Rear Window, Breathless and The Good, the Bad and the Ugly, plus Casino Royale, The Strangers, Pitch Black and V for Vendetta among the random films. These words are common for such films, so this count can't tell copying from a fair choice. Still, nine dark thrillers sharing "tense … bleak" makes their tone lines alike, which pulls them together in the embedding.
+- **Structure:** half as many "nonlinear" answers as v1, but still mostly wrong.
+  - About 8 of the 20 spot-check answers other than "linear" are right: Pulp Fiction, Eternal Sunshine, Arrival, Rashomon, Annie Hall, City of God, 3 Idiots (frame story) and Titanic (frame story).
+  - The rest are wrong: Blade Runner, 2001, The Matrix, Parasite, Spirited Away, Akira, Pan's Labyrinth, Metropolis, Amélie and The Good, the Bad and the Ugly are all told in order.
+  - On the random films, "nonlinear" lands on straight genre films (Fast Charlie, Baby Driver, Kennedy, Devara: Part 1), and some answers are free text ("Linear with mid-credits and post-credits scenes").
+- **Forbidden words:** no better (7 and 6, against 6 and 4).
+  - Some are the premise itself: "Nazi" (Schindler's List, Casablanca), "Soviet" (Dr. Strangelove), "Black" (Get Out), "World War" (The Tin Drum).
+  - Others are leaks: "Brazilian slum" (City of God), "British officer" (Lawrence of Arabia), "American Southwest", "Indian family drama", "Scottish clan leader", "Spanish galleon", "Russian coup".
+  - Places the measure does not list also get through: "Texas", "19th century Australia", "U.S. submarine".
+- **Kind and premise** stay specific and mostly right: "multiverse sci-fi comedy-drama", "time travel comedy adventure", "Spaghetti Western", "Social Horror Thriller", "Cold War satire".
+- **Decision (user, 2026-12-21):**
+  - Use v2 for the full run, but leave the structure field out of the embedded line. The model is still asked for it, but `postprocess` now joins only "<Kind>. <Premise>. Tone: <tone>.". The queue stores the joined line, not the JSON, so the change went in before the run.
+  - Nationality words stay as a known limitation (llm-findings T11).
 
 ## 2026-12-21: premise v1, spot-check and random samples
 

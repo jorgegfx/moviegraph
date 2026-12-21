@@ -3,7 +3,8 @@ llm/prompts/premise.md), from the plot and the reception summary.
 
 Added 2026-12-21 after the user's spot-check of the movie-document variant (eval-runs E9): the embedding missed
 premise and tone (time loops, memory erasure, nonlinear crime, slow-burn sci-fi). The prompt forbids names,
-places, nationalities and years, which also carried country and era into the lists.
+places, nationalities and years, which also carried country and era into the lists; the model still writes some
+nationality and war words (known limitation, llm-findings F13).
 Results go to data/llm/premise.parquet (qid, premise text), which features/movie_docs.py and the `premise`
 block read.
 """
@@ -39,11 +40,17 @@ def _clean(s: str) -> str:
 
 
 def postprocess(data: dict[str, Any]) -> str:
-    """One text line: "<Kind>. <Premise>. Tone: <tone>. Told as: <structure>." (embedded, and put in the document)."""
-    kind, premise, tone, structure = (_clean(data[k]) for k in ("kind", "premise", "tone", "structure"))
+    """One text line: "<Kind>. <Premise>. Tone: <tone>." (embedded, and put in the document).
+
+    `structure` is asked for but left out of the line: in the v2 benchmark about 12 of the 20 spot-check answers
+    other than "linear" were wrong (llm-findings F13), so it would add noise to the embedding. The queue stores
+    only this line, so the structure answers are not kept.
+    """
+    kind, premise, tone = (_clean(data[k]) for k in ("kind", "premise", "tone"))
     if not (kind and premise):
         raise ValueError("empty premise or kind")
-    return f"{kind[:1].upper()}{kind[1:]}. {premise[:1].upper()}{premise[1:]}. Tone: {tone.lower()}. Told as: {structure.lower()}."
+    line = f"{kind[:1].upper()}{kind[1:]}. {premise[:1].upper()}{premise[1:]}."
+    return f"{line} Tone: {tone.lower()}." if tone else line
 
 
 def export(rows: list[tuple[str, Any]]) -> pl.DataFrame:

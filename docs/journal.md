@@ -4,15 +4,15 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current:** Step 3 (LLM embeddings). The user's review favours the movie document without title, capped at 2 same-director films (about 28 of 47 lists right; C: 17). Year removed from the document (B3, the new base). `premise` LLM job built; v1 benchmarked and revised to v2 (F12).
-**Next:** `premise` v2 benchmark, then the full run in the user's terminal (~2 h), then B5/B6 and the user's spot-check. Resume plan in the 2026-12-21 "end of session" log entry.
+**Current:** Step 3 (LLM embeddings). The user's review favours the movie document without title, capped at 2 same-director films (about 28 of 47 lists right; C: 17). Year removed from the document (B3, the new base). `premise` LLM job built; v1 and v2 benchmarked (F12, F13). By the user's decision, the structure field is left out of the embedded line, and nationality words are a known limitation (T11). v2 is ready for the full run.
+**Next:** the `premise` full run in the user's terminal (~1.8 h), then B5/B6 and the user's spot-check. Resume plan in the 2026-12-21 "end of session" log entry.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
 | 0. Setup | Before milestone 1 | Done | Spec decisions, GPU, MovieLens 25M, spot-check list |
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
-| 3. LLM embeddings | 3 | In progress | 13 variants scored; the user's review favours B without title, capped (28 of 47 right); year removed (B3); premise v2 next; co-rating found to reward release year (E9) |
+| 3. LLM embeddings | 3 | In progress | 13 variants scored; the user's review favours B without title, capped (28 of 47 right); year removed (B3); premise v2 benchmarked, full run next; co-rating found to reward release year (E9) |
 | 4. Groups | 4 | Not started | |
 | 5. Reasons and eval gate | 5 | Not started | 200 human labels needed; build the labeling tool early |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | Not started | Offline search eval; first gated run in Neon and R2 |
@@ -59,7 +59,8 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] User's spot-check of B without title, capped: about 28 of 47 right (E9)
 - [x] Year pull measured; year-matched co-rating added; `year` and `cast` switches (B2–B4) (E9)
 - [x] `premise` job built; v1 benchmarked (F12); v2 written
-- [ ] `premise` v2 benchmark (spot-check 50 + random 100)
+- [x] `premise` v2 benchmark (spot-check 50 + random 100) (F13)
+- [x] Decide: drop `structure` from the joined premise line before the full run (user: yes; nationality words accepted, T11)
 - [ ] `premise` full run, 10k films (user's terminal, ~2 h)
 - [ ] B5 (`llm_embedding_premise`) and B6 (`llm_embedding_premise_block`) scored, plain and year-matched
 - [ ] User's spot-check of the better of B5/B6
@@ -67,6 +68,35 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [ ] Winner picked (`active_variant`), cap or no cap; spot-check of the winner reviewed by eye (user)
 
 ## Log
+
+### 2026-12-21 (code walkthrough: weights, vectors and similarity scores)
+
+- At the user's request, added the section "How weights and vectors become similarities" to [pipeline.md](pipeline.md#how-weights-and-vectors-become-similarities), with line references. It covers block builders, embeddings and caching, combine, kNN, block scores and the browser re-rank. Linked from pipeline.md's Combine and Step 3 paragraphs and from CLAUDE.md.
+- Found while writing it: "the score is the weighted sum of block cosines" (spec, CLAUDE.md, pipeline.md) holds only when both films have every block.
+  - The exact score is Σ √(p_ib · p_jb) · cos_b, with per-film redistributed weights. New test: `test_score_with_a_missing_block_uses_both_films_weights`.
+  - In A, only 5,552 of 10,000 films have all seven blocks, and 38% of stored pairs have both films complete. On the other pairs, Σ w · cos is off by 0.074 on average.
+- **Consequence for the site:** `web/lib/reweight.ts` uses Σ w · cos with a missing block scored as 0. So at default sliders it doesn't reproduce the pipeline's list for A or C.
+  - A simulation on A's stored candidates keeps 14.1 of the top 20 on average. B through B5 are unaffected (every film has their blocks).
+  - Measured with a scratch script, so not yet evidence: it needs a repo measure.
+  - The fix needs per-block presence flags in the published JSON (a contract change). Open; it matters only if A or C wins.
+- spec.md's Combination paragraph states the same claim without the condition. It was not edited: spec.md is read-only, so ask first.
+- Also noted in the walkthrough: after SVD, the director and cast cosines can be negative (down to −0.67 in A), and the era block averages 0.97 across stored pairs, so it barely separates films.
+
+### 2026-12-21 (step 3: premise v2 benchmark)
+
+- The 2026-12-21 work was committed by the user.
+- With the user's approval, ran `benchmark --prompt premise --spotcheck` and `--n 100` ([benchmarks.md](benchmarks.md), [llm-findings.md](llm-findings.md) F13).
+  - 150 of 150 answers are valid, at 5,539 films/hour, so the full run takes about 1.8 hours.
+- Fixed:
+  - No premise copies its example. Groundhog Day now has its own sentence.
+  - "Nonlinear" fell from 74% to 38% of spot-check films, and from 42% to 22% of random ones.
+- Not fixed:
+  - About 12 of the 20 spot-check answers other than "linear" are still wrong.
+  - Forbidden nationality and war words: 7 of 50 and 6 of 100. Some are the premise itself (Nazi, Black in Get Out), most are leaks ("Brazilian slum", "Scottish clan leader").
+- **User's decision:** leave `structure` out of the joined line, and accept the nationality words as a known limitation (llm-findings T11).
+  - Done in `jobs/premise.py` `postprocess`, before the full run, because the queue stores only the joined line. The prompt is unchanged (v2, `8b011005502dc321`).
+  - The test was updated, and an empty-tone case added. 58 tests, ruff and `moviegraph prompts` pass.
+  - `same_country_share` in B5 and B6 will show whether the nationality words pull lists toward one country.
 
 ### 2026-12-21 (end of session: where to resume)
 
@@ -90,6 +120,8 @@ Known issues, not blocking:
 - Web CI fails before and after this work: `npm run typecheck` (`lib/cdn.ts` passes `next` to `fetch` without Next.js types loaded) and `npm run check:contracts` (default Ajv can't load the draft 2020-12 meta-schema; `ajv/dist/2020` validates the sample).
 - Series grouping misses spin-offs (the Ewok films under Star Wars).
 - Biopics about the director (Chaplin, Hitchcock) sit in the main list.
+- Premise lines still carry some nationality and war words (llm-findings T11); accepted for now.
+- The browser re-rank (`reweight.ts`) doesn't reproduce the pipeline's ranking when a film misses a block (pipeline.md, "How weights and vectors become similarities", step 5). This matters for A and C, not for B–B5.
 - The spot-check's "More from this director" line lists same-director *candidates*; the site's row is meant to come from the catalog (spec decision 2026-12-21), and the publish writer that builds it is not written yet.
 
 ### 2026-12-21 (step 3: premise v1 benchmark)

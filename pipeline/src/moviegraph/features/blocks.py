@@ -182,7 +182,7 @@ PREMISES = DATA / "llm" / "premise.parquet"  # written by `moviegraph llm-job pr
 
 
 def premise_block(films: pl.DataFrame, model_key: str) -> pl.DataFrame:
-    """Embedding of the LLM premise line alone (kind, premise, tone, structure), so its weight can be set apart
+    """Embedding of the LLM premise line alone (kind, premise, tone), so its weight can be set apart
     from the rest of the movie document."""
     if not PREMISES.exists():
         raise FileNotFoundError(f"{PREMISES} not found: run `moviegraph llm-job premise` first")

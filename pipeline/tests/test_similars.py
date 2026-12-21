@@ -30,6 +30,19 @@ def test_missing_block_redistributes_weight():
     assert np.linalg.norm(c.vectors[0]) == pytest.approx(1.0, abs=1e-5)
 
 
+def test_score_with_a_missing_block_uses_both_films_weights():
+    """With a block missing on one side, the score is sum_b sqrt(w_ib * w_jb) * cos_b, not sum_b w_b * cos_b
+    (docs/pipeline.md, "How weights and vectors become similarities")."""
+    rng = np.random.default_rng(2)
+    qids, blocks = _blocks(rng, 3, {"plot": 8, "genre": 3, "era": 2})
+    blocks["genre"] = blocks["genre"].filter(pl.col("qid") != "Q0")
+    c = combine(qids, blocks, {"plot": 0.6, "genre": 0.3, "era": 0.1})
+    cos = np.array([c.blocks[n][0] @ c.blocks[n][1] for n in c.blocks])
+    assert c.weights[0].tolist() == pytest.approx([0.6 / 0.7, 0.0, 0.1 / 0.7])
+    assert c.vectors[0] @ c.vectors[1] == pytest.approx(np.sum(np.sqrt(c.weights[0] * c.weights[1]) * cos), abs=1e-5)
+    assert c.vectors[0] @ c.vectors[1] != pytest.approx(np.dot([0.6, 0.3, 0.1], cos), abs=1e-3)
+
+
 def test_top_k_excludes_self_and_same_series_and_ranks_by_score():
     qids = ["Q0", "Q1", "Q2", "Q3"]
     vecs = np.array([[1, 0], [0.99, 0.14], [0.9, 0.44], [0, 1]], dtype=np.float32)
