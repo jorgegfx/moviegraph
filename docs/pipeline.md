@@ -57,7 +57,7 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 
 ## Step 2: Features
 
-`moviegraph features --variant X` builds one vector per film from weighted feature blocks. The blocks a variant uses and their weights are set in `config/weights.yaml` (version 7).
+`moviegraph features --variant X` builds one vector per film from weighted feature blocks. The blocks a variant uses and their weights are set in `config/weights.yaml` (version 8).
 
 **Feature blocks** (`features/blocks.py`):
 
@@ -72,13 +72,14 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 | `country` | Wikidata countries of origin (P495) | TF-IDF over countries with 2+ films (72 dims), so a shared rare country counts for more than a shared US |
 | `era` | Release year | A point on a quarter circle: same year gives cosine 1, 1910 vs 2030 gives 0 |
 | `movie_doc` | Movie document (below) | bge-small or bge-base embedding |
-| `premise` | LLM premise line | bge-small embedding of the premise line alone |
+| `premise` | LLM premise line | bge-small embedding of the premise line alone (kind, premise, tone; a v3 style part is cut off) |
+| `style` | LLM premise v3 style | bge-small embedding of the style alone (film movement or national tradition); films answering "none" are left out. Kept as its own small block because v3 names a nationality for most films (llm-findings F14) |
 
 **LLM inputs to features.** Two LLM jobs (step 5) must run before the blocks that use them:
 
 - `themes` reads the Plot and returns themes as JSON (`data/llm/themes.parquet`). It feeds the `themes` block.
 - `reception_summary` reads the Reception text and writes about 80 words on how critics saw the film's tone, pacing, themes and style (`data/llm/reception_summary.parquet`).
-- `premise` reads the Plot and the reception summary and returns kind, premise, tone and structure as JSON, joined into one line (Heat, v2: "Crime drama, heist thriller. A professional thief and a dedicated cop engage in a cat-and-mouse game. Tone: tense, nuanced, melancholy.") in `data/llm/premise.parquet`. It feeds the `premise` block and the document's `premise: true` switch. Added 2026-12-21. v1 and v2 were benchmarked (llm-findings F12, F13). `structure` is still asked for but left out of the line, because most of its answers are wrong. Nationality words are a known limitation (T11). No full run yet.
+- `premise` reads the Plot and the reception summary and returns kind, premise, tone and structure as JSON, joined into one line (Heat, v2: "Crime drama, heist thriller. A professional thief and a dedicated cop engage in a cat-and-mouse game. Tone: tense, nuanced, melancholy.") in `data/llm/premise.parquet`. It feeds the `premise` and `style` blocks and the document's `premise: true` switch. A block's `premise_file` setting reads a frozen snapshot instead: `data/llm/premise-v2.parquet`, copied before the v3 run with its fingerprint in `premise-v2.json`, keeps B5 and B6 reproducible, and the run record takes the fingerprint from that file. Added 2026-12-21. v1 and v2 were benchmarked (llm-findings F12, F13). `structure` is still asked for but left out of the line, because most of its answers are wrong. Nationality words are a known limitation (T11). No full run yet.
 
 **Movie documents** (`features/movie_docs.py`) give each film one text, written to `data/features/<variant>/movie_docs.parquet` in this order: title and year, genres, director, writers and stars, themes, the critics' summary, then the plot. Switches on the block leave parts out: `title: false` writes "Released <year>." instead of the title line (title words leaked into similarity, eval-runs E7), `year: false` drops the year too (lists filled from one year, E9), `people: false` drops the director, writer and cast line, `cast: false` only the cast. `premise: true` puts the LLM premise line first. The plot goes last because the embedder stops at 512 tokens, so any cut falls on it. The same document text is the search index, so the web app's query embedder must match the `bge_small` model exactly.
 
@@ -93,6 +94,7 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 | `hybrid` (C) | movie_doc 0.60, genre 0.15, director 0.10, writer_style 0.10, era 0.05 |
 | `llm_embedding_notitle` | B with `title: false`; `_cap` adds `director_cap: 2` |
 | `llm_embedding_noyear` → `_premise_block` | B without title and year, cap 2; then a separate era block (B3); without cast (B4); with the premise line in the document (B5) or as its own block (B6) (eval-runs E9) |
+| `llm_embedding_style` (B7) | B6 on premise v3: movie_doc 0.60, premise 0.25, style 0.10, era 0.05, cap 2 (eval-runs E11, llm-findings F14) |
 | `hybrid_notitle` → `hybrid_cap` | C with one fix added per step: no title; no people line; country 0.10; era 0.10; `director_cap: 2` (2026-12-21 experiments, eval-runs E8) |
 
 `active_variant` picks which variant gets published. Comparing A, B and C is the project's headline result.
@@ -103,7 +105,7 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 
 1. **Exact kNN** (`similarity/knn.py`): the combined vectors are multiplied in batches of 1,024 with NumPy. At 10,000 films, brute force is fast enough, so there is no approximate index.
 2. **Series exclusion** (`similarity/series.py`): films are grouped by franchise through Wikidata series (P179), parent series and sequel links (P155/P156). Films in the same group never appear in each other's lists; the site shows them in a "Same series" row instead. Studio catalogues such as "Studio Ghibli Feature Films" are listed in `similars.series_ignore`, so they don't count as franchises.
-3. **Same director** (`knn.py`): `same_director` marks candidates sharing a director with the film. With `similars.director_cap: N` (a variant can override any `similars` setting), only the first N keep their place and the rest move to the end of the 50, so the top 20 holds at most N; the site shows the director's films in a "More from this director" row built from the catalog.
+3. **Same director** (`knn.py`): `same_director` marks candidates sharing a director with the film. With `similars.director_cap: N` (a variant can override any `similars` setting), only the first N keep their place and the rest move to the end of the 50, so the top 20 holds at most N; the site shows the director's films in a "More from this director" row built from the catalog (`director_row`: every catalog film sharing a director, series members left out, ranked by the combined score; the spot-check report uses it too).
 4. **Output columns:** `qid`, `similar_qid`, `rank` (1–50), `score` (the combined cosine), `same_director` and one `bs_<block>` column per block with that block's raw cosine.
 
 The per-block scores matter twice downstream. The site's weight sliders re-rank the 50 stored candidates in the browser with no server call. The LLM reasons use the top two blocks as evidence. There is no popularity re-rank in v1 (`similars.rerank.enabled: false`): the score is the cosine. The full path, from block vectors to the browser re-rank, is walked through in [How weights and vectors become similarities](#how-weights-and-vectors-become-similarities).

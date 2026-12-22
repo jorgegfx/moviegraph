@@ -1,4 +1,5 @@
-"""Build per-feature blocks: plot, genre, themes, director, writer style, cast, country, era, movie doc, premise.
+"""Build per-feature blocks: plot, genre, themes, director, writer style, cast, country, era, movie doc, premise,
+style.
 
 Each block is written to data/features/<variant>/<block>.parquet as `qid` + `vector` (float32 list). A movie with no
 data for a block is left out of that block's file; combine gives it a zero vector there and, with
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from collections import Counter
 from collections.abc import Callable
 from typing import Any
@@ -172,24 +174,49 @@ def movie_doc_block(films: pl.DataFrame, variant: str, spec: dict[str, Any]) -> 
     """
     from . import movie_docs
 
-    docs = movie_docs.run(variant, spec.get("premise", False), **{k: spec.get(k, True) for k in movie_docs.SWITCHES})
+    docs = movie_docs.run(variant, spec.get("premise", False), spec.get("premise_file"),
+                          **{k: spec.get(k, True) for k in movie_docs.SWITCHES})
     texts = docs["doc_text"].to_list()
     movie_docs.log_truncation(texts, spec["model"])
     return _frame(docs["qid"].to_list(), embed(texts, spec["model"]))
 
 
-PREMISES = DATA / "llm" / "premise.parquet"  # written by `moviegraph llm-job premise`
+LLM = DATA / "llm"
+STYLE = re.compile(r"\s*Style: (.+?)\.?\s*$")  # premise v3 lines end with "Style: <style>." unless it is "none"
 
 
-def premise_block(films: pl.DataFrame, model_key: str) -> pl.DataFrame:
-    """Embedding of the LLM premise line alone (kind, premise, tone), so its weight can be set apart
-    from the rest of the movie document."""
-    if not PREMISES.exists():
-        raise FileNotFoundError(f"{PREMISES} not found: run `moviegraph llm-job premise` first")
-    premises = dict(pl.read_parquet(PREMISES).select("qid", "premise").iter_rows())
-    qids = [q for q in films["qid"].to_list() if premises.get(q)]
-    log.info("block premise: %d of %d films have a premise", len(qids), films.height)
-    return _frame(qids, embed([premises[q] for q in qids], model_key))
+def premises(file: str | None = None) -> dict[str, str]:
+    """qid -> premise line from data/llm/<file>: `premise.parquet` (the latest `llm-job premise` export) by
+    default, or a frozen snapshot such as `premise-v2.parquet` (with its `.json` record) for older variants."""
+    path = LLM / (file or "premise.parquet")
+    if not path.exists():
+        raise FileNotFoundError(f"{path} not found: run `moviegraph llm-job premise` first")
+    return dict(pl.read_parquet(path).select("qid", "premise").iter_rows())
+
+
+def split_style(line: str) -> tuple[str, str | None]:
+    """("<Kind>. <Premise>. Tone: <tone>.", "<style>" or None) from a premise line."""
+    m = STYLE.search(line)
+    return (line[: m.start()].rstrip(), m.group(1).strip()) if m else (line, None)
+
+
+def premise_block(films: pl.DataFrame, model_key: str, file: str | None = None) -> pl.DataFrame:
+    """Embedding of the LLM premise line alone (kind, premise, tone), so its weight can be set apart from the
+    rest of the movie document. The v3 style part is cut off: it has its own block (llm-findings F14)."""
+    lines = premises(file)
+    texts = {q: split_style(lines[q])[0] for q in films["qid"].to_list() if lines.get(q)}
+    log.info("block premise: %d of %d films have a premise (%s)", len(texts), films.height, file or "premise.parquet")
+    return _frame(list(texts), embed(list(texts.values()), model_key))
+
+
+def style_block(films: pl.DataFrame, model_key: str, file: str | None = None) -> pl.DataFrame:
+    """Embedding of the premise v3 style alone (film movement or national tradition). Kept apart from the premise
+    line so its weight caps its pull: v3 names a style for nearly every film, most of them a nationality
+    (llm-findings F14). Films with no style ("none") are left out, so their weight moves to their other blocks."""
+    lines = premises(file)
+    styles = {q: s for q in films["qid"].to_list() if lines.get(q) and (s := split_style(lines[q])[1])}
+    log.info("block style: %d of %d films have a style", len(styles), films.height)
+    return _frame(list(styles), embed(list(styles.values()), model_key))
 
 
 def _people(films: pl.DataFrame, column: str, spec: dict[str, Any], label: str) -> pl.DataFrame:
@@ -211,7 +238,8 @@ BUILDERS: dict[str, Builder] = {
     "country": lambda films, spec, blocks, variant: _people(films, "country_qids", {"min_films": 2, **spec}, "country"),
     "era": lambda films, spec, blocks, variant: era_block(films),
     "movie_doc": lambda films, spec, blocks, variant: movie_doc_block(films, variant, spec),
-    "premise": lambda films, spec, blocks, variant: premise_block(films, spec["model"]),
+    "premise": lambda films, spec, blocks, variant: premise_block(films, spec["model"], spec.get("premise_file")),
+    "style": lambda films, spec, blocks, variant: style_block(films, spec["model"], spec.get("premise_file")),
 }
 
 

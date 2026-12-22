@@ -4,15 +4,15 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current:** Step 3 (LLM embeddings). The user's review favours the movie document without title, capped at 2 same-director films (about 28 of 47 lists right; C: 17). Year removed from the document (B3, the new base). `premise` LLM job built; v1 and v2 benchmarked (F12, F13). By the user's decision, the structure field is left out of the embedded line, and nationality words are a known limitation (T11). v2 is ready for the full run.
-**Next:** the `premise` full run in the user's terminal (~1.8 h), then B5/B6 and the user's spot-check. Resume plan in the 2026-12-21 "end of session" log entry.
+**Current:** Step 3 (LLM embeddings). B6 (no title, no year, premise block 0.30, era 0.05, cap 2) is the best so far by the user's review: about 34 of 47 lists right (no-title capped: 28; C: 17; E11). It loses film movement and origin (Breathless, City of God, A Separation, Bicycle Thieves, Metropolis). The spot-check's director row is now built from the catalog.
+**Next:** the user runs the premise v3 full run (`llm-job premise --hours 2.5`, about 1.9 h); then B7 (style as its own block) is scored against B6 and spot-checked; then the user's fix 3 (re-rank) and picking the winner.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
 | 0. Setup | Before milestone 1 | Done | Spec decisions, GPU, MovieLens 25M, spot-check list |
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
-| 3. LLM embeddings | 3 | In progress | 13 variants scored; the user's review favours B without title, capped (28 of 47 right); year removed (B3); premise v2 benchmarked, full run next; co-rating found to reward release year (E9) |
+| 3. LLM embeddings | 3 | In progress | 15 variants scored; the user's review favours B without title, capped (28 of 47 right); year removed (B3); premise run done, B5/B6 scored (E10), waiting on the user's spot-check; co-rating found to reward release year (E9) |
 | 4. Groups | 4 | Not started | |
 | 5. Reasons and eval gate | 5 | Not started | 200 human labels needed; build the labeling tool early |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | Not started | Offline search eval; first gated run in Neon and R2 |
@@ -61,13 +61,59 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] `premise` job built; v1 benchmarked (F12); v2 written
 - [x] `premise` v2 benchmark (spot-check 50 + random 100) (F13)
 - [x] Decide: drop `structure` from the joined premise line before the full run (user: yes; nationality words accepted, T11)
-- [ ] `premise` full run, 10k films (user's terminal, ~2 h)
-- [ ] B5 (`llm_embedding_premise`) and B6 (`llm_embedding_premise_block`) scored, plain and year-matched
+- [x] `premise` full run, 10k films (user's terminal): 10,000 done, 0 failed, 1.8 h
+- [x] B5 (`llm_embedding_premise`) and B6 (`llm_embedding_premise_block`) scored, plain and year-matched (E10)
 - [ ] User's spot-check of the better of B5/B6
 - [ ] Decide: co-rating gate on the year-matched score? (spec change)
 - [ ] Winner picked (`active_variant`), cap or no cap; spot-check of the winner reviewed by eye (user)
 
 ## Log
+
+### 2026-12-21 (step 3: style block and B7 ready for the premise v3 run)
+
+- The user agreed: run v3 in full, with style as its own block.
+- `data/llm/premise.parquet` (v2) was copied to `premise-v2.parquet`, with a record `premise-v2.json` (fingerprint `8b011005502dc321`, queue `f66a066dd094dccf`).
+  - B5 and B6 now read the copy (`premise_file: premise-v2.parquet`, weights v8), and their run records take the fingerprint from it.
+  - Check: B6 rebuilt from the copy gives identical similars (500,000 rows, score difference 0.0).
+- New `style` block (`features/blocks.py` `style_block`): the v3 style alone, with "none" films left out. `premise_block` cuts the style off the line.
+- New variant B7 `llm_embedding_style`: movie_doc 0.60, premise 0.25, style 0.10, era 0.05, cap 2.
+- 63 tests, ruff and `moviegraph prompts` pass.
+- Next: the user runs `uv run moviegraph llm-job premise --hours 2.5` from `pipeline/` (about 1.9 h; v3 queues every film again), then Claude scores B7 against B6: co-rating plain and year-matched, same-country share, and the target films (Breathless, Bicycle Thieves, Metropolis, A Separation, City of God).
+
+### 2026-12-21 (step 3: premise v3 with a style field, benchmarked)
+
+- The user chose option 2: a style and origin field in the premise prompt. Wrote v3 (`262333ea00e1c6fc`): `structure` is replaced by `style` (movement, school or national tradition, "none" by default; the only field allowed to name a country or period), and the title is forbidden. Style examples describe no spot-check film (T9).
+- Code:
+  - `postprocess` appends "Style: <style>." unless the answer is "none".
+  - `premise_measures` gains style measures (named share, distinct share, example echo, title words) and leaves style out of the forbidden-word count.
+  - `bench-report` takes columns from every row, so v2 and v3 runs share one table.
+  - 61 tests, ruff and `moviegraph prompts` pass.
+- Ran both benchmarks with approval ([benchmarks.md](benchmarks.md), [llm-findings.md](llm-findings.md) F14). 150 of 150 answers are valid.
+  - **Target films get the right movement:** Breathless "French New Wave", Bicycle Thieves "Italian Neorealism", Metropolis "German Expressionist", A Separation "Iranian New Wave".
+  - **But "none" is ignored:** 98–100% of films get a style, and 95% name a country or region (half "American" or "Hollywood"). Movement names are applied by country (Amélie and District 13 "French New Wave").
+- Proposed, waiting on the user: run v3 in full (about 1.9 h, user's terminal), but split style into its own small block instead of embedding it in the premise line. Its weight then caps the country pull. Measure same-country share and spot-check the target films.
+
+### 2026-12-21 (step 3: user's spot-check of B6, director row fixed)
+
+- The user reviewed B6's spot-check ([eval-runs.md](eval-runs.md) E11). About 34 of 47 lists are right, the best so far (no-title capped: 28; C: 17).
+  - The premise block fixed time loops, multiverse, sci-fi horror, noir, epics and Die Hard-style premises.
+  - It lost film movement and origin: Breathless, City of God, A Separation, Bicycle Thieves, Metropolis, Amélie.
+- Claude's checks of the review's claims:
+  - **Title leak:** not from the premise line. It comes from character and place names in the plot ("Amélie" 20 times, "Metropolis" the city), and it was already there in earlier runs, so a prompt rule won't fix it.
+  - **Se7en and Zodiac:** in the catalog, but scored just under #50.
+  - **Catalog limits:** 7 Iranian films, 5 Italian ones from 1943–55, 20 silent films.
+- **Fixed:** the spot-check's "More from this director" row is now built from the catalog by score (`similarity/knn.py` `director_row`, as the spec decided), not from the 50 candidates. 48 of 50 titles have a row, against 28. New test; 60 tests and ruff pass. B6 was rerun to rebuild its report (`20261221-163026-llm_embedding_premise_block`, same scores).
+- Next fix waiting on the user's choice: a style/origin line in premise v3 (prompt, benchmark, then a 1.8 h full run), or cheaper tries first (the country block, masking the film's own title in its document).
+
+### 2026-12-21 (step 3: premise full run, B5 and B6 scored)
+
+- The user ran `llm-job premise --hours 2.5`: 10,000 of 10,000 films done, 0 failed, 1.8 hours at 5,563 films/hour ([benchmarks.md](benchmarks.md), "premise full run").
+- Scored B5 (premise in the document) and B6 (premise as a 0.30 block), and ran `co-rating-ci` plain and year-matched against B3 ([eval-runs.md](eval-runs.md) E10).
+  - Year-matched: B5 −0.095 and B6 −0.050 against B3, both outside noise. Plain: B5 −0.144, and B6 −0.048 (within noise).
+  - Genre coherence: B6 0.946, the best of the three; B5 0.929.
+  - Same-country share falls slightly (87.6% → 85%), so the nationality words in the premise lines (T11) show no measurable pull.
+- By eye, on 10 flagged titles: Arrival (Contact, Close Encounters), Pulp Fiction (Reservoir Dogs, True Romance), Mad Max (The Book of Eli, The Postman) and Groundhog Day (Palm Springs, 50 First Dates, About Time) improve. A Separation and Amélie are unchanged. Everything Everywhere in B5 swaps family films for multiverse superhero films.
+- Co-rating and the eye disagree again, so the user's spot-check decides. Claude recommends reviewing B6 first: `data/runs/20261221-162216-llm_embedding_premise_block/spotcheck.md` (B5: `20261221-162155-llm_embedding_premise`).
 
 ### 2026-12-21 (code walkthrough: weights, vectors and similarity scores)
 
@@ -79,7 +125,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
   - A simulation on A's stored candidates keeps 14.1 of the top 20 on average. B through B5 are unaffected (every film has their blocks).
   - Measured with a scratch script, so not yet evidence: it needs a repo measure.
   - The fix needs per-block presence flags in the published JSON (a contract change). Open; it matters only if A or C wins.
-- spec.md's Combination paragraph states the same claim without the condition. It was not edited: spec.md is read-only, so ask first.
+- spec.md's Combination paragraph stated the same claim without the condition. With the user's approval, the condition and the exact formula were added. The read-only flag was cleared for the edit and set again. The paragraph also says the browser re-rank must use the same formula.
 - Also noted in the walkthrough: after SVD, the director and cast cosines can be negative (down to −0.67 in A), and the era block averages 0.97 across stored pairs, so it barely separates films.
 
 ### 2026-12-21 (step 3: premise v2 benchmark)
@@ -122,7 +168,7 @@ Known issues, not blocking:
 - Biopics about the director (Chaplin, Hitchcock) sit in the main list.
 - Premise lines still carry some nationality and war words (llm-findings T11); accepted for now.
 - The browser re-rank (`reweight.ts`) doesn't reproduce the pipeline's ranking when a film misses a block (pipeline.md, "How weights and vectors become similarities", step 5). This matters for A and C, not for B–B5.
-- The spot-check's "More from this director" line lists same-director *candidates*; the site's row is meant to come from the catalog (spec decision 2026-12-21), and the publish writer that builds it is not written yet.
+- ~~The spot-check's "More from this director" line lists same-director candidates~~: fixed 2026-12-21. `director_row` builds it from the catalog. The publish writer that uses it for the site is not written yet.
 
 ### 2026-12-21 (step 3: premise v1 benchmark)
 

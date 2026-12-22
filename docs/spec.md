@@ -70,7 +70,7 @@ Combination:
 v = \left[\, \sqrt{w_1}\,\hat{b}_1 \;\Vert\; \sqrt{w_2}\,\hat{b}_2 \;\Vert\; \cdots \;\Vert\; \sqrt{w_k}\,\hat{b}_k \,\right], \qquad \hat{b}_i = \frac{b_i}{\lVert b_i \rVert}, \qquad \sum_i w_i = 1
 ```
 
-Here ‖ means concatenation. Taking the square root of each weight makes the cosine similarity of two movie vectors equal the weighted sum of their per-block cosine similarities, so each weight is exactly that block's share of the score.
+Here ‖ means concatenation. Taking the square root of each weight makes the cosine similarity of two movie vectors equal the weighted sum of their per-block cosine similarities, so each weight is exactly that block's share of the score. This holds when both movies have every block. When either one misses a block, the redistributed weights (below) are per movie, so the score is Σ √(p_i,b · p_j,b) · cos_b, where p_i,b is movie i's weight for block b after redistribution (docs/pipeline.md, "How weights and vectors become similarities"). The browser re-rank must use the same formula to reproduce the pipeline's ranking.
 
 - Weights live in `config/weights.yaml`; changing them reruns the pipeline from the combine step.
 - Missing block (e.g. no writer credited): zero vector, and that block's weight is redistributed proportionally.

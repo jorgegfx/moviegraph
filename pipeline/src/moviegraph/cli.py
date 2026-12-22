@@ -77,7 +77,7 @@ def bench_report(files: Annotated[list[Path] | None, typer.Argument(
             {"file": path.name, "model": summary["model"], "v": summary["version"], "per_hour": summary["per_hour"],
              "hit_limit": summary["hit_token_limit"], **measures})
     for prompt, rows in tables.items():
-        cols = list(rows[0])
+        cols = list(dict.fromkeys(c for r in rows for c in r))  # versions may add measures (premise v3: style)
         typer.echo(f"\n### {prompt}\n\n| " + " | ".join(cols) + " |\n|" + " --- |" * len(cols))
         for r in rows:
             typer.echo("| " + " | ".join(str(r.get(c, "")) for c in cols) + " |")

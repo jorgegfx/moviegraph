@@ -32,8 +32,12 @@ YEAR_WINDOW = 2  # year-matched co-rating baseline: random partners released wit
 SPOTCHECK = PIPELINE / "evals" / "datasets" / "spotcheck_50.csv"
 
 
-def spotcheck_report(films: pl.DataFrame, similars: pl.DataFrame, variant: str, top_n: int = 5) -> str:
+def spotcheck_report(films: pl.DataFrame, similars: pl.DataFrame, variant: str, top_n: int = 5,
+                     director_rows: dict[str, list[tuple[str, float]]] | None = None) -> str:
+    """Top `top_n` per spot-check title, plus the "More from this director" row when `director_rows` is given
+    (built from the catalog by similarity/knn.py `director_row`, as the site will)."""
     names = films.select("qid", "title", "year")
+    label = {q: f"{t} ({y})" for q, t, y in names.iter_rows()}
     sims = (similars.filter(pl.col("rank") <= top_n)
             .join(names.rename({"qid": "similar_qid", "title": "s_title", "year": "s_year"}), on="similar_qid"))
     lines = [f"# Spot-check: {variant}", "", "Top 5 similars per title, by eye: does each list feel right?", ""]
@@ -46,15 +50,21 @@ def spotcheck_report(films: pl.DataFrame, similars: pl.DataFrame, variant: str, 
             lines.append("- not in the catalog")
         for r in rows.iter_rows(named=True):
             lines.append(f"{r['rank']}. {r['s_title']} ({r['s_year']}), {r['score']:.3f}")
-        if "same_director" in similars.columns and row["qid"]:
-            more = (similars.filter((pl.col("qid") == row["qid"]) & pl.col("same_director") & (pl.col("rank") > top_n))
-                    .sort("rank").head(5).join(names, left_on="similar_qid", right_on="qid"))
-            if more.height:
-                lines.append("")
-                lines.append("*More from this director:* "
-                             + "; ".join(f"{r['title']} ({r['year']})" for r in more.sort("rank").iter_rows(named=True)))
+        more = (director_rows or {}).get(row["qid"] or "", [])
+        if more:
+            lines.append("")
+            lines.append("*More from this director:* " + "; ".join(f"{label[q]}, {s:.3f}" for q, s in more))
         lines.append("")
     return "\n".join(lines)
+
+
+def _director_rows(films: pl.DataFrame, variant: str, weights: dict) -> dict[str, list[tuple[str, float]]]:
+    from moviegraph.features.combine import run as combine_run
+    from moviegraph.similarity.knn import director_row, series_groups, settings
+
+    c = combine_run(variant)
+    series = series_groups(films, settings(weights, variant))
+    return {q: director_row(c, films, series, q) for q in pl.read_csv(SPOTCHECK)["qid"].drop_nulls().to_list()}
 
 
 def gate_lines(scores: dict) -> list[str]:
@@ -95,7 +105,9 @@ def run(variant: str | None = None, top_n: int = 10) -> dict:
 
     run_id = run_registry.new_run_id(variant)
     path = run_registry.record(run_id, variant, films.height, scores)
-    (path.parent / "spotcheck.md").write_text(spotcheck_report(films, similars, variant), encoding="utf-8")
+    (path.parent / "spotcheck.md").write_text(
+        spotcheck_report(films, similars, variant, director_rows=_director_rows(films, variant, weights)),
+        encoding="utf-8")
 
     log.info("run %s (%s)", run_id, variant)
     for k, v in scores.items():

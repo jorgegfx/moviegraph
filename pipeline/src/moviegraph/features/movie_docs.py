@@ -23,7 +23,6 @@ log = logging.getLogger("moviegraph.features")
 
 THEMES = DATA / "llm" / "themes.parquet"
 SUMMARIES = DATA / "llm" / "reception_summary.parquet"
-PREMISES = DATA / "llm" / "premise.parquet"
 MAX_GENRES = 8
 MAX_CAST = 5
 MAX_TOKENS = 512  # bge-small / bge-base max sequence length
@@ -71,7 +70,7 @@ def document(film: dict, labels: dict[str, str], themes: list[str] | None, summa
     return "\n".join(lines)
 
 
-def build(films: pl.DataFrame, premise: bool = False, **switches: bool) -> pl.DataFrame:
+def build(films: pl.DataFrame, premise: bool = False, premise_file: str | None = None, **switches: bool) -> pl.DataFrame:
     """qid, doc_text, reception_summary for every film; needs the themes and reception_summary LLM outputs."""
     for path, job in [(THEMES, "themes"), (SUMMARIES, "reception_summary")]:
         if not path.exists():
@@ -79,9 +78,12 @@ def build(films: pl.DataFrame, premise: bool = False, **switches: bool) -> pl.Da
     labels = dict(pl.read_parquet(RAW / "labels.parquet").select("qid", "label").iter_rows())
     themes = dict(pl.read_parquet(THEMES).select("qid", "themes").iter_rows())
     summaries = dict(pl.read_parquet(SUMMARIES).select("qid", "summary").iter_rows())
-    if premise and not PREMISES.exists():
-        raise FileNotFoundError(f"{PREMISES} not found: run `moviegraph llm-job premise` first")
-    premises = dict(pl.read_parquet(PREMISES).select("qid", "premise").iter_rows()) if premise else {}
+    if premise:
+        from .blocks import premises as load_premises
+
+        premises = load_premises(premise_file)  # the whole line, v3 style included
+    else:
+        premises = {}
     rows = []
     for f in films.iter_rows(named=True):
         s = summaries.get(f["qid"]) if f.get("has_reception") else None
@@ -107,8 +109,8 @@ def log_truncation(texts: list[str], model_key: str) -> None:
 SWITCHES = ("title", "year", "people", "cast")  # default on; `premise` defaults off
 
 
-def run(variant: str, premise: bool = False, **switches: bool) -> pl.DataFrame:
-    df = build(pl.read_parquet(CATALOG / "films.parquet"), premise, **switches)
+def run(variant: str, premise: bool = False, premise_file: str | None = None, **switches: bool) -> pl.DataFrame:
+    df = build(pl.read_parquet(CATALOG / "films.parquet"), premise, premise_file, **switches)
     out = FEATURES / variant / "movie_docs.parquet"
     out.parent.mkdir(parents=True, exist_ok=True)
     df.write_parquet(out)

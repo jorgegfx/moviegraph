@@ -99,3 +99,16 @@ def test_director_cap_moves_extra_same_director_films_to_the_end():
     assert capped["similar_qid"].to_list() == ["A", "C", "E", "B", "D"]
     assert capped["rank"].to_list() == [1, 2, 3, 4, 5]
     assert cap_same_director(marked, cap=5)["similar_qid"].to_list() == ["A", "B", "C", "D", "E"]
+
+
+def test_director_row_comes_from_the_catalog_not_the_candidates():
+    from moviegraph.similarity.knn import director_row
+
+    qids = ["S", "A", "B", "C", "D"]
+    vecs = np.array([[1, 0], [0, 1], [0.6, 0.8], [0.8, 0.6], [1, 0.01]], dtype=np.float32)
+    c = combine(qids, {"plot": pl.DataFrame({"qid": qids, "vector": vecs})}, {"plot": 1.0})
+    films = pl.DataFrame({"qid": qids, "director_qids": [["X"], ["X"], ["X"], ["X"], ["Y"]]})
+    # C shares the series with S, so it belongs to "Same series"; D is closest but by another director
+    row = director_row(c, films, ["s", None, None, "s", None], "S")
+    assert [q for q, _ in row] == ["B", "A"]
+    assert row[0][1] == pytest.approx(0.6, abs=1e-5)

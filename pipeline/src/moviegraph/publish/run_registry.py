@@ -12,12 +12,13 @@ import json
 from pathlib import Path
 from typing import Any
 
-from ..settings import CONFIG, RUNS, load_config
+from ..settings import CONFIG, DATA, RUNS, load_config
 
 CONFIGS = ("ingest", "weights", "genres", "models")
 # LLM outputs each block is built from (prompt ids). The record names the prompt and model configured now,
 # which matches the stored outputs as long as the job was rerun after the last prompt or model change.
-BLOCK_PROMPTS = {"themes": ["themes"], "movie_doc": ["themes", "reception_summary"], "premise": ["premise"]}
+BLOCK_PROMPTS = {"themes": ["themes"], "movie_doc": ["themes", "reception_summary"], "premise": ["premise"],
+                 "style": ["premise"]}
 
 
 def _prompts(blocks: dict[str, dict]) -> set[str]:
@@ -57,11 +58,28 @@ def model_versions(variant: str) -> dict[str, str]:
     return out
 
 
+def _snapshot(blocks: dict[str, dict]) -> dict[str, Any] | None:
+    """The record of a frozen premise snapshot (data/llm/<premise_file>.json) a variant reads, if any."""
+    files = {s.get("premise_file") for s in blocks.values()} - {None}
+    if len(files) > 1:
+        raise ValueError(f"blocks read different premise files: {sorted(files)}")
+    if not files:
+        return None
+    path = DATA / "llm" / Path(files.pop()).with_suffix(".json")
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"fingerprint": f"unknown ({path.name} missing)"}
+
+
 def block_prompt_fingerprints(variant: str) -> dict[str, str]:
+    """Fingerprints of the prompts behind the variant's blocks: the prompt file's now, or, for a variant that
+    reads a frozen premise snapshot (`premise_file`), the fingerprint recorded with the snapshot."""
     from ..llm import load_prompt
 
     blocks = load_config("weights")["variants"][variant]["blocks"]
-    return {pid: load_prompt(pid).fingerprint for pid in sorted(_prompts(blocks))}
+    out = {pid: load_prompt(pid).fingerprint for pid in sorted(_prompts(blocks))}
+    snap = _snapshot(blocks)
+    if snap and "premise" in out:
+        out["premise"] = snap["fingerprint"]
+    return out
 
 
 def record(run_id: str, variant: str, movie_count: int, eval_scores: dict[str, Any],

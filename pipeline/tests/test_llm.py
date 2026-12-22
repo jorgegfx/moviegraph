@@ -126,3 +126,8 @@ def test_premise_items_and_postprocess():
     assert out == "Time-loop comedy. A weatherman relives the same day. Tone: wry, warm."  # structure left out (F13)
     assert premise.postprocess({"premise": "a man waits", "kind": "drama", "tone": " ", "structure": "linear"}) \
         == "Drama. A man waits."
+    # v3: style is appended unless "none"; v2 answers (structure, no style) still work
+    assert premise.postprocess({"premise": "a thief on the run", "kind": "crime drama", "tone": "cool",
+                                "style": "Dogme 95."}) == "Crime drama. A thief on the run. Tone: cool. Style: Dogme 95."
+    assert premise.postprocess({"premise": "a man waits", "kind": "drama", "tone": "flat", "style": "None"}) \
+        == "Drama. A man waits. Tone: flat."

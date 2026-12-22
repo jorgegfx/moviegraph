@@ -8,6 +8,8 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-21 16:54–16:56 | Sample | premise v3 | llama3.1 | 50 spot-check + 100 random | [premise v3](#2026-12-21-premise-v3-style-field-spot-check-and-random-samples) |
+| 2026-12-21 14:25–16:13 | Production | premise v2 | llama3.1 | 10,000 | [premise full run](#2026-12-21-premise-full-run-production-queue) |
 | 2026-12-21 13:10–13:12 | Sample | premise v2 | llama3.1 | 50 spot-check + 100 random | [premise v2](#2026-12-21-premise-v2-spot-check-and-random-samples) |
 | 2026-12-21 09:39–09:41 | Sample | premise v1 | llama3.1 | 50 spot-check + 100 random | [premise v1](#2026-12-21-premise-v1-spot-check-and-random-samples) |
 | 2026-12-20 16:45–18:11 | Production | reception_summary v5 | llama3.1 | 8,546 | [reception_summary full run](#2026-12-20-reception_summary-full-run-production-queue) |
@@ -16,6 +18,52 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-21: premise v3 (style field), spot-check and random samples
+
+**Question:** can a `style` field (film movement or national tradition) bring back what B6 lost (Breathless, Bicycle Thieves, Metropolis, A Separation, City of God; eval-runs E11) without putting a country on every film?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt premise --spotcheck`, then `--n 100` (seed 0), from `pipeline/`. Run by Claude Code with the user's approval (option 2 of E11's follow-up) |
+| Prompt | `premise` v3, fingerprint `262333ea00e1c6fc`: `structure` replaced by `style`, the title forbidden (llm-findings.md, Appendix A) |
+| Model | As in v2 |
+| Files | `data/llm/benchmarks/premise-spotcheck-llama3.1_latest-20261221-165456.jsonl`, `premise-llama3.1_latest-20261221-165609.jsonl` |
+
+**Results** (`moviegraph bench-report`; style measures new in v3, defined in `evals/metrics/llm_outputs.py`)
+
+| Sample | Version | Films/hour | Valid | Forbidden words (outside style) | Example echo | Distinct kinds | Style named | Distinct styles | Style names a country or region | Title words in answer |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 50 spot-check | v2 | 4,258 | 50 | 7 | 6 | 96% | | | | |
+| 50 spot-check | v3 | 4,146 | 50 | 6 | 15 | 96% | 100% | 82% | 48 of 50 (27 American or Hollywood) | 5 |
+| 100 random | v2 | 5,539 | 100 | 6 | 5 | 83% | | | | |
+| 100 random | v3 | 5,159 | 100 | 5 | 7 | 83% | 98% | 87% | 95 of 100 (50 American or Hollywood) | 8 |
+
+The country counts are `style_place_share` (0.96, 0.95) and `style_american_share` (0.54, 0.50) in `premise_measures`, which match a fixed list of country, region and industry words (`STYLE_PLACE`).
+
+- **Target films:** right for Breathless ("French New Wave"), Bicycle Thieves ("Italian Neorealism"), Metropolis ("German Expressionist"), A Separation ("Iranian New Wave") and City of God ("Brazilian neorealism").
+- **"none" is ignored:** nearly every film gets a style, and most of them are a nationality with a film-history name ("American neo-noir", "Hollywood Blockbuster").
+- **Movement names applied by country:** "French New Wave" for Amélie, District 13 and The Three Musketeers; "Italian Neo-Realism" for Another Simple Favor; "Hong Kong action cinema" for The Matrix and Charlie's Angels.
+- **Title words:** the 5 and 8 hits are descriptive words ("a taxi driver", "a deadly alien", "a bicycle is stolen"), not leaks.
+- **Full run estimate:** 10,000 films at about 5,200 films/hour is about 1.9 hours. v3 changes the fingerprint, so every film is queued again.
+- **Decision (proposed, the user decides):** use v3, but embed style as its own small block rather than inside the premise line, so its weight caps the country pull (llm-findings F14).
+
+## 2026-12-21: premise full run (production queue)
+
+**Question:** does premise v2, with the structure field left out of the line, complete over the whole catalog at the benchmark's rate?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph llm-job premise --hours 2.5`, from `pipeline/`, in the user's own terminal |
+| Prompt | `premise` v2, fingerprint `8b011005502dc321`; queue fingerprint `f66a066dd094dccf` (prompt + Ollama tag) |
+| Model | `llama3.1:latest`, 4 workers, settings as in the v2 benchmark |
+| Log | `data/logs/llm-premise-20261221-142530.log` |
+| Output | `data/llm/premise.parquet` |
+
+**Results**
+- **Completion:** 10,000 of 10,000 films done, 0 failed, from 14:25 to 16:13 (1.8 hours) at 5,563 films/hour. That is the random-sample rate (5,539).
+- **Format:** no line contains "Told as", so the new `postprocess` is in effect. Examples: Heat, "Crime drama, heist thriller. A professional thief and a dedicated cop engage in a cat-and-mouse game. Tone: tense, nuanced, melancholy."; Arrival, "Sci-fi, philosophical drama. Humans communicate with aliens, altering their perception of time. Tone: thoughtful, introspective, existential."
+- **Use:** variants B5 and B6 were scored on this output (eval-runs E10).
 
 ## 2026-12-21: premise v2, spot-check and random samples
 

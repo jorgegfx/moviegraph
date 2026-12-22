@@ -109,3 +109,22 @@ def test_movie_document_puts_premise_first():
     doc = document({"title": "X", "year": 1993, "plot": "Y"}, {}, None, None, title=False, year=False,
                    premise="Time-loop comedy. A man relives a day.")
     assert doc == "Time-loop comedy. A man relives a day.\nPlot: Y"
+
+
+def test_premise_v3_style_is_split_into_its_own_block(tmp_path, monkeypatch):
+    import polars as pl
+
+    from moviegraph.features import blocks
+
+    assert blocks.split_style("Crime drama. A thief runs. Tone: cool. Style: French New Wave.") == \
+        ("Crime drama. A thief runs. Tone: cool.", "French New Wave")
+    assert blocks.split_style("Drama. A man waits. Tone: flat.") == ("Drama. A man waits. Tone: flat.", None)
+    pl.DataFrame({"qid": ["Q1", "Q2"], "premise": ["Drama. A. Tone: b. Style: Dogme 95.", "Drama. B. Tone: c."]}) \
+        .write_parquet(tmp_path / "premise-x.parquet")
+    monkeypatch.setattr(blocks, "LLM", tmp_path)
+    seen = []
+    monkeypatch.setattr(blocks, "embed", lambda texts, key: seen.append(texts) or np.ones((len(texts), 2)))
+    films = pl.DataFrame({"qid": ["Q1", "Q2", "Q3"]})
+    assert blocks.style_block(films, "bge_small", "premise-x.parquet")["qid"].to_list() == ["Q1"]
+    assert blocks.premise_block(films, "bge_small", "premise-x.parquet")["qid"].to_list() == ["Q1", "Q2"]
+    assert seen == [["Dogme 95"], ["Drama. A. Tone: b.", "Drama. B. Tone: c."]]

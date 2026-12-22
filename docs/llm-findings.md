@@ -232,6 +232,38 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
   - `structure` is left out of the joined line (`jobs/premise.py` `postprocess`). The prompt stays at v2, and the field is still asked for, but its answers aren't stored.
   - The nationality words are accepted as a known limitation (T11), to be checked in B5 and B6 through `same_country_share`.
   - Shared tone words ("tense, bleak") may pull dark thrillers together. Watch for that in the spot-check.
+- **Update 2026-12-21:** the full run finished: 10,000 of 10,000 films, 0 failed, 5,563 films/hour (benchmarks.md, "premise full run"). Scored in B5 and B6 (eval-runs E10): same-country share fell slightly (87.6% → 85.1–85.2%), so T11's nationality words show no measurable pull.
+
+### F14. Premise v3: style names the right movement for the films that lost it, but nearly every film gets a style, most of them a nationality
+
+- **Status:** provisional. One run each on the 50 spot-check films and 100 random films (benchmarks.md, "premise v3").
+- **Evidence:** 150 of 150 answers are valid, none hit the token limit, at 4,146 and 5,159 films/hour.
+  - **Right for the target films:**
+    - Breathless: "French New Wave".
+    - Bicycle Thieves: "Italian Neorealism".
+    - Metropolis: "German Expressionist".
+    - A Separation: "Iranian New Wave".
+    - City of God: "Brazilian neorealism".
+    - Also The Good, the Bad and the Ugly ("Italian Neo-Western"), Double Indemnity ("American film noir"), Spirited Away and Akira (anime), Parasite ("Korean New Wave").
+  - **"none" is ignored:**
+    - The style is named for 50 of 50 spot-check films and 98 of 100 random ones.
+    - 48 of 50 and 95 of 100 styles name a country or region. 27 and 50 say "American" or "Hollywood": "American neo-noir", "American independent cinema", "Hollywood Blockbuster".
+  - **Movement names applied by country alone:**
+    - "French New Wave" for Amélie, District 13, The Voyeurs and The Three Musketeers: D'Artagnan.
+    - "Italian Neo-Realism" for Another Simple Favor and Solo Mio.
+    - "Hong Kong action cinema" for The Matrix and Charlie's Angels.
+    - "American New Wave" for Baby Driver and Trumbo.
+    - City Lights gets "French silent cinema".
+  - **Measures unchanged from v2:** forbidden words outside style 6 of 50 and 5 of 100; `kind` 96% and 83% distinct.
+  - **The title rule:** `title_in_answer` flags 5 and 8 answers, but they are words that describe the premise, not leaks ("a taxi driver", "a deadly alien", "samurai", "a bicycle is stolen", "a money train").
+  - **Example echo:** style copies its example once ("British kitchen-sink realism" for Queen and Country, plausibly right). The 15 echoes on the spot-check are the v2 tone pairs again ("tense … bleak").
+- **Reading:**
+  - As with "linear" in v2 (F13) and the skip rule in F7, this 8B model fills every field. The instruction to say "none" for most films has no effect.
+  - The style field works where a movement exists, and otherwise turns into a country label with a film-history name.
+  - Embedded in the premise line for every film, it would put back the country identity the user asked to remove (E9). Same-country share is already 85% in B6, against 54% for random pairs.
+- **Implication (proposed, the user decides):**
+  - Keep v3, but give style its own small block instead of putting it in the premise line, so its weight caps its pull. Then measure the same-country share and check the target films in the spot-check.
+  - A prompt-only fix (v4 pushing "none" harder) is unlikely to work, given F7, F13 and this run.
 
 ## Threats to validity
 
@@ -259,7 +291,7 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 | Q5 | Does the reception summary help the movie-document embedding? | Variant B with and without the "Critics:" line | 3 |
 | Q6 | Do the proxies agree with people? (T3) | Human labels on the 100 v5 summaries; correlation with each proxy | 5 |
 | Q7 | How faithful are the summaries, as an LLM judge sees them? | `judge_reason`-style judge for summaries, calibrated on Q6's labels | 5 |
-| Q8 | Does an LLM premise line (kind, premise, tone, structure) fix the lists that miss premise and tone? (eval-runs E9) | `premise` job; B5 (premise first in the document) and B6 (premise as its own block) against B3; spot-check | 3 |
+| Q8 | Does an LLM premise line (kind, premise, tone, structure) fix the lists that miss premise and tone? (eval-runs E9) | `premise` job; B5 (premise first in the document) and B6 (premise as its own block) against B3; spot-check | 3; partly answered 2026-12-21 (eval-runs E10): by eye yes for Arrival, Pulp Fiction, Mad Max, Groundhog Day; co-rating falls against B3; the user's spot-check decides. Answered for B6 2026-12-21 (E11): yes, about 34 of 47 lists right, the best so far, at the cost of film movement and origin |
 
 ## Appendix A: prompt versions
 
@@ -291,12 +323,13 @@ Below is the Reception section of the Wikipedia article for the film {{ title }}
 
 v2–v4 were never committed to git; this table is their only record. v5 is in `pipeline/src/moviegraph/llm/prompts/reception_summary.md`.
 
-**premise** (added 2026-12-21; v1 benchmarked, F12; v2 benchmarked, F13). Header: `model: premise_model` (llama3.1:latest), temperature 0.1, `max_tokens` 120, inputs `title`, `plot` (cut to 800 words), `critics` (the reception summary, or "(no critics' summary)"); JSON output with `premise`, `kind`, `tone`, `structure`. Postprocess joined them as "<Kind>. <Premise>. Tone: <tone>. Told as: <structure>." in both benchmarks. From the v2 full run on, it joins only "<Kind>. <Premise>. Tone: <tone>." (F13), with no prompt change.
+**premise** (added 2026-12-21; v1 benchmarked, F12; v2 benchmarked and run in full, F13; v3 benchmarked, F14). Header: `model: premise_model` (llama3.1:latest), temperature 0.1, `max_tokens` 120, inputs `title`, `plot` (cut to 800 words), `critics` (the reception summary, or "(no critics' summary)"); JSON output with `premise`, `kind`, `tone`, `structure`. Postprocess joined them as "<Kind>. <Premise>. Tone: <tone>. Told as: <structure>." in both benchmarks. From the v2 full run on, it joins only "<Kind>. <Premise>. Tone: <tone>." (F13), with no prompt change.
 
 | Version | Fingerprint | Text |
 | --- | --- | --- |
 | v1 | `7ee725b57d6fcee1` | Read the plot of the film {{ title }}, and what critics said about it. / Plot: {{ plot }} / Critics: {{ critics }} / Describe the film so it can be matched with films that share its premise, kind, tone and structure. / - premise: the core situation or hook in one sentence of at most 20 words, such as "a man relives the same day until he changes". / - kind: 2 to 5 words naming the specific kind of film, such as "time-loop comedy", "first-contact sci-fi", "heist thriller". / - tone: 2 to 4 adjectives, such as "melancholy, slow-burn, cerebral". / - structure: 1 to 4 words on how the story is told, such as "linear", "nonlinear ensemble", "frame story". / Do not name characters, actors, directors, places, countries, nationalities, ethnicities or years. / Answer with JSON only: {"premise": "...", "kind": "...", "tone": "...", "structure": "..."} |
 | v2 | `8b011005502dc321` | As v1, with new examples and rules: premise "a retired thief agrees to one last job"; kind "heist thriller", "survival drama", "body-swap comedy"; tone "tense, wry, bleak"; structure: "linear" if the story is told in order; use another term only when it clearly applies: "nonlinear" (scenes shown out of chronological order), "frame story", "parallel storylines", "anthology", "real time". / Do not name characters, actors, directors, places, countries, nationalities, ethnicities, wars or years: write "a soldier", not "a German soldier". |
+| v3 | `262333ea00e1c6fc` | As v2, but `structure` is replaced by `style`, and the intro reads "…share its premise, kind, tone and style". / - style: the film movement, school or national film tradition the film clearly belongs to, in 2 to 5 words, such as "Dogme 95", "British kitchen-sink realism", "Hong Kong wuxia". Write "none" if it belongs to no distinct movement or tradition; most mainstream films belong to none. / In premise, kind and tone, do not name characters, actors, directors, places, countries, nationalities, ethnicities, wars or years: write "a soldier", not "a German soldier". Only style may name a country or a period, and only as part of a film tradition. / Never use the film's title or words from it. / Answer with JSON only: {"premise": "...", "kind": "...", "tone": "...", "style": "..."}. Postprocess: "<Kind>. <Premise>. Tone: <tone>. Style: <style>.", with no Style part when the answer is "none". Style examples chosen to describe no spot-check film (T9). |
 
 The examples in v1 name Groundhog Day's premise and Arrival's kind, two of the spot-check titles it is meant to fix. If those two improve most, part of it may be the examples rather than the method (threat T9). The v1 benchmark confirmed it (F12), so v1 was never used for a full run.
 
@@ -321,5 +354,7 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `premise-llama3.1_latest-20261221-094102.jsonl` | premise v1 (100 random, seed 0) | llama3.1 | F12 |
 | `premise-spotcheck-llama3.1_latest-20261221-131109.jsonl` | premise v2 (50 spot-check films) | llama3.1 | F13 |
 | `premise-llama3.1_latest-20261221-131221.jsonl` | premise v2 (100 random, seed 0) | llama3.1 | F13 |
+| `premise-spotcheck-llama3.1_latest-20261221-165456.jsonl` | premise v3 (50 spot-check films) | llama3.1 | F14 |
+| `premise-llama3.1_latest-20261221-165609.jsonl` | premise v3 (100 random, seed 0) | llama3.1 | F14 |
 
-Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md); F11 rests on eval-runs E5, E8 and E9.
+Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; `data/llm/premise.parquet` (F13, Q8), from queue fingerprint `f66a066dd094dccf`, log `data/logs/llm-premise-20261221-142530.log`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md); F11 rests on eval-runs E5, E8 and E9.

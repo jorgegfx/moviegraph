@@ -24,6 +24,9 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261221-163026-llm_embedding_premise_block` | B6 | ingest v4 | Same as below; rerun only to rebuild the spot-check's director row from the catalog (E11). Scores identical | 3.630 | 0.946 | 1.000 | 7,108 | |
+| `20261221-162216-llm_embedding_premise_block` | B6 | ingest v4 | B3 with the premise line as its own block (movie_doc 0.65, premise 0.30, era 0.05; weights v7, premise v2) | 3.630 | 0.946 | 1.000 | 7,108 | |
+| `20261221-162155-llm_embedding_premise` | B5 | ingest v4 | B3 with the premise line first in the document (weights v7, premise v2) | 3.533 | 0.929 | 1.000 | 7,110 | |
 | `20261221-093145-llm_embedding_nocast` | B4 | ingest v4 | B2 without cast names in the document (weights v6) | 3.260 | 0.936 | 1.000 | 7,110 | |
 | `20261221-093047-llm_embedding_noyear_era` | B3 | ingest v4 | B2 plus a separate era block 0.05 | 3.676 | 0.942 | 1.000 | 7,110 | |
 | `20261221-093024-llm_embedding_noyear` | B2 | ingest v4 | B without title, cap 2, and no year in the document | 3.477 | 0.942 | 1.000 | 7,110 | |
@@ -364,6 +367,99 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
   - B3 (no title, no year, era 0.05, cap 2) is the new base, pending the premise experiment.
   - A `premise` LLM job (kind, premise, tone, structure; no names, places, nationalities or years) is built and not yet run (llm-findings Q8). Variants B5 (premise line first in the document) and B6 (premise as its own block, 0.30) are in `weights.yaml` v7.
 - **Open for the user:** should the gate's co-rating check move to the year-matched score? The 3× threshold was set for the plain score; year-matched values are about half as large, so the threshold would need resetting too. That is a spec change.
+
+### E10. The premise line fixes several premise misses by eye, but lowers co-rating against B3
+
+- **Runs:** B5 `20261221-162155-llm_embedding_premise` and B6 `20261221-162216-llm_embedding_premise_block`. Both are built on the premise v2 full run (llm-findings F13, `data/llm/premise.parquet`, 10,000 of 10,000 films) and scored against B3.
+- **Evidence: measures** (`co-rating-ci`, seeds 0–19, 1,000 bootstrap resamples; files `data/evals/co_rating_uncertainty-20261221-162226.json` and `co_rating_uncertainty-year_matched-20261221-162231.json`):
+
+    | Variant | Co-rating | minus B3 (paired 95%) | Year-matched | minus B3 (paired 95%) | Genre coherence | Same director | Same year | Same country |
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+    | B3 (base) | 3.676 | | 1.730 | | 0.942 | 3.5% | 3.2% | 87.6% |
+    | B5 (premise in document) | 3.533 | −0.144 (−0.243 to −0.044) | 1.637 | −0.095 (−0.130 to −0.060) | 0.929 | 2.6% | 3.2% | 85.1% |
+    | B6 (premise block 0.30) | 3.630 | −0.048 (−0.145 to +0.056) | 1.680 | −0.050 (−0.087 to −0.013) | 0.946 | 2.6% | 3.3% | 85.2% |
+    | B no title, cap 2 | 4.177 | +0.499 (+0.405 to +0.599) | 1.945 | +0.214 (+0.181 to +0.249) | 0.918 | 3.7% | | |
+
+  - Random same-country share is 53.9%, and random same-year share 2.25%.
+  - Top-10 overlap with B3: B5 3.5 of 10, B6 4.7 of 10.
+- **Evidence: by eye** (Claude, ten titles the user flagged in E9, top 10 of each):
+  - **Better in both:**
+    - Arrival: Contact and Close Encounters in both; B6 adds 2001 and 2010. B3 had Sphere, The Cloverfield Paradox and Extinction.
+    - Pulp Fiction: B5 Reservoir Dogs; B6 True Romance and Natural Born Killers. B3 had generic crime.
+    - Mad Max: Fury Road: The Book of Eli, Reign of Fire, Doomsday, The Postman, against B3's Divergent and War of the Worlds.
+    - Groundhog Day: B5 Palm Springs, 50 First Dates, About Time, Kate & Leopold, Hot Tub Time Machine, all time-bending romantic comedies; B6 is milder.
+  - **Shifted, not clearly fixed:**
+    - Eternal Sunshine moves to memory-loss romances (The Vow, The Notebook, Wander Darkly). That matches the premise, but the sci-fi and the strange tone are still missing.
+    - Everything Everywhere in B5 moves from Asian-American family films to multiverse superhero films (Quantumania, Doctor Strange in the Multiverse of Madness). The premise matches, the tone doesn't.
+  - **Unchanged:** A Separation (Iranian and Indian family dramas) and Amélie (French romances). The country pull is not from the premise line.
+  - **The Godfather:** B6 is the best of the three (Goodfellas, A Bronx Tale, The Irishman).
+- **Reading:**
+  - By eye, the premise line does what it was built for on the titles that lacked premise.
+  - Co-rating disagrees: both variants lose to B3, B5 clearly, B6 only on the year-matched score.
+  - The loss is not the year (same-year share is unchanged) and not country (same-country share falls slightly, so T11's nationality words show no measurable pull).
+  - One plausible cause, untested: premise neighbours cross audiences. Contact and Close Encounters are rated by different MovieLens users than Arrival, and recent films are missing from MovieLens 25M altogether.
+  - This is the second time co-rating and the user's eye disagree (B no title beat B3 on co-rating, but B3 fixed the year pull by eye). So the choice between B3, B5 and B6 rests on the user's spot-check.
+- **Decision:** pending the user's spot-check. Claude would review B6 first: it costs less co-rating, keeps more of B3's lists, has the best genre coherence of the three, and gets most of B5's gains on these titles.
+
+### E11. The user's spot-check of B6: about 34 of 47 right, the best so far; the premise costs film movement and origin
+
+- **Evidence: the user's review** of `20261221-162216-llm_embedding_premise_block/spotcheck.md`, 2026-12-21. About 34 of 47 lists are right, against about 28 for B without title (capped) and about 17 for C.
+  - **Fixed by the premise block:**
+    - Groundhog Day: Palm Springs #1, the first time-loop match.
+    - Everything Everywhere: multiverse films appear.
+    - 2001: Solaris and Forbidden Planet.
+    - Die Hard: Skyscraper and Passenger 57, matches by premise.
+    - Alien: Life, Event Horizon and Virus.
+    - The Shining: 1408 and The Haunting.
+    - Taxi Driver: Drive, Nightcrawler and Collateral.
+    - Double Indemnity: The Blue Dahlia, Gilda, Out of the Past and Body Heat.
+    - Lawrence of Arabia: El Cid and Ben-Hur.
+    - Pulp Fiction: True Romance (a Tarantino script). No Country gets The Counselor (a McCarthy script).
+    - Arrival and Eternal Sunshine are partly fixed.
+    - No single-year lists are left, and the single bad picks are gone (Barbie, Gladiator II, Friday).
+  - **Worse or still wrong:** film movement, origin and style are lost.
+    - Breathless now gets I Stand Alone, The Iceman and Carlito's Way; The 400 Blows and Contempt dropped out.
+    - City of God gets US hood films.
+    - A Separation gets Indian films after two Iranian picks.
+    - Bicycle Thieves gets Italian films, but no neorealism.
+    - Metropolis gets 1960s–70s dystopias and no silent films.
+    - Amélie matches on setting, not whimsy.
+  - **Smaller issues:**
+    - Star Wars still lists the Ewok films.
+    - Jaws gets only modern shark films.
+    - City Lights gets Punch-Drunk Love.
+    - Rear Window drifts to erotic thrillers.
+    - Silence of the Lambs gets Gothika and Regression, with no Se7en or Zodiac.
+  - **The user's claims, as reported:** the title leak came back (Metropolis (2001) under Metropolis, Little Amélie #1 under Amélie), and the director row disappeared for Breathless, The Godfather, The Shining and Alien.
+- **Evidence: Claude's checks of those claims** (repo data, 2026-12-21):
+  - **The title leak is not new and not from the premise line.**
+    - Neither film's premise line contains a title, and B6's document has no title line.
+    - The leak runs through the plot: "Amélie" appears 20 times in Amélie's document, because it's the heroine's name, and "Metropolis" is the city's name.
+    - Little Amélie was already #4 in B without title and #2 in B3; Metropolis (2001) was #20 and #9. The premise block moved both up: B6 has them at #1 and #4.
+    - A prompt rule against title words therefore cannot fix it.
+  - **The director row was a report bug, now fixed.**
+    - The spot-check listed only same-director films among the 50 candidates. The Godfather, The Shining and Alien had no row in B without title either: none of Coppola's 15, Kubrick's 12 or Scott's 29 other films was among the candidates.
+    - Breathless lost its row because Contempt fell from #3 to outside the top 50.
+    - The report now builds the row from the catalog, ranked by score (`similarity/knn.py` `director_row`), as the spec decided on 2026-12-21. Series members are left out. 48 of 50 spot-check titles now have a row, against 28 before.
+    - Breathless gets Contempt and Alphaville; The Godfather, Rumble Fish and The Conversation; The Shining, Lolita and Eyes Wide Shut. New report: `20261221-163026-llm_embedding_premise_block/spotcheck.md`.
+  - **Se7en and Zodiac are in the catalog and have premise lines,** but under Silence of the Lambs they score 0.767 and 0.737, below #50 (0.781). Manhunter (0.827) is left out because it is in the same series (Hannibal Lecter).
+  - **The documents carry no movement or origin signal.**
+    - Breathless's genres are "drama, crime"; A Separation's is "drama"; Bicycle Thieves' "drama, art".
+    - Country is not in the movie document at all.
+    - Metropolis has "silent" among its genres, and still gets no silent neighbours.
+  - **The catalog limits what any fix can do.**
+    - Iran: 7 films (A Separation, The Seed of the Sacred Fig, It Was Just an Accident, Taste of Cherry, Close-Up, Turtles Can Fly, F for Fake).
+    - Brazil: 13 films (Elite Squad, Black Orpheus among them).
+    - Italy 1943–55: 5 films (La Strada, but no Rome, Open City or Umberto D.).
+    - Silent era: 20 films, including Nosferatu and The Cabinet of Dr. Caligari, so a Metropolis fix is possible.
+- **The user's proposed next fixes:**
+  1. A style and origin line in the premise output, such as "French New Wave" or "Iranian domestic drama".
+  2. A prompt rule against title words. Not useful: see above.
+  3. Blending with the no-title run.
+  4. Base the director row on the director alone (done, as above), and catch spin-offs in series grouping.
+  - The user would rerun the spot-check after fix 1.
+- **Tension to note:** premise v2 forbids nationalities because the user found that country and ethnicity identity outweighed genre (E9). Fix 1 asks for origin back, as film style ("Iranian domestic drama"), not identity. A v3 prompt has to draw that line.
+- **Decision:** B6 is the best variant so far by the user's review. Next fix pending the user's choice.
 
 ## Record-keeping gaps (found 2026-12-20, fixed for future runs)
 

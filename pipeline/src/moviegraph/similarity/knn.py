@@ -7,8 +7,8 @@ parent series, P155/P156) are excluded.
 
 `same_director` marks candidates that share a director with the movie. With `similars.director_cap: N`, only the
 first N of them keep their place; the rest move, in order, behind every other candidate, so the top 20 holds at
-most N films by the same director and the site shows the rest in a "More from this director" row (spec,
-decision 2026-12-21). The site applies the same cap after re-weighting. A variant can override any `similars`
+most N films by the same director. The site's "More from this director" row is built from the catalog, not from
+these candidates (`director_row`; spec, decision 2026-12-21). The site applies the same cap after re-weighting. A variant can override any `similars`
 setting under `variants.<variant>.similars`.
 """
 
@@ -73,6 +73,30 @@ def cap_same_director(df: pl.DataFrame, cap: int) -> pl.DataFrame:
             .drop("_over"))
 
 
+def director_row(c: Combined, films: pl.DataFrame, series: list[str | None], qid: str, n: int = 5) -> list[tuple[str, float]]:
+    """The "More from this director" row: catalog films sharing a director with `qid`, ranked by combined score.
+
+    Built from the catalog, not from the 50 candidates (spec, decision 2026-12-21), so a director's films show even
+    when the similarity alone ranks them below 50. The film itself and its series group (shown in "Same series")
+    are left out. Returns (qid, score) pairs, best first.
+    """
+    i = c.qids.index(qid)
+    dirs = films["director_qids"].to_list()
+    mine = set(dirs[i] or [])
+    if not mine:
+        return []
+    out = [(j, float(c.vectors[i] @ c.vectors[j])) for j in range(len(c.qids))
+           if j != i and mine & set(dirs[j] or []) and not (series[i] and series[j] == series[i])]
+    return [(c.qids[j], s) for j, s in sorted(out, key=lambda x: -x[1])[:n]]
+
+
+def series_groups(films: pl.DataFrame, sim_cfg: dict) -> list[str | None]:
+    if not sim_cfg.get("exclude_same_series", True):
+        return [None] * films.height
+    info = pl.read_parquet(RAW / "series.parquet") if (RAW / "series.parquet").exists() else None
+    return groups(films, info, set(sim_cfg.get("series_ignore") or {}))
+
+
 def settings(cfg: dict, variant: str) -> dict:
     return {**cfg["similars"], **(cfg["variants"][variant].get("similars") or {})}
 
@@ -83,14 +107,11 @@ def run(variant: str | None = None) -> pl.DataFrame:
     sim_cfg = settings(cfg, variant)
     films = pl.read_parquet(CATALOG / "films.parquet")
     c = combine_run(variant)
-    if sim_cfg.get("exclude_same_series", True):
-        info = pl.read_parquet(RAW / "series.parquet") if (RAW / "series.parquet").exists() else None
-        series = groups(films, info, set(sim_cfg.get("series_ignore") or {}))
+    series = series_groups(films, sim_cfg)
+    if any(series):
         sizes = pl.Series(series).drop_nulls().value_counts(sort=True)
         log.info("series groups: %d films in %d groups; largest %s", sizes["count"].sum(), sizes.height,
                  sizes["count"].head(5).to_list())
-    else:
-        series = [None] * films.height
     df = mark_same_director(top_k(c, series, sim_cfg["candidates"]), films)
     if sim_cfg.get("director_cap") is not None:
         df = cap_same_director(df, sim_cfg["director_cap"])

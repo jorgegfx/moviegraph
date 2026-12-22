@@ -1,10 +1,12 @@
-"""Builds queue items for the 'premise' job: premise, kind, tone and structure per film (prompt
+"""Builds queue items for the 'premise' job: premise, kind, tone and (v3) style per film (prompt
 llm/prompts/premise.md), from the plot and the reception summary.
 
 Added 2026-12-21 after the user's spot-check of the movie-document variant (eval-runs E9): the embedding missed
 premise and tone (time loops, memory erasure, nonlinear crime, slow-burn sci-fi). The prompt forbids names,
 places, nationalities and years, which also carried country and era into the lists; the model still writes some
-nationality and war words (known limitation, llm-findings F13).
+nationality and war words (known limitation, llm-findings F13). v3 (2026-12-21, eval-runs E11) adds `style`, the
+film movement or national tradition, the one field allowed to name a country or period, because B6 lost
+movement and origin (Breathless, Bicycle Thieves, Metropolis, A Separation).
 Results go to data/llm/premise.parquet (qid, premise text), which features/movie_docs.py and the `premise`
 block read.
 """
@@ -39,18 +41,26 @@ def _clean(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip().rstrip(".").strip()
 
 
-def postprocess(data: dict[str, Any]) -> str:
-    """One text line: "<Kind>. <Premise>. Tone: <tone>." (embedded, and put in the document).
+NO_STYLE = {"none", "n/a", "no", ""}
 
-    `structure` is asked for but left out of the line: in the v2 benchmark about 12 of the 20 spot-check answers
-    other than "linear" were wrong (llm-findings F13), so it would add noise to the embedding. The queue stores
-    only this line, so the structure answers are not kept.
+
+def postprocess(data: dict[str, Any]) -> str:
+    """One text line: "<Kind>. <Premise>. Tone: <tone>. Style: <style>." (embedded, and put in the document).
+
+    Tone is left out when empty, style when the model says "none" (v3: most mainstream films). v2 also asked for
+    `structure`, which was never kept: in its benchmark about 12 of the 20 spot-check answers other than "linear"
+    were wrong (llm-findings F13); v3 no longer asks for it.
     """
     kind, premise, tone = (_clean(data[k]) for k in ("kind", "premise", "tone"))
+    style = _clean(data.get("style", ""))
     if not (kind and premise):
         raise ValueError("empty premise or kind")
     line = f"{kind[:1].upper()}{kind[1:]}. {premise[:1].upper()}{premise[1:]}."
-    return f"{line} Tone: {tone.lower()}." if tone else line
+    if tone:
+        line += f" Tone: {tone.lower()}."
+    if style.lower() not in NO_STYLE:
+        line += f" Style: {style}."
+    return line
 
 
 def export(rows: list[tuple[str, Any]]) -> pl.DataFrame:

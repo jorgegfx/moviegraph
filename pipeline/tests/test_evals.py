@@ -162,3 +162,36 @@ def test_premise_measures():
     out = m.premise_measures(rows)
     assert out["valid"] == 2 and out["nonlinear_share"] == 0.5 and out["linear_share"] == 0.5
     assert out["forbidden_words"] == 1 and out["example_echo"] == 2 and out["distinct_kind_share"] == 1.0
+    assert "style_named_share" not in out
+
+
+def test_premise_measures_v3_style():
+    from evals.metrics import llm_outputs as m
+
+    rows = [
+        {"ok": True, "title": "Breathless", "raw": '{"premise": "A thief runs.", "kind": "crime drama",'
+                                                   ' "tone": "cool", "style": "French New Wave"}'},
+        {"ok": True, "title": "Metropolis", "raw": '{"premise": "Workers revolt in Metropolis.", "kind": "sci-fi",'
+                                                   ' "tone": "grand", "style": "Dogme 95"}'},
+        {"ok": True, "title": "Heat", "raw": '{"premise": "A cop hunts a thief.", "kind": "heist thriller",'
+                                             ' "tone": "tense", "style": "none"}'},
+    ]
+    out = m.premise_measures(rows)
+    assert "nonlinear_share" not in out and out["forbidden_words"] == 0  # "French" in style is allowed
+    assert out["style_named_share"] == 0.67 and out["distinct_style_share"] == 1.0
+    assert out["style_example_echo"] == 1 and out["title_in_answer"] == 1
+    assert out["style_place_share"] == 0.33 and out["style_american_share"] == 0.0
+
+
+def test_run_record_uses_the_premise_snapshot_fingerprint(tmp_path, monkeypatch):
+    import json
+
+    from moviegraph.publish import run_registry
+
+    (tmp_path / "llm").mkdir()
+    (tmp_path / "llm" / "premise-v2.json").write_text(json.dumps({"fingerprint": "8b011005502dc321"}))
+    monkeypatch.setattr(run_registry, "DATA", tmp_path)
+    blocks = {"movie_doc": {}, "premise": {"premise_file": "premise-v2.parquet"}}
+    assert run_registry._snapshot(blocks) == {"fingerprint": "8b011005502dc321"}
+    assert run_registry._snapshot({"movie_doc": {}}) is None
+    assert "missing" in run_registry._snapshot({"premise": {"premise_file": "premise-v9.parquet"}})["fingerprint"]

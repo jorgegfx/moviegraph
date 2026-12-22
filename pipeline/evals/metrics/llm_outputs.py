@@ -26,6 +26,12 @@ Premise (JSON output, read from the raw answer):
 - example_echo: answers repeating a prompt version's own examples: its premise sentence, or two or more of its
   tone adjectives (v1: EXAMPLE_PREMISE, EXAMPLE_TONE; v2: EXAMPLE_PREMISE_V2, EXAMPLE_TONE_V2).
 - distinct_kind_share: distinct `kind` values (lowercased) per answer; premise_words: mean words of `premise`.
+- v3 only (`style`): style_named_share, answers whose style is not "none"; distinct_style_share, distinct named
+  styles per named style; style_example_echo, styles equal to an example (EXAMPLE_STYLE_V3); title_in_answer,
+  answers whose premise, kind or tone uses a title word of 5+ letters; style_place_share, answers whose style names a
+  country, region or industry (STYLE_PLACE); style_american_share, those saying American or Hollywood; top_styles,
+  the five most common.
+  forbidden_words leaves `style` out, since v3 allows countries and periods there.
 """
 
 from __future__ import annotations
@@ -58,7 +64,12 @@ FORBIDDEN = re.compile(
 EXAMPLE_PREMISE = "relives the same day until he changes"  # premise v1's examples; v2's are below
 EXAMPLE_TONE = ("melancholy", "slow-burn", "cerebral")
 EXAMPLE_PREMISE_V2 = "agrees to one last job"
-EXAMPLE_TONE_V2 = ("tense", "wry", "bleak")
+EXAMPLE_TONE_V2 = ("tense", "wry", "bleak")  # kept in v3
+EXAMPLE_STYLE_V3 = ("dogme 95", "british kitchen-sink realism", "hong kong wuxia")
+STYLE_PLACE = re.compile(  # country, region or industry words in a v3 style answer
+    r"\b(American|Hollywood|British|English|French|Italian|German|Japanese|Korean|Indian|Bollywood|Telugu|Tamil|"
+    r"Hong Kong|Chinese|Iranian|Brazilian|Spanish|Mexican|Australian|Soviet|Russian|European|Latin American)\b",
+    re.IGNORECASE)
 
 
 def load_run(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -119,17 +130,35 @@ def premise_measures(rows: list[dict[str, Any]]) -> dict[str, Any]:
         except (AttributeError, json.JSONDecodeError):
             continue
     n = max(len(ok), 1)
-    structure = [d.get("structure", "").lower() for d in ok]
+    out: dict[str, Any] = {"items": len(rows), "valid": len(ok)}
+    if any("structure" in d for d in ok):  # v1, v2
+        structure = [d.get("structure", "").lower() for d in ok]
+        out["nonlinear_share"] = round(sum(bool(re.search(r"non-?linear", s)) for s in structure) / n, 2)
+        out["linear_share"] = round(sum(bool(re.search(r"(?<!non)(?<!non-)\blinear", s)) for s in structure) / n, 2)
+    # v3 allows countries and periods in `style` only, so style is not searched for forbidden words
     text = [" ".join(str(d.get(k, "")) for k in ("premise", "kind", "tone", "structure")) for d in ok]
-    return {
-        "items": len(rows), "valid": len(ok),
-        "nonlinear_share": round(sum(bool(re.search(r"non-?linear", s)) for s in structure) / n, 2),
-        "linear_share": round(sum(bool(re.search(r"(?<!non)(?<!non-)\blinear", s)) for s in structure) / n, 2),
-        "forbidden_words": sum(bool(FORBIDDEN.search(t)) for t in text),
-        "example_echo": sum(any(p in d.get("premise", "").lower()
-                                or sum(w in d.get("tone", "").lower() for w in t) >= 2
-                                for p, t in [(EXAMPLE_PREMISE, EXAMPLE_TONE), (EXAMPLE_PREMISE_V2, EXAMPLE_TONE_V2)])
-                            for d in ok),
-        "distinct_kind_share": round(len({d.get("kind", "").lower().strip() for d in ok}) / n, 2),
-        "premise_words": round(sum(len(d.get("premise", "").split()) for d in ok) / n, 1),
-    }
+    out["forbidden_words"] = sum(bool(FORBIDDEN.search(t)) for t in text)
+    out["example_echo"] = sum(any(p in d.get("premise", "").lower()
+                                  or sum(w in d.get("tone", "").lower() for w in t) >= 2
+                                  for p, t in [(EXAMPLE_PREMISE, EXAMPLE_TONE), (EXAMPLE_PREMISE_V2, EXAMPLE_TONE_V2)])
+                              for d in ok)
+    out["distinct_kind_share"] = round(len({d.get("kind", "").lower().strip() for d in ok}) / n, 2)
+    out["premise_words"] = round(sum(len(d.get("premise", "").split()) for d in ok) / n, 1)
+    if any("style" in d for d in ok):  # v3
+        styles = [d.get("style", "").strip().rstrip(".").lower() for d in ok]
+        named = [s for s in styles if s not in ("none", "n/a", "no", "")]
+        out["style_named_share"] = round(len(named) / n, 2)
+        out["distinct_style_share"] = round(len(set(named)) / max(len(named), 1), 2)
+        out["style_example_echo"] = sum(s in EXAMPLE_STYLE_V3 for s in named)
+        out["style_place_share"] = round(sum(bool(STYLE_PLACE.search(s)) for s in named) / n, 2)
+        out["style_american_share"] = round(sum(bool(re.search(r"american|hollywood", s)) for s in named) / n, 2)
+        out["title_in_answer"] = sum(_title_words_in(r, d) for r, d in zip([r for r in rows if r.get("ok")], ok))
+        out["top_styles"] = ", ".join(f"{s} ({c})" for s, c in Counter(named).most_common(5))
+    return out
+
+
+def _title_words_in(row: dict[str, Any], d: dict[str, Any]) -> bool:
+    """Whether premise, kind or tone uses a title word of 5+ letters (v3 forbids the title)."""
+    words = {w.lower() for w in re.findall(r"[^\W\d_]{5,}", row.get("title", ""))}
+    text = " ".join(str(d.get(k, "")) for k in ("premise", "kind", "tone")).lower()
+    return any(re.search(rf"\b{re.escape(w)}\b", text) for w in words)
