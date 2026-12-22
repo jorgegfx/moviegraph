@@ -25,6 +25,7 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261221-210244-llm_embedding_style` | B7 | ingest v4 | Premise and style blocks read the frozen snapshot `premise-v3.parquet` (weights v11), since the prompt file is now v4. Similars identical to before (500,000 rows, same order, score difference 0.0; B7a too); run record has the v3 fingerprint `262333ea00e1c6fc` | 3.883 | 0.945 | 1.000 | 7,110 | |
 | `20261221-204012-llm_embedding_style` | B7 | ingest v4 | `similars.director_ignore` for Sin City/Tarantino and Greatest Story/Lean (weights v10, E13). Pulp Fiction → Sin City (#1) no longer flagged same-director; scores identical | 3.883 | 0.945 | 1.000 | 7,110 | |
 | `20261221-200717-llm_embedding_style` | B7 | ingest v4 | Same as B7 below; rerun only to rebuild the spot-check's director row without the main list's films (E13). Scores identical | 3.883 | 0.945 | 1.000 | 7,110 | |
 | `20261221-200005-llm_embedding_premise_v3` | B7a (ablation) | ingest v4 | B6's weights on premise v3, style cut off and not embedded (weights v9) | 3.656 | 0.945 | 1.000 | 7,110 | |

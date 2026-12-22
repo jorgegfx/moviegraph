@@ -5,7 +5,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 ## Status
 
 **Current:** Step 3 (LLM embeddings). B7 (`llm_embedding_style`: no title, no year, premise v3 block 0.25, style block 0.10, era 0.05, cap 2) is the working base: about 36 of 47 lists right by the user's review (B6: 34; E13), co-rating 3.883 (+0.208 over B3; E12), dev recall@20 0.71 on the must-include pairs (B6 0.68; E14). Its weak spot is comedy and premise; premise v4 was benchmarked for it (F15) and needs a v5.
-**Next:** see the end-of-session entry of 2026-12-21 below (freeze the v3 premise output first, then premise v5).
+**Next:** see the end-of-session entry of 2026-12-21 below (premise v5 benchmarks next; the v3 output is frozen).
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
@@ -85,10 +85,10 @@ State of the evidence:
 - **Must-include pairs, dev split** (E14): recall@20 A 0.21, B3 0.43, B6 0.68, B7 0.71. B7 gains movement pairs, loses premise pairs. The test split has not been scored and should stay unscored until the step 3 pick.
 - **Premise v4** (F15) gives comedies a comedy kind twice as often, but drops the subject from the kind and copies the "body-swap comedy" example. Not run in full.
 
-**Hazard:** the prompt file is now v4, but `data/llm/premise.parquet` holds the v3 output that B7 and B7a read. Rerunning B7 now would record v4's fingerprint, and any premise full run would overwrite B7's input.
+**Hazard, fixed:** the v3 output is frozen as `data/llm/premise-v3.parquet` (record `premise-v3.json`), and B7 and B7a read it (`premise_file`, weights v11). Both rebuild identically (500,000 rows, same order, score difference 0.0), and B7's run record (`20261221-210244-llm_embedding_style`) has the v3 fingerprint. A premise full run can now overwrite `premise.parquet` safely.
 
 Next session, in order:
-1. Freeze the v3 output as was done for v2: copy `data/llm/premise.parquet` to `premise-v3.parquet` with a `premise-v3.json` record (prompt v3, fingerprint `262333ea00e1c6fc`, queue fingerprint `d0c713d20f86c1df`), and set `premise_file: premise-v3.parquet` on the premise and style blocks of B7 and B7a. Check that B7 rebuilds identically.
+1. ~~Freeze the v3 output~~: done (see above).
 2. Write premise v5: drop the "body-swap comedy" example; ask kind for both the subject and, for comedies, the kind of comedy. Run the two benchmarks (`benchmark --prompt premise --spotcheck`, then `--n 100`; about 2 minutes; the user approves first). Compare v3, v4 and v5 in `bench-report`: comedy kind share, non-comedies, forbidden words, example echo, and whether Everything Everywhere and Back to the Future keep "multiverse" and "time-travel".
 3. If v5 is clean, the user runs `uv run moviegraph llm-job premise --hours 2.5` from `pipeline/` (about 1.8 h), then a B8 variant on it is scored: `features`, `similars`, `evals`, `co-rating-ci` plain and `--year-matched` against B7, and `moviegraph pairs ... --baseline llm_embedding_style` (dev split).
 4. The genre-overlap re-rank (the user's fix 3), judged the same way.

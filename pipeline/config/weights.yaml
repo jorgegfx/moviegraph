@@ -1,4 +1,4 @@
-version: 10                   # bump on any change; recorded in pipeline_runs
+version: 11                   # bump on any change; recorded in pipeline_runs
 active_variant: plot_only      # plot_only | hand_built | llm_embedding | hybrid (picked at the end of step 3)
 
 variants:
@@ -69,17 +69,17 @@ variants:
       premise:      { weight: 0.30, model: bge_small, premise_file: premise-v2.parquet }
       era:          { weight: 0.05 }
     similars: { director_cap: 2 }
-  llm_embedding_style:         # B7: B6 on premise v3, with the v3 style (movement, tradition) as its own small block
+  llm_embedding_style:         # B7: B6 on premise v3 (snapshot), with the v3 style (movement, tradition) as its own small block
     blocks:
       movie_doc:    { weight: 0.60, model: bge_small, title: false, year: false }
-      premise:      { weight: 0.25, model: bge_small }
-      style:        { weight: 0.10, model: bge_small }
+      premise:      { weight: 0.25, model: bge_small, premise_file: premise-v3.parquet }
+      style:        { weight: 0.10, model: bge_small, premise_file: premise-v3.parquet }
       era:          { weight: 0.05 }
     similars: { director_cap: 2 }
   llm_embedding_premise_v3:    # B7a (ablation): B6's weights on premise v3, style cut off and not embedded
     blocks:
       movie_doc:    { weight: 0.65, model: bge_small, title: false, year: false }
-      premise:      { weight: 0.30, model: bge_small }
+      premise:      { weight: 0.30, model: bge_small, premise_file: premise-v3.parquet }
       era:          { weight: 0.05 }
     similars: { director_cap: 2 }
   hybrid_notitle:              # C1: C without the title line
