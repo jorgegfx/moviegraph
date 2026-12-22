@@ -10,6 +10,9 @@ first N of them keep their place; the rest move, in order, behind every other ca
 most N films by the same director. The site's "More from this director" row is built from the catalog, not from
 these candidates (`director_row`; spec, decision 2026-12-21). The site applies the same cap after re-weighting. A variant can override any `similars`
 setting under `variants.<variant>.similars`.
+
+With `similars.genre_rerank: w`, the 50 candidates are re-ordered by score + w * genre overlap before the cap
+(`genre_rerank`); `score` stays the cosine and `genre_overlap` is stored so the site can apply the same order.
 """
 
 from __future__ import annotations
@@ -54,6 +57,27 @@ def top_k(c: Combined, series: list[str | None], k: int, batch: int = 1024) -> p
     df = df.with_columns(pl.int_range(1, pl.len() + 1).over("qid").cast(pl.Int16).alias("rank"))
     block_cols = {f"bs_{name}": np.einsum("ij,ij->i", m[qi], m[si]).astype(np.float32) for name, m in c.blocks.items()}
     return df.with_columns(**{name: pl.Series(v) for name, v in block_cols.items()})
+
+
+def genre_overlap(df: pl.DataFrame, genres: dict[str, set[str]]) -> pl.DataFrame:
+    """`genre_overlap`: Jaccard of the two films' top-level genres (features/genres.py). Where either film has no
+    genre, the mean overlap of the source's other candidates (0 if none has one), so a missing Wikidata genre neither
+    helps nor hurts a candidate against the others."""
+    def jac(a: set[str], b: set[str]) -> float | None:
+        return len(a & b) / len(a | b) if a and b else None
+
+    ov = [jac(genres.get(q, set()), genres.get(s, set())) for q, s in zip(df["qid"].to_list(), df["similar_qid"].to_list())]
+    df = df.with_columns(pl.Series("genre_overlap", ov, dtype=pl.Float32))
+    return df.with_columns(pl.col("genre_overlap").fill_null(pl.col("genre_overlap").mean().over("qid")).fill_null(0.0))
+
+
+def genre_rerank(df: pl.DataFrame, genres: dict[str, set[str]], weight: float) -> pl.DataFrame:
+    """Re-order each film's candidates by score + weight * genre_overlap (ties keep the cosine order); `score` stays
+    the cosine. The user's fix 3 from the B7 review (eval-runs E13), for lists that drift out of the film's genre."""
+    df = genre_overlap(df, genres)
+    key = pl.col("score") + weight * pl.col("genre_overlap")
+    return (df.with_columns(key.alias("_key")).sort(["qid", "_key", "rank"], descending=[False, True, False])
+            .with_columns(pl.int_range(1, pl.len() + 1).over("qid").cast(pl.Int16).alias("rank")).drop("_key"))
 
 
 def drop_ignored_directors(films: pl.DataFrame, sim_cfg: dict) -> pl.DataFrame:
@@ -131,7 +155,13 @@ def run(variant: str | None = None) -> pl.DataFrame:
         sizes = pl.Series(series).drop_nulls().value_counts(sort=True)
         log.info("series groups: %d films in %d groups; largest %s", sizes["count"].sum(), sizes.height,
                  sizes["count"].head(5).to_list())
-    df = mark_same_director(top_k(c, series, sim_cfg["candidates"]), films)
+    df = top_k(c, series, sim_cfg["candidates"])
+    if sim_cfg.get("genre_rerank"):
+        from ..features.genres import top_level_genres
+
+        df = genre_rerank(df, top_level_genres(films, load_config("genres")), sim_cfg["genre_rerank"])
+        log.info("genre re-rank: score + %.3f * genre overlap", sim_cfg["genre_rerank"])
+    df = mark_same_director(df, films)
     if sim_cfg.get("director_cap") is not None:
         df = cap_same_director(df, sim_cfg["director_cap"])
         moved = df.filter(pl.col("same_director") & (pl.col("rank") <= sim_cfg["shown"])).group_by("qid").len()

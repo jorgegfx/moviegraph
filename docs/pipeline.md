@@ -97,10 +97,11 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 | `llm_embedding_style` (B7) | B6 on premise v3: movie_doc 0.60, premise 0.25, style 0.10, era 0.05, cap 2 (eval-runs E11, E12, llm-findings F14) |
 | `llm_embedding_style_v5` (B8) | B7's blocks and weights on premise v5 (`premise-v5.parquet`): kind names the subject and, for comedies, the kind of comedy (eval-runs E15, llm-findings F16) |
 | `llm_embedding_style_blend` (B9) | B7 and B8 blended: movie_doc 0.60, premise v3 and v5 0.125 each, style v3 and v5 0.05 each, era 0.05, cap 2. With every block present the score is the mean of B7's and B8's (eval-runs E17) |
+| `llm_embedding_blend_genre1`, `_genre2`, `_genre5` (B9g1, B9g2, B9g5) | B9 with the genre re-rank, w 0.01, 0.02, 0.05. Not adopted: flat at small w, worse at 0.05 (eval-runs E19) |
 | `llm_embedding_premise_v3` (B7a) | Ablation: B6's weights on premise v3, style not embedded (eval-runs E12) |
 | `hybrid_notitle` → `hybrid_cap` | C with one fix added per step: no title; no people line; country 0.10; era 0.10; `director_cap: 2` (2026-12-21 experiments, eval-runs E8) |
 
-`active_variant` picks which variant gets published. Comparing A, B and C is the project's headline result.
+`active_variant` picks which variant gets published: B9 `llm_embedding_style_blend` since the step 3 pick (2026-12-22, eval-runs E20). Its six blocks (`movie_doc`, `premise_v3`, `premise_v5`, `style_v3`, `style_v5`, `era`) are the published `block_scores` (contracts, `web/lib/types.ts`). Comparing A, B and C is the project's headline result.
 
 ## Step 3: Similarity
 
@@ -109,7 +110,8 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 1. **Exact kNN** (`similarity/knn.py`): the combined vectors are multiplied in batches of 1,024 with NumPy. At 10,000 films, brute force is fast enough, so there is no approximate index.
 2. **Series exclusion** (`similarity/series.py`): films are grouped by franchise through Wikidata series (P179), parent series and sequel links (P155/P156). Films in the same group never appear in each other's lists; the site shows them in a "Same series" row instead. Studio catalogues such as "Studio Ghibli Feature Films" are listed in `similars.series_ignore`, so they don't count as franchises.
 3. **Same director** (`knn.py`): `same_director` marks candidates sharing a director with the film. With `similars.director_cap: N` (a variant can override any `similars` setting), only the first N keep their place and the rest move to the end of the 50, so the top 20 holds at most N; the site shows the director's films in a "More from this director" row built from the catalog (`director_row`: every catalog film sharing a director, series members and the film's main list, its top 20, left out, ranked by the combined score; the spot-check report uses it too, and the site must leave out the re-weighted top 20). Director credits listed in `similars.director_ignore` (Sin City's Tarantino, The Greatest Story Ever Told's Lean; Wikidata marks neither as guest or uncredited) don't count for the flag, the cap, the row or the same-director measure (`drop_ignored_directors`); the feature blocks keep every credit.
-4. **Output columns:** `qid`, `similar_qid`, `rank` (1–50), `score` (the combined cosine), `same_director` and one `bs_<block>` column per block with that block's raw cosine.
+4. **Genre re-rank** (`knn.genre_rerank`, off by default): with `similars.genre_rerank: w`, the 50 candidates are re-ordered by score + w × the Jaccard of the two films' top-level genres before the director cap, and a `genre_overlap` column is stored. Tried on B9 and not adopted (eval-runs E19).
+5. **Output columns:** `qid`, `similar_qid`, `rank` (1–50), `score` (the combined cosine), `same_director` and one `bs_<block>` column per block with that block's raw cosine.
 
 The per-block scores matter twice downstream. The site's weight sliders re-rank the 50 stored candidates in the browser with no server call. The LLM reasons use the top two blocks as evidence. There is no popularity re-rank in v1 (`similars.rerank.enabled: false`): the score is the cosine. The full path, from block vectors to the browser re-rank, is walked through in [How weights and vectors become similarities](#how-weights-and-vectors-become-similarities).
 
@@ -256,11 +258,12 @@ It then sorts, applies the same director cap (it drops the extra same-director c
 
 ## Step 4: Clustering and graph
 
-Clusters and the graph use the same film vectors as the similars, but in a reduced space. Both are planned for milestone 4 and are stubs today: `moviegraph clusters` and `moviegraph graph` raise `NotImplementedError`.
+Clusters and the graph use the same film vectors as the similars, but in a reduced space. `moviegraph clusters` is built (clustering and the 2D map, 2026-12-22); cluster names and `moviegraph graph` are still stubs.
 
 **Clusters** (`clustering/`):
 
-1. `umap_hdbscan.py`: UMAP to 10 dimensions (cosine, `n_neighbors=30`), then HDBSCAN (`min_cluster_size=15`). It makes two levels: 30–60 broad clusters for navigation, and sub-clusters inside each. Films labelled noise are soft-assigned to their nearest cluster for display.
+1. `umap_hdbscan.py` (built): the active variant's combined vectors, UMAP to 10 dimensions (cosine, `n_neighbors=30`, `min_dist` 0, seed 0; cached as `data/clusters/<variant>/umap10.npy`), then HDBSCAN (`min_cluster_size=15`). Two levels: broad clusters for navigation, then HDBSCAN again inside each broad cluster for sub-clusters (a cluster too small to split is one sub-cluster). Noise films take the majority cluster of their 15 nearest clustered films (`soft_assign`) and are flagged `soft`. Settings: `weights.yaml` `clusters`. Outputs `assignments.parquet`, `clusters.parquet`, `measures.json` (DBCV, noise share before soft assignment, largest broad share), which `moviegraph evals` adds to its scores. `moviegraph cluster-sweep` records the broad-level checks over a grid of settings (eval-runs E22).
+   - `map2d.py` (built): a separate UMAP to 2 dimensions (`min_dist` 0.1) → `map.parquet` (`map_x`, `map_y`).
 2. `naming.py`: queues one `cluster_names` LLM job per cluster with its top TF-IDF keywords, main genres and 10 most popular titles. The LLM returns a 2–5 word name and a one-line description. A name is regenerated only when membership changes by more than 20%.
 3. `map2d.py`: a separate 2D UMAP projection gives each film its `map_x`, `map_y` for the map and graph layout.
 
@@ -377,7 +380,8 @@ make publish                                              # milestone 7, gated o
 | LLM: premise | Built; v1 benchmarked, v2 not run |
 | Similarity: kNN, series grouping, same-director flag and cap | Built |
 | Evals: co-rating (plain and year-matched), `co-rating-ci`, must-include pairs, genre coherence, coverage, same-director/year/country shares, spot-check, run registry, gate | Built |
-| Clustering, graph, cluster names | Stubs (milestone 4) |
+| Clustering, 2D map | Built; the noise check fails at every setting tried (eval-runs E22) |
+| Graph, cluster names | Stubs (milestone 4) |
 | LLM reasons and judge | Stubs (milestone 5) |
 | Search parser, eval set | Milestone 6 |
 | Publish to Neon and R2, live site | Stubs (milestone 7) |

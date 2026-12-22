@@ -1,5 +1,6 @@
 // Mirrors contracts/json/movie.schema.json. Keep in sync; CI checks the schema against sample files.
-export type BlockName = "plot" | "genre" | "themes" | "director" | "writer_style" | "cast" | "era";
+// The active variant's blocks (B9, llm_embedding_style_blend; config/weights.yaml); change with active_variant.
+export type BlockName = "movie_doc" | "premise_v3" | "premise_v5" | "style_v3" | "style_v5" | "era";
 
 export interface Candidate {
   qid: string;

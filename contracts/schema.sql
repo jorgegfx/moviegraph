@@ -27,7 +27,7 @@ CREATE TABLE similar_movies (
   similar_qid     text NOT NULL REFERENCES movies(qid),
   rank            int  NOT NULL,            -- 1-50 under default weights
   score           real NOT NULL,
-  block_scores    real[] NOT NULL,          -- order: plot, genre, themes, director, writer_style, cast, era
+  block_scores    real[] NOT NULL,          -- order: movie_doc, premise_v3, premise_v5, style_v3, style_v5, era (active variant B9, llm_embedding_style_blend)
   same_director   boolean NOT NULL DEFAULT false,  -- shares a director with qid; drives director_cap
   reason_labels   text[],
   reason_text     text,                     -- LLM sentence, top 5 only

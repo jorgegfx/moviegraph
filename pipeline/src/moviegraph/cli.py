@@ -186,7 +186,26 @@ def runs() -> None:
         typer.echo(f"{r['run_id']:34} movies={r['movie_count']:<6} " + "  ".join(f"{k}={s.get(k)}" for k in keys))
 
 
-for name in ["clusters", "graph", "publish"]:
+@app.command()
+def clusters(variant: Variant = None) -> None:
+    """UMAP + HDBSCAN, two levels, and the 2D map -> data/clusters/<variant>/ (settings: weights.yaml clusters)."""
+    from .clustering import map2d, umap_hdbscan
+
+    _logged("clusters")
+    umap_hdbscan.run(variant)
+    map2d.run(variant)
+
+
+@app.command("cluster-sweep")
+def cluster_sweep(variant: Variant = None) -> None:
+    """Broad-level cluster checks over UMAP neighbours x HDBSCAN settings -> data/clusters/<variant>/sweep-*.json."""
+    from .clustering import umap_hdbscan
+
+    _logged("cluster-sweep")
+    umap_hdbscan.sweep(variant)
+
+
+for name in ["graph", "publish"]:
     def _cmd(name: str = name) -> None:
         raise NotImplementedError(f"'{name}' is not implemented yet; see docs/spec.md milestones")
     app.command(name=name)(_cmd)

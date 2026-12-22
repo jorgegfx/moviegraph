@@ -33,7 +33,7 @@
           "score": {"type": "number"},
           "block_scores": {
             "type": "object",
-            "required": ["plot", "genre", "themes", "director", "writer_style", "cast", "era"],
+            "required": ["movie_doc", "premise_v3", "premise_v5", "style_v3", "style_v5", "era"],
             "additionalProperties": {"type": "number"}
           },
           "same_director": {"type": "boolean"},

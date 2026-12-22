@@ -4,16 +4,16 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current:** Step 3 (LLM embeddings). B9 (`llm_embedding_style_blend`: no title, no year, premise v3 and v5 blocks 0.125 each, style v3 and v5 0.05 each, era 0.05, cap 2) is the working base: co-rating 3.973 (+0.091 over B7; E17), dev recall@20 0.545 on 110 must-include pairs, 91 of them blind (B7 0.509; E18). Comedy is still the weak spot (comedy pairs 0.41).
-**Next:** the genre-overlap re-rank on top of B9, judged on co-rating and the 110 dev pairs. Remaining order: end-of-session entry of 2026-12-22 below.
+**Current:** Step 3 done (2026-12-22): B9 (`llm_embedding_style_blend`) is `active_variant` and the spec's step 3 winner. Co-rating 3.973 (E17); test recall@20 0.554 against 0.330 for the hand-built A (E20). Comedy is the known weak spot (E19).
+**Next:** the user decides how to handle the cluster noise check (eval-runs E22: no setting passes DBCV > 0.3, noise < 25% and largest < 10% together); then cluster names (a new LLM prompt; benchmark with the user's approval). Open: co-rating gate on the year-matched score; the browser re-rank gap and one slider per premise/style pair. Remaining order: end-of-session entry of 2026-12-22 below.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
 | 0. Setup | Before milestone 1 | Done | Spec decisions, GPU, MovieLens 25M, spot-check list |
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
-| 3. LLM embeddings | 3 | In progress | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
-| 4. Groups | 4 | Not started | |
+| 3. LLM embeddings | 3 | Done (2026-12-22) | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
+| 4. Groups | 4 | In progress | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass, noise 35% fails at every setting tried; cluster names next |
 | 5. Reasons and eval gate | 5 | Not started | 200 human labels needed; build the labeling tool early |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | Not started | Offline search eval; first gated run in Neon and R2 |
 | 7. Web, write-up | 7 | Not started | Includes the Python vs transformers.js embedding parity test |
@@ -73,13 +73,96 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] User's spot-check of B8: about 37 of 47, flat against B7 (E16)
 - [x] v3 + v5 blend (B9) scored: best co-rating, +0.091 over B7 (E17)
 - [x] B9 the working base (user, E17); 151 blind pairs added, dev 110 (E18)
-- [ ] Genre-overlap re-rank (the user's fix 3), judged on dev pairs and co-rating
+- [x] Genre-overlap re-rank (the user's fix 3) on B9: no gain, not adopted (E19)
 - [ ] Decide: co-rating gate on the year-matched score? (spec change)
-- [ ] Winner picked (`active_variant`), cap or no cap; spot-check of the winner reviewed by eye (user)
+- [x] Winner picked: B9, cap 2 (`active_variant`, weights v15); test split scored once (E20); contracts on B9's blocks
+- [x] Spec decision entry for the pick (spec.md, Decisions 2026-12-22)
+- [x] Spot-check of the winner reviewed by eye: about 38 of 47 (user, E21)
 
 ## Log
 
+### 2026-12-22 (end of session 5: where to resume)
+
+Nothing is running. **Step 3 is done; step 4 (groups) is in progress, waiting on one user decision.** Last commit `6b9fbc7` ("B8 79% benchmark"); everything after it is **uncommitted**:
+- Step 3 close: `weights.yaml` (v15, `active_variant: llm_embedding_style_blend`, B9g variants, `clusters:` section), contracts on B9's blocks (`contracts/json/movie.schema.json`, `samples/movie.json`, `contracts/schema.sql`, `web/lib/types.ts`), `docs/spec.md` (Decisions 2026-12-22).
+- Genre re-rank (not adopted): `similarity/knn.py`, `tests/test_similars.py`.
+- Spot-check rank line: `evals/run.py`, `tests/test_evals.py`.
+- Step 4: `clustering/umap_hdbscan.py`, `clustering/map2d.py`, `cli.py` (`clusters`, `cluster-sweep`), `evals/run.py` (`cluster_scores`), tests.
+- Docs: eval-runs (E19–E22), pipeline.md, this journal.
+- `web/tsconfig.tsbuildinfo` is a build artifact from `npm run typecheck`: leave it out of the commit.
+- 76 tests and ruff pass.
+
+State of the evidence:
+- **Step 3 winner:** B9 `llm_embedding_style_blend`, `active_variant` and in the spec. Co-rating 3.973 (E17); test recall@20 0.554 against 0.330 for A (E20); the user's spot-check about 38 of 47, the best by eye (E21).
+- **Step 4 so far** (eval-runs E22): `moviegraph clusters` on B9 with the spec's settings (UMAP 10 dims, cosine, `n_neighbors=30`; HDBSCAN `min_cluster_size=15`) gives 66 broad clusters, 86 sub-clusters, DBCV 0.444 (pass), largest cluster 7.45% (pass), **noise 34.9% (fail, < 25% needed)**. Outputs in `data/clusters/llm_embedding_style_blend/` (assignments, clusters, map, measures, the cached UMAP projections, the sweep file `sweep-20261222-123710.json`).
+- **The conflict:** 40 settings swept (`moviegraph cluster-sweep`), none passes all three checks. Settings with noise under 25% have DBCV 0.14–0.20; epsilon merging makes giant clusters. Noise is not thin data (31–39% in every year band, same with or without Reception, same plot length): it is the films between dense groups. Every film still gets a cluster through soft assignment. The two DBCV implementations (`validity_index`, `relative_validity_`) disagree by up to 0.4.
+- **By eye** (Claude, 14 of 66 clusters): mostly coherent (animation and family, superhero, Christmas, satire comedy, Hitchcock and mystery, Indian sports dramas); clusters made mostly of soft members are looser.
+
+**The open decision (asked at the end of the session, not answered yet):** how to handle the noise check.
+1. Keep the spec's settings and change the noise check: drop it and keep DBCV as the quality check (cleaner), or relax it to < 40%. A spec change (ask before editing; read-only) plus `evals/gate.py` `noise_share_max`. Claude's recommendation.
+2. Keep searching: UMAP 5 or 20 dims, `min_dist`, or clustering on the `movie_doc` block alone. The same trade-off is expected.
+3. Keep the thresholds and leave the gate failing (publish stays blocked).
+
+Next session, in order:
+1. Ask the user to commit (Claude commits only when asked), and for the noise-check decision above.
+2. Apply it: spec entry and gate change for option 1, or the extra sweep for option 2. Settle the sub-cluster level too (86 sub-clusters, many broad clusters not split).
+3. Cluster names: a new `cluster_name` prompt (`llm/prompts/cluster_name.md` + schema) and job (`clustering/naming.py`): top TF-IDF keywords (themes), dominant genres and the 10 most popular titles per cluster → a 2–5 word name and a one-line description; cache names until membership changes by more than 20%. Benchmark it first, with the user's approval; the full run is about 150 clusters (minutes, not hours).
+4. Cluster-name fit check (LLM judge on the 10 representative titles, ≥ 90%) and the user's by-eye review of the named clusters.
+5. Then the graph (`graph/edges.py`, `bridges.py`, `export.py`).
+
+Still open from before: co-rating gate on the year-matched score; the browser re-rank gap (missing blocks) and one slider per premise/style pair on the site; the web CI failures (`lib/cdn.ts`, Ajv draft 2020-12).
+
+### 2026-12-22 (step 3: user's spot-check of B9)
+
+- User's review: about 38 of 47 right, the best by eye (B8 37, B7 36); the blend kept most of B7's and B8's wins (eval-runs E21).
+- The reported director-row bug is not one: M, Contempt, Sunset Boulevard, Ace in the Hole, Casino and Mean Streets are at ranks 6 to 16 of B9's main lists, which the director row leaves out; the spot-check showed only the top 5. The report now names such films with their rank (`spotcheck_report`; test added, 74 tests pass).
+- Corrected in E21: the blend is one vector scored over the whole catalogue, not an intersection of lists; the "v4" run is B7 (premise v3); the numeric benchmark exists (E18, E20).
+- Open: the user's suggestion to tune the v3/v5 split, on dev pairs and co-rating only.
+
+### 2026-12-22 (step 4 started: clustering built; the noise check can't be met)
+
+- Built `moviegraph clusters` (UMAP to 10 dims, HDBSCAN broad and sub levels, soft assignment of noise, 2D map; `clustering/umap_hdbscan.py`, `map2d.py`; settings in `weights.yaml` `clusters`) and `moviegraph cluster-sweep`. `moviegraph evals` adds the cluster checks when they exist. 76 tests pass, ruff passes.
+- On B9 with the spec's settings: 66 broad clusters, DBCV 0.444 (pass), largest 7.45% (pass), noise 34.9% (fail, < 25% needed); 86 sub-clusters.
+- Sweep of 40 settings (eval-runs E22): none passes all three; settings with noise under 25% have DBCV 0.14 to 0.20. Noise is spread evenly over years, Reception and plot length: films between dense groups.
+- Waiting on the user: how to handle the noise check (E22). Cluster names (LLM) come after.
+
+### 2026-12-22 (end of session 4: where to resume)
+
+*Superseded by "end of session 5" above: step 4 started after this entry.*
+
+Nothing is running. **Step 3 is done.** Last commit `6b9fbc7` ("B8 79% benchmark"); the afternoon's work is **uncommitted**: the genre re-rank (`similarity/knn.py`, `tests/test_similars.py`), the spot-check rank line (`evals/run.py`, `tests/test_evals.py`), `weights.yaml` v15 (`active_variant`, B9g variants), the contracts on B9's blocks (`movie.schema.json`, its sample, `schema.sql`, `web/lib/types.ts`), `docs/spec.md` (Decisions 2026-12-22), eval-runs (E19, E20), pipeline.md and this journal. `web/tsconfig.tsbuildinfo` is a build artifact left by `npm run typecheck`: leave it out of the commit. 74 tests, ruff and `moviegraph prompts` pass.
+
+State of the evidence:
+- **Step 3 winner:** B9 `llm_embedding_style_blend`, now `active_variant` and in the spec (Decisions 2026-12-22): movie_doc 0.60, premise v3 and v5 0.125 each, style v3 and v5 0.05 each, era 0.05, director cap 2. Latest run `20261222-112220-llm_embedding_style_blend`.
+- **Scores:** co-rating 3.973 (+0.091 over B7), year-matched 1.868 (E17); must-include recall@20 on the test split, scored once: B9 0.554, B8 0.509, B7 0.473, B6 0.446, B3 0.393, A 0.330, C 0.321 (E20). Gate checks measured so far pass (co-rating ≥ 3.0, genre coherence 0.947 ≥ 0.8, coverage 1.0).
+- **Negative results:** premise v4 and v5 comedy kinds (F15, F16) and the genre re-rank (E19) did not move comedy (comedy pairs about 0.4 to 0.5). By eye, B6 to B8 levelled off at 34 to 37 of 47 (E16).
+- **Evaluation:** 222 must-include pairs (110 dev, 112 test; 180 chosen blind). The test split has now been used for the step 3 pick; later tuning stays on dev.
+- **The user's spot-check of B9** is optional: `data/runs/20261222-112220-llm_embedding_style_blend/spotcheck.md` (B8's review, E16, covers nearly the same lists).
+
+Next session, in order:
+1. Ask the user to commit the afternoon's work (Claude commits only when asked).
+2. Step 4 (groups; spec "Clusters" and milestone 4): `clustering/umap_hdbscan.py`, `naming.py`, `map2d.py` are stubs. UMAP to 10 dimensions (cosine, `n_neighbors=30`) and HDBSCAN (`min_cluster_size=15`, two levels) on B9's film vectors, soft assignment of noise, a 2D UMAP for the map, then LLM cluster names (a new prompt and job; benchmark first, with the user's approval). Done when the cluster checks pass (spec, eval table): DBCV > 0.3, noise share < 25% before soft assignment, largest broad cluster < 10% of films, cluster-name fit ≥ 90% (LLM judge on the 10 representative titles).
+3. Open decisions for the user: co-rating gate on the year-matched score (spec change); the browser re-rank gap (missing blocks; pipeline.md step 5), and one slider per premise/style pair on the site instead of one per version.
+
+Known issues, not blocking: web CI (`lib/cdn.ts` typecheck, Ajv draft 2020-12); series grouping misses spin-offs (Ewok films); T11 nationality words and T12 country in style; other guest-director credits may exist; the spot-check shows only the top 5, so director films ranked 6–20 look missing from the director row (E16); a one-seed paired co-rating interval can be off by about ±0.03 (E19).
+
+### 2026-12-22 (step 3: winner picked, B9; test split scored)
+
+- Decision (user): close step 3 with B9 `llm_embedding_style_blend`, director cap 2, no genre re-rank.
+- Test split scored once (112 pairs, 89 blind): B9 recall@20 0.554, the best; B7 0.473 (−0.080, −0.151 to −0.018), B6 0.446, B3 0.393, A 0.330, C 0.321; B8 0.509 within noise (eval-runs E20).
+- `active_variant: llm_embedding_style_blend` (weights v15). Contracts switched to B9's six blocks together: `movie.schema.json` (required `block_scores`), its sample (values consistent with B9's weights), `schema.sql` comment, `web/lib/types.ts` `BlockName`. The sample validates with Ajv 2020-12 and the old seven-block shape is rejected; `npm run typecheck` fails only on the known `lib/cdn.ts` error, `check:contracts` only on the known Ajv draft 2020-12 loader.
+- spec.md, with the user's approval: new "Decisions (2026-12-22)" entry (B9 as the step 3 winner, must-include pairs as an evaluation, no genre re-rank); read-only flag cleared and set back.
+
+### 2026-12-22 (step 3: genre-overlap re-rank tried on B9, not adopted)
+
+- New setting `similars.genre_rerank: w` (`knn.genre_rerank`, test added; 73 tests pass, ruff passes): candidates re-ordered by score + w × genre Jaccard before the cap. Variants B9g1, B9g2, B9g5 (w 0.01, 0.02, 0.05; weights v14).
+- Result (eval-runs E19): w 0.01 and 0.02 change nothing measurable (co-rating and year-matched intervals span 0; dev recall@20 +0.009, one pair; comedy +1 pair of 17). w 0.05 is worse (blind recall@20 0.473 → 0.407). Top-level genres are too coarse to separate comedy kinds.
+- Proposed: don't adopt; B9 stays the base. Noted: a one-seed paired co-rating interval can disagree in sign with the seed means (±0.03).
+- Next: the user decides; see the updated resume list below.
+
 ### 2026-12-22 (end of session 3: where to resume)
+
+*Superseded by "end of session 4" above: the step 3 pick and the commit `6b9fbc7` came after this entry.*
 
 Nothing is running. Last commit `b143d67` ("freeze v3 premise"); everything from today is **uncommitted**: docs (benchmarks, eval-runs, journal, llm-findings, pipeline), `weights.yaml` v13, the pair set and its README, `llm_outputs.py`, `features/blocks.py`, `publish/run_registry.py`, the premise prompt v5 and `jobs/premise.py` docstring, `tests/test_evals.py`. 72 tests and ruff pass.
 
@@ -92,7 +175,7 @@ State of the evidence:
 
 Next session, in order:
 1. Ask the user to commit today's work (Claude commits only when asked).
-2. Genre-overlap re-rank (the user's fix 3) on top of B9: build it as a variant setting, then score co-rating plain and `--year-matched` (`co-rating-ci ... --baseline llm_embedding_style_blend`) and the dev pairs (`moviegraph pairs ... --baseline llm_embedding_style_blend`), with the comedy and blind-pair breakdowns.
+2. ~~Genre-overlap re-rank on B9~~: done, no gain (E19).
 3. Open decisions for the user: co-rating gate on the year-matched score (spec change); the browser re-rank formula gap (pipeline.md, step 5).
 4. Step 3 pick: score the test split once, set `active_variant`, update the contracts' `block_scores` (they still list variant A's blocks), record the decision in spec.md (ask first; it is read-only).
 

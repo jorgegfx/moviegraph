@@ -132,3 +132,45 @@ def test_director_ignore_removes_only_the_listed_credit():
     out = drop_ignored_directors(films, {"director_ignore": {"sin": ["tarantino"]}})
     assert out["director_qids"].to_list() == [["rodriguez", "miller"], ["tarantino"]]
     assert drop_ignored_directors(films, {}) is films
+
+
+def test_genre_rerank_moves_genre_matches_up_and_keeps_the_cosine():
+    import polars as pl
+
+    from moviegraph.similarity.knn import genre_rerank
+
+    df = pl.DataFrame({"qid": ["S"] * 4, "similar_qid": ["A", "B", "C", "D"], "score": [0.80, 0.79, 0.78, 0.70],
+                       "rank": [1, 2, 3, 4]}).with_columns(pl.col("rank").cast(pl.Int16))
+    genres = {"S": {"comedy", "romance"}, "A": {"war"}, "B": {"comedy"}, "C": {"comedy", "romance"}, "D": set()}
+    out = genre_rerank(df, genres, 0.05).sort("rank")
+    assert out["similar_qid"].to_list() == ["C", "B", "A", "D"]   # 0.83, 0.815, 0.80, 0.70 + 0.05 * mean 0.5
+    assert out.filter(pl.col("similar_qid") == "C")["score"][0] == 0.78
+    assert out.filter(pl.col("similar_qid") == "D")["genre_overlap"][0] == 0.5    # mean of A, B, C: (0 + 0.5 + 1) / 3
+    assert genre_rerank(df, genres, 0.0).sort("rank")["similar_qid"].to_list() == ["A", "B", "C", "D"]
+
+
+def test_soft_assign_takes_the_nearest_majority():
+    import numpy as np
+
+    from moviegraph.clustering.umap_hdbscan import _relabel_by_size, soft_assign
+
+    x = np.array([[0.0], [0.1], [0.2], [5.0], [5.1], [0.15], [5.05]])
+    labels = np.array([0, 0, 0, 1, 1, -1, -1])
+    assert soft_assign(x, labels, k=3).tolist() == [0, 0, 0, 1, 1, 0, 1]
+    assert _relabel_by_size(np.array([3, 3, 7, 7, 7, -1])).tolist() == [1, 1, 0, 0, 0, -1]
+
+
+def test_two_level_gives_every_film_a_broad_and_a_sub_cluster():
+    import numpy as np
+
+    from moviegraph.clustering.umap_hdbscan import measures, two_level
+
+    rng = np.random.default_rng(0)
+    centres = [(0, 0), (10, 0), (0, 10)]
+    x = np.vstack([rng.normal(c, 0.5, size=(60, 2)) for c in centres] + [rng.uniform(-5, 15, size=(10, 2))])
+    cfg = {"broad": {"min_cluster_size": 15, "min_samples": 5}, "sub": {"min_cluster_size": 15, "min_samples": 5},
+           "soft_k": 5}
+    lv = two_level(x, cfg)
+    assert (lv["broad"] >= 0).all() and (lv["sub"] >= lv["broad"].max() + 1).all()
+    m = measures(x, lv)
+    assert m["clusters_broad"] == 3 and m["largest_cluster_share_max"] < 0.4 and m["dbcv"] > 0

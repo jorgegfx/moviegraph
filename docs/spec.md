@@ -299,6 +299,12 @@ Seven milestones take the project from a notebook to a public demo with a write-
 
 - Same-director films: a separate "More from this director" row on the movie page, built from the catalog like "Same series". The main list can cap same-director films (`similars.director_cap`); whether the shipped variant uses a cap, and at what N, is decided with the step 3 winner. Reason: the user's spot-check of variant C found lists made only of the director's films where the check was about genre or theme (eval-runs E7).
 
+**Decisions (2026-12-22)**
+
+- Step 3 winner: variant B9 (`llm_embedding_style_blend`), from the B family. It is a bge-small embedding of the movie document without title or year (0.60), plus two LLM premise lines (prompt versions v3 and v5, 0.125 each) and their style phrases (0.05 each) as separate blocks, and the era block (0.05). Same-director cap 2. Reason: best co-rating (3.97×; +0.09 over B7) and best must-include recall (test recall@20 0.55, against 0.33 for A and 0.32 for C) (eval-runs E17, E18, E20). The published `block_scores` are its six blocks.
+- Must-include pairs (`pipeline/evals/datasets/must_include_pairs.csv`, 222 pairs) are an evaluation alongside co-rating. Variants are tuned on the dev split; the test split is scored only at a pick.
+- No genre re-rank: it gave no gain on B9 (eval-runs E19). Comedy similarity is a known weak spot.
+
 **Still open**
 
 Nothing open as of 2026-12-19.

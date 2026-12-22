@@ -25,6 +25,9 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261222-115215-llm_embedding_blend_genre5` | B9g5 | ingest v4 | B9 with the genre re-rank, w 0.05 (weights v14); 73.5% of B9's top-20 entries kept. Year-matched 1.851 | 4.032 | 0.987 | 1.000 | 7,110 | |
+| `20261222-115213-llm_embedding_blend_genre2` | B9g2 | ingest v4 | B9 with the genre re-rank, w 0.02; 86.3% of B9's top-20 entries kept. Year-matched 1.879 | 3.947 | 0.971 | 1.000 | 7,110 | |
+| `20261222-115211-llm_embedding_blend_genre1` | B9g1 | ingest v4 | New setting `similars.genre_rerank`: candidates re-ordered by score + w × genre Jaccard before the cap; B9 with w 0.01; 92.7% of B9's top-20 entries kept. Year-matched 1.881 | 3.951 | 0.961 | 1.000 | 7,110 | |
 | `20261222-112220-llm_embedding_style_blend` | B9 | ingest v4 | New variant: B7 and B8 blended (weights v13): movie_doc 0.60, premise v3 and v5 0.125 each, style v3 and v5 0.05 each, era 0.05, cap 2, via the new block `builder:` setting. Score = mean of B7's and B8's formulas on 98.3% of stored pairs (the rest involve a missing style block). Year-matched 1.868; same-country 89.0%; same-director 2.85% | 3.973 | 0.947 | 1.000 | 7,110 | |
 | `20261222-101547-llm_embedding_style_v5` | B8 | ingest v4 | New variant: B7's blocks and weights on premise v5 (`premise-v5.parquet`, fingerprint `bc0b951adfc97826`; weights v12). Movie documents identical to B7's (all 10,000 from the embedding cache); premise and style blocks re-embedded; style for 9,892 films (B7: 9,937). Year-matched 1.848 (B7 1.795); same-country 88.7% (88.9%); same-director 2.75% (2.69%) | 3.892 | 0.944 | 1.000 | 7,110 | |
 | `20261221-210244-llm_embedding_style` | B7 | ingest v4 | Premise and style blocks read the frozen snapshot `premise-v3.parquet` (weights v11), since the prompt file is now v4. Similars identical to before (500,000 rows, same order, score difference 0.0; B7a too); run record has the v3 fingerprint `262333ea00e1c6fc` | 3.883 | 0.945 | 1.000 | 7,110 | |
@@ -632,6 +635,91 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
   - By kind: the style block (B7, B8, B9) helps movement and tone; B6 (premise v2, no style) is best on premise pairs; the hand-built A is best on people pairs (its director block). Comedy stays at about 0.4 for every premise variant: the v4 and v5 comedy kinds did not move it.
 - **Threats:** the 91 blind pairs are one person's picks (Claude's), from general film knowledge that may share biases with the LLM that wrote the premises; Claude built the variants, though without seeing any list for these films. Per-kind counts are small (12 to 34). The test split (112) is untouched.
 - **Decision:** the user made B9 the working base (2026-12-22), on co-rating (E17); this result agrees. `active_variant` is still set at the step 3 pick.
+
+### E19. The genre-overlap re-rank does not help B9: flat at small weights, worse at 0.05, and it does not fix comedy
+
+- **Change:** the user's fix 3 from the B7 review (E13). `similars.genre_rerank: w` re-orders each film's 50 candidates by score + w × Jaccard of the two films' top-level Wikidata genres, before the director cap (`knn.genre_rerank`; a candidate without genres gets the mean overlap of the film's other candidates). `score` stays the cosine. A B9 list spans about 0.054 from rank 1 to 50 (0.831 to 0.777), so w 0.01 moves a full genre match about 10 ranks and w 0.05 about the whole list. Variants B9g1, B9g2, B9g5 (w 0.01, 0.02, 0.05), same blocks as B9.
+- **Evidence** (against B9; `co_rating_uncertainty-20261222-115219.json`, `co_rating_uncertainty-year_matched-20261222-115225.json`, `must_include_pairs-dev-20261222-115226.json`):
+
+    | Variant | B9 top-20 kept | Co-rating (seed 0) | Minus B9 (95%) | Seed mean | Year-matched minus B9 (95%) | Dev recall@20 (110) | Blind @20 (91) | Comedy @20 (17) | Genre coherence |
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+    | B9 | | 3.973 | | 3.975 | | 0.545 | 0.473 | 0.41 | 0.947 |
+    | B9g1 | 92.7% | 3.951 | −0.023 (−0.112 to +0.064) | 4.005 | +0.013 (−0.019 to +0.043) | 0.554 | 0.473 | 0.47 | 0.961 |
+    | B9g2 | 86.3% | 3.947 | −0.027 (−0.127 to +0.062) | 3.998 | +0.011 (−0.019 to +0.041) | 0.554 | 0.462 | 0.47 | 0.971 |
+    | B9g5 | 73.5% | 4.032 | +0.058 (−0.032 to +0.151) | 3.971 | −0.016 (−0.050 to +0.018) | 0.491 | 0.407 | 0.41 | 0.987 |
+
+  - recall@5 is 0.264 to 0.273 for all four. found@50 is 0.718 for all, by construction (the re-rank only re-orders the same 50).
+  - Pairs that cross rank 20 (B9, g1, g2, g5): up: Groundhog Day → About Time 32, 23, 15, 3; Napoleon Dynamite → Rushmore 22, 17, 15, 8; The Dark Knight → Watchmen 21, 19, 17, 14; Some Like It Hot → Tootsie 24, 24, 21, 17. Down: Before Sunrise → Once 3, 10, 16, 43; Anchorman → Talladega Nights 7, 11, 17, 31; A Separation → Persepolis 6, 8, 11, 32; Office Space → Clerks 14, 16, 19, 27; Gone Girl → Side Effects 12, 14, 16, 22.
+- **Reading:**
+  - At w 0.01 and 0.02 nothing measurable changes: every interval spans 0, and the dev pairs move by one pair (+0.009). The comedy gain (0.41 → 0.47) is one pair of 17.
+  - At w 0.05 the dev pairs fall (blind recall@20 0.473 → 0.407; tone 0.58 → 0.42) and year-matched co-rating dips; the plain co-rating rise is seed 0 only (seed means 3.971 against 3.975).
+  - Genre coherence rises with w by construction (it measures the same genres), so it is not evidence here.
+  - Top-level Wikidata genres are too coarse to help comedy: they can't tell a sports comedy from a stoner comedy, and they push down cross-genre matches that the blind pairs count as right (Before Sunrise → Once, A Separation → Persepolis).
+  - The single-seed paired interval and the seed means disagree in sign for B9g1 and B9g2 (seed 0 −0.023, seed means +0.030), so a paired interval from one seed can mislead by about ±0.03.
+- **Threats:** the comedy and per-kind counts are small (12 to 34); the blind pairs are Claude's picks.
+- **Decision (proposed, the user decides):** don't adopt the genre re-rank; B9 stays the base. The setting stays in the code, off by default (`genre_rerank: null`), as the record of a negative result.
+
+### E20. The test split, scored once for the step 3 pick: B9 leads, ahead of B7, B6, B3, A and C
+
+- **Run:** `moviegraph pairs hand_built hybrid llm_embedding_noyear_era llm_embedding_premise_block llm_embedding_style llm_embedding_style_v5 llm_embedding_style_blend --baseline llm_embedding_style_blend --split test` (`data/evals/must_include_pairs-test-20261222-115636.json`), 2026-12-22, after B9 was chosen on the dev split and co-rating (E17–E19). The first and only scoring of the test split; no setting was changed after it.
+- **Evidence** (112 pairs from 99 source films; 89 blind, 23 from the user's reviews):
+
+    | Variant | recall@5 | recall@20 | found@50 | @20 minus B9 (95%) | Blind (89): @5 / @20 |
+    | --- | --- | --- | --- | --- | --- |
+    | A (hand-built) | 0.223 | 0.330 | 0.473 | −0.223 (−0.324 to −0.118) | 0.247 / 0.348 |
+    | C (hybrid) | 0.134 | 0.321 | 0.429 | −0.232 (−0.341 to −0.123) | 0.169 / 0.360 |
+    | B3 | 0.214 | 0.393 | 0.545 | −0.161 (−0.250 to −0.072) | 0.191 / 0.371 |
+    | B6 | 0.304 | 0.446 | 0.661 | −0.107 (−0.183 to −0.034) | 0.270 / 0.393 |
+    | B7 | 0.250 | 0.473 | 0.634 | −0.080 (−0.151 to −0.018) | 0.225 / 0.438 |
+    | B8 | **0.312** | 0.509 | 0.661 | −0.045 (−0.110 to +0.017) | **0.292** / 0.449 |
+    | **B9** | 0.304 | **0.554** | **0.679** | | 0.270 / **0.494** |
+
+  - recall@20 by kind (pairs; A, C, B3, B6, B7, B8, B9): premise (37) 0.30, 0.16, 0.41, 0.57, 0.54, 0.65, 0.68; comedy (14) 0.21, 0.29, 0.36, 0.36, 0.57, 0.50, 0.50; tone (12) 0.08, 0.08, 0.17, 0.33, 0.25, 0.42, 0.33; movement (9) 0.22, 0.22, 0.33, 0.11, 0.22, 0.44, 0.56; people (14) 0.71, 0.86, 0.57, 0.43, 0.50, 0.36, 0.57; genre (26) 0.38, 0.42, 0.42, 0.50, 0.50, 0.46, 0.50.
+- **Reading:**
+  - The test split agrees with the dev split and co-rating: B9 has the highest recall@20, overall and on the blind pairs, and is ahead of B7 and B6 with intervals clear of 0. B8 is level within noise; B8 and B9 tie at recall@5.
+  - The headline result: one LLM-embedding variant with premise blocks (B9) finds about two-thirds more of the must-include pairs in the top 20 than the hand-built features (0.554 against 0.330). Hand-built and hybrid variants keep the edge on same-director pairs (0.71, 0.86), from their director blocks.
+- **Threats:** the blind pairs are Claude's picks and Claude built the variants (E18); per-kind counts are small; the test split was written on the same day and by the same people as the dev split, so it guards against tuning on dev, not against shared taste.
+- **Decision (user, 2026-12-22):** step 3 closes with B9 `llm_embedding_style_blend` as `active_variant` (weights v15), director cap 2, no genre re-rank. The contracts' `block_scores` now list B9's six blocks.
+
+### E21. The user's spot-check of B9: about 38 of 47, the best by eye; the "missing" director films sit in the main list
+
+- **Evidence:** the user's review of `data/runs/20261222-112220-llm_embedding_style_blend/spotcheck.md`, 2026-12-22. Lists judged right: hybrid 17, notitle_cap 28, B6 34, B7 36, B8 37, B9 38 of 47.
+  - Back from B7 (B8 had lost them): Die Hard (Skyscraper, Under Siege), Titanic (A Night to Remember), Amélie (The Umbrellas of Cherbourg), Singin' in the Rain (An American in Paris).
+  - Kept from B8: Dr. Strangelove (MASH, Catch-22, In the Loop; the best version in any run), The Silence of the Lambs (The Watcher, Mr. Brooks), Pan's Labyrinth (The Orphanage), Casablanca (Allied). New: Arrival under 2001.
+  - Lost: Persepolis (A Separation), Blue Velvet (Rear Window), Seven Psychopaths (Pulp Fiction); Groundhog Day back to B7's weaker list.
+  - Still failing: Metropolis, Bicycle Thieves, City of God, Eternal Sunshine, Everything Everywhere, Groundhog Day, The Dark Knight; Heat and Fargo end weakly.
+- **Checks by Claude:**
+  - **The reported director-row bug is not one.** Ranks in B9's lists: Metropolis → M #6, Breathless → Contempt #10, Double Indemnity → Sunset Boulevard #14 and Ace in the Hole #16, Goodfellas → Casino #11, Taxi Driver → Mean Streets #6. All are in the main list (top 20), which the director row leaves out by design (E13), and the spot-check showed only the top 5. In B8 they were also in the 50: M #8, Contempt #14, Ace in the Hole #8, Mean Streets #6; Casino #48 and Sunset Boulevard #31.
+  - **The blend does not intersect candidate lists.** B9 is one vector per film (both premise and both style blocks concatenated, combine.py); every film is scored against all 10,000, and the score is the weighted sum of block cosines, the mean of B7's and B8's when every block is present (E17).
+  - **Labels:** the "style (v4)" run is B7, on premise v3. v4 was only benchmarked, never run in full; B9 blends v3 and v5.
+  - **The numeric benchmark already exists:** 222 must-include pairs scored as recall@5, @20 and found@50 (E18), and the test split was scored for the pick (E20; B9 recall@5 0.304, recall@20 0.554).
+- **Fix:** the spot-check report now names the director's films that sit in the main list below the top 5, with their rank (`spotcheck_report`, test added; 74 tests pass). B9's regenerated report (`data/runs/20261222-122912-llm_embedding_style_blend/spotcheck.md`) has the line for 14 of the 47 titles.
+- **Reading:** by eye B9 is the best so far (38 against 37 and 36), consistent with co-rating and the pairs, though one list is within by-eye noise, as the user notes.
+- **Open (user's suggestion):** tune the v3/v5 split instead of 50/50. Possible on the dev pairs and co-rating only; the test split has been used for the pick (E20), so a re-tuned blend would have no untouched test.
+
+### E22. Clustering B9: no HDBSCAN or UMAP setting passes all three cluster checks; noise and DBCV pull against each other
+
+- **Change:** step 4 built: `moviegraph clusters` (`clustering/umap_hdbscan.py`, `map2d.py`; tests added) on the active variant B9, and `moviegraph cluster-sweep` for the broad-level checks over a grid. Checks (spec, eval table; `evals/gate.py`): DBCV > 0.3, noise share before soft assignment < 25%, largest broad cluster < 10%; the spec also asks for about 30–60 broad clusters.
+- **Evidence** (`moviegraph cluster-sweep`, `data/clusters/llm_embedding_style_blend/sweep-20261222-123710.json`; UMAP to 10 dims, cosine, `min_dist` 0, seed 0, about 90 s per projection, cached): 40 settings, UMAP `n_neighbors` 15, 30, 50, 100 × HDBSCAN (`min_cluster_size`, `min_samples`) (15, default), (15, 5), (30, 1), (30, 3), (40, 3) × selection `eom`, `leaf`. **None passes all three.** Selected rows:
+
+    | n_neighbors | min_cluster_size, min_samples, method | Broad clusters | Noise | Largest | DBCV | relative_validity |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | **30 (spec)** | **15, default (15), eom (spec)** | **66** | 34.9% | 7.0% | **0.444** | 0.133 |
+    | 30 | 30, 1, eom | 67 | **23.3%** | 7.3% | 0.140 | 0.166 |
+    | 30 | 30, 3, eom | 63 | 29.6% | 7.2% | 0.292 | 0.155 |
+    | 15 | 30, 3, eom | 73 | 29.0% | 7.0% | 0.310 | 0.179 |
+    | 15 | 40, 3, eom | 46 | 24.1% | 17.6% | 0.253 | 0.327 |
+    | 100 | 15, default, eom | 40 | 32.9% | 16.1% | 0.544 | 0.415 |
+    | 30 | 15, default, leaf | 87 | 51.3% | 2.6% | 0.545 | 0.177 |
+
+  - Earlier exploratory sweeps (same repo functions, driven from a scratch script) also tried `cluster_selection_epsilon` 0.05 to 0.25: epsilon lowers noise but merges clusters (at 0.25, 4 to 18 clusters, the largest 32% to 70%) and lowers DBCV (for example 30, 3: 0.292 → 0.177 at 0.15). Settings that get noise under 25% have DBCV 0.03 to 0.20.
+  - With the spec's settings (`moviegraph clusters`, `measures.json`): 66 broad clusters (smallest 23 films), noise 34.9%, largest 7.45%, DBCV 0.444; 86 sub-clusters (median 86 films), 29% of films soft-assigned within their broad cluster.
+  - **Noise is not thin data:** noise share is 39% for films before 2000, 34% for 2000–2023 and 31% for 2024 on; 33% without a Reception section, 35% with; plot length medians 612 and 619 words for noise and clustered films. Noise films are the ones between dense groups.
+  - **The two DBCV numbers disagree:** hdbscan's `validity_index` (full DBCV, noise excluded) and its fast `relative_validity_` differ by up to 0.4 and rank settings differently.
+  - By eye (Claude, the 8 most popular films of 14 clusters): most clusters are coherent groups: big-franchise animation and family, superhero films, Christmas films, satire comedy (Tropic Thunder, Dr. Strangelove, Borat, Airplane!), classic mystery and Hitchcock, Indian sports dramas, vigilante action. Several follow a film industry (Malayalam, 1990s Bollywood). Clusters with many soft members are looser (#65: The Wolf of Wall Street, Margin Call, Once Upon a Time in Hollywood, Crash; 81% soft).
+- **Reading:** the noise check and the DBCV check pull against each other on this catalogue: HDBSCAN can either leave a third of the films out of dense clusters (good DBCV) or take them in and blur the clusters (DBCV well under 0.3). The spec's own settings pass DBCV and cluster size but leave 35% noise; every film still gets a cluster for display through soft assignment.
+- **Threats:** one UMAP seed; DBCV depends on which implementation is used; the by-eye look covers 14 of 66 clusters and only their most popular films.
+- **Decision:** open, for the user: keep the spec's settings and relax the noise threshold (spec change), keep searching, or keep the thresholds and leave the gate failing.
 
 ## Record-keeping gaps (found 2026-12-20, fixed for future runs)
 

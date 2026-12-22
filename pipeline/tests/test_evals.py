@@ -292,3 +292,19 @@ def test_premise_measures_bare_comedy_kind_and_kind_echo():
             row("d1", "Absurdist body-swap comedy")]
     out = premise_measures(rows, comedies={"c1", "c2", "c3"})
     assert out["comedy_kind_bare"] == 2 and out["kind_example_echo"] == 1
+
+
+def test_spotcheck_names_same_director_films_in_the_main_list(tmp_path, monkeypatch):
+    import polars as pl
+
+    from evals import run
+
+    csv = tmp_path / "spot.csv"
+    csv.write_text("title,year,country,genre,what_to_check,qid\nS,2000,,,,S\n", encoding="utf-8")
+    monkeypatch.setattr(run, "SPOTCHECK", csv)
+    films = pl.DataFrame({"qid": ["S", "A", "B", "C"], "title": ["S", "A", "B", "C"], "year": [2000, 2001, 2002, 2003]})
+    sims = pl.DataFrame({"qid": ["S"] * 3, "similar_qid": ["A", "B", "C"], "rank": [1, 2, 3],
+                         "score": [0.9, 0.8, 0.7], "same_director": [False, True, True]})
+    out = run.spotcheck_report(films, sims, "v", top_n=1, director_rows={"S": []}, shown=2)
+    assert "*Same director, in the main list below the top 1:* B (2002) #2" in out
+    assert "C (2003)" not in out   # rank 3 is outside the main list, so the director row shows it instead

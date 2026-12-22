@@ -34,9 +34,11 @@ SPOTCHECK = PIPELINE / "evals" / "datasets" / "spotcheck_50.csv"
 
 
 def spotcheck_report(films: pl.DataFrame, similars: pl.DataFrame, variant: str, top_n: int = 5,
-                     director_rows: dict[str, list[tuple[str, float]]] | None = None) -> str:
+                     director_rows: dict[str, list[tuple[str, float]]] | None = None, shown: int = 20) -> str:
     """Top `top_n` per spot-check title, plus the "More from this director" row when `director_rows` is given
-    (built from the catalog by similarity/knn.py `director_row`, as the site will)."""
+    (built from the catalog by similarity/knn.py `director_row`, as the site will). The director row leaves out the
+    main list (the top `shown`), so same-director films ranked below `top_n` but within `shown` are named with their
+    rank; without that line they look missing from both (eval-runs E16, E21)."""
     names = films.select("qid", "title", "year")
     label = {q: f"{t} ({y})" for q, t, y in names.iter_rows()}
     sims = (similars.filter(pl.col("rank") <= top_n)
@@ -51,6 +53,13 @@ def spotcheck_report(films: pl.DataFrame, similars: pl.DataFrame, variant: str, 
             lines.append("- not in the catalog")
         for r in rows.iter_rows(named=True):
             lines.append(f"{r['rank']}. {r['s_title']} ({r['s_year']}), {r['score']:.3f}")
+        below = (similars.filter((pl.col("qid") == row["qid"]) & pl.col("rank").is_between(top_n + 1, shown)
+                                 & pl.col("same_director")).sort("rank")
+                 if row["qid"] and "same_director" in similars.columns else similars.clear())
+        if not below.is_empty():
+            lines.append("")
+            lines.append(f"*Same director, in the main list below the top {top_n}:* "
+                         + "; ".join(f"{label[q]} #{r}" for q, r in below.select("similar_qid", "rank").iter_rows()))
         more = (director_rows or {}).get(row["qid"] or "", [])
         if more:
             lines.append("")
@@ -88,6 +97,18 @@ def gate_lines(scores: dict) -> list[str]:
     return out
 
 
+def cluster_scores(variant: str) -> dict:
+    """The cluster checks from `moviegraph clusters` (data/clusters/<variant>/measures.json), if it has run for this
+    variant: dbcv, noise_share_max, largest_cluster_share_max and the counts. Empty otherwise."""
+    from moviegraph.clustering.umap_hdbscan import CLUSTERS
+
+    path = CLUSTERS / variant / "measures.json"
+    if not path.exists():
+        return {}
+    m = json.loads(path.read_text(encoding="utf-8"))
+    return {k: v for k, v in m.items() if k not in ("variant", "settings")}
+
+
 def run(variant: str | None = None, top_n: int = 10) -> dict:
     weights = load_config("weights")
     variant = variant or weights["active_variant"]
@@ -111,6 +132,7 @@ def run(variant: str | None = None, top_n: int = 10) -> dict:
     scores |= same_director(similars, films, top_n)
     scores |= same_year_country(similars, films, top_n)
     scores |= coverage(similars, films["qid"].to_list(), weights["similars"]["shown"])
+    scores |= cluster_scores(variant)
     scores = {k: (round(v, 4) if isinstance(v, float) and math.isfinite(v) else v) for k, v in scores.items()}
 
     run_id = run_registry.new_run_id(variant)

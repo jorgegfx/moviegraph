@@ -13,7 +13,7 @@
   "director_cap": 2,
   "candidates": [
     {"qid": "Q2", "title": "Another Film", "year": 2010, "score": 0.81,
-     "block_scores": {"plot": 0.8, "genre": 1.0, "themes": 0.6, "director": 0, "writer_style": 0.4, "cast": 0, "era": 0.7},
+     "block_scores": {"movie_doc": 0.84, "premise_v3": 0.78, "premise_v5": 0.74, "style_v3": 0.62, "style_v5": 0.66, "era": 0.97},
      "same_director": false, "reason_text": null, "reason_labels": ["similar plot"]}
   ]
 }

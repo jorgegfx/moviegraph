@@ -1,5 +1,5 @@
-version: 13                   # bump on any change; recorded in pipeline_runs
-active_variant: plot_only      # plot_only | hand_built | llm_embedding | hybrid (picked at the end of step 3)
+version: 15                   # bump on any change; recorded in pipeline_runs
+active_variant: llm_embedding_style_blend   # B9, picked at the end of step 3 (2026-12-22; eval-runs E17, E18, E20); its blocks are the contracts' block_scores
 
 variants:
   plot_only:                   # milestone 1 baseline: plot embedding alone
@@ -90,7 +90,7 @@ variants:
       era:          { weight: 0.05 }
     similars: { director_cap: 2 }
   llm_embedding_style_blend:   # B9: B7 and B8 blended: both premise versions at half weight each; with every block present the score is the mean of B7's and B8's
-    blocks:
+    blocks: &b9_blocks
       movie_doc:    { weight: 0.60, model: bge_small, title: false, year: false }
       premise_v3:   { weight: 0.125, builder: premise, model: bge_small, premise_file: premise-v3.parquet }
       premise_v5:   { weight: 0.125, builder: premise, model: bge_small, premise_file: premise-v5.parquet }
@@ -98,6 +98,15 @@ variants:
       style_v5:     { weight: 0.05, builder: style, model: bge_small, premise_file: premise-v5.parquet }
       era:          { weight: 0.05 }
     similars: { director_cap: 2 }
+  llm_embedding_blend_genre1:  # B9g1: B9 with the genre re-rank, w 0.01 (a full genre match moves a candidate about 10 ranks)
+    blocks: *b9_blocks
+    similars: { director_cap: 2, genre_rerank: 0.01 }
+  llm_embedding_blend_genre2:  # B9g2: w 0.02
+    blocks: *b9_blocks
+    similars: { director_cap: 2, genre_rerank: 0.02 }
+  llm_embedding_blend_genre5:  # B9g5: w 0.05 (about the whole spread of a 50-candidate list)
+    blocks: *b9_blocks
+    similars: { director_cap: 2, genre_rerank: 0.05 }
   hybrid_notitle:              # C1: C without the title line
     blocks:
       movie_doc:    { weight: 0.60, model: bge_small, title: false }
@@ -145,6 +154,7 @@ similars:
   shown: 20
   rerank: { enabled: false, cosine: 0.9, popularity: 0.1 }   # v1: off, score = cosine; popularity = log(pageviews)
   exclude_same_series: true
+  genre_rerank: null           # w: re-order the candidates by score + w * genre Jaccard (top-level genres) before the cap; score stays the cosine
   director_cap: null           # N: at most N same-director films in the main list, the rest in "More from this director"
   director_ignore:             # director credits that don't make a film the director's own (Wikidata marks neither; eval-runs E13)
     Q192115: [Q3772]           # Sin City: Quentin Tarantino, "special guest director"
@@ -165,3 +175,10 @@ reasons:
 graph:
   edges_per_movie: 5
   map_top_n: 2000
+
+clusters:                      # spec "Groups"; clustering/umap_hdbscan.py, map2d.py
+  umap: { dims: 10, n_neighbors: 30, min_dist: 0.0, metric: cosine, seed: 0 }
+  broad: { min_cluster_size: 15, min_samples: null, method: eom }   # tuned below if the count misses 30-60
+  sub: { min_cluster_size: 15, min_samples: null, method: eom }
+  soft_k: 15                   # noise films take the majority cluster of their 15 nearest clustered films
+  map: { dims: 2, n_neighbors: 30, min_dist: 0.1, metric: cosine, seed: 0 }
