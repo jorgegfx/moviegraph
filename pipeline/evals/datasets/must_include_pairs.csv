@@ -1,0 +1,59 @@
+split,source_title,source_year,target_title,target_year,kind,why,origin,source_qid,target_qid
+dev,Arrival,2016,Contact,1997,premise,first contact told through a scientist,user (B7 review),Q20382729,Q270215
+test,The Godfather,1972,Goodfellas,1990,genre,crime family saga,user (B7 review),Q47703,Q42047
+dev,Groundhog Day,1993,Palm Springs,2020,premise,time-loop comedy,user (B7 review),Q488655,Q65084655
+dev,Groundhog Day,1993,About Time,2013,premise,a man reliving days to get life right,user (B7 review),Q488655,Q4668586
+test,Dr. Strangelove,1964,MASH,1970,comedy,anti-war satire,user (B7 review),Q105702,Q494085
+test,Dr. Strangelove,1964,Wag the Dog,1997,comedy,political satire,user (B7 review),Q105702,Q623443
+test,Dr. Strangelove,1964,Fail-Safe,1964,premise,accidental nuclear attack,user (B7 review),Q105702,Q543505
+dev,Everything Everywhere All at Once,2022,Doctor Strange in the Multiverse of Madness,2022,premise,multiverse jumping,user (B7 review),Q83808444,Q64211112
+test,Die Hard,1988,Passenger 57,1992,premise,lone hero against terrorists in a closed space,user (B7 review),Q105598,Q325691
+test,The Silence of the Lambs,1991,Seven,1995,genre,serial-killer investigation,user (B6 review),Q133654,Q190908
+test,The Silence of the Lambs,1991,Zodiac,2007,genre,serial-killer investigation,user (B6 review),Q133654,Q218172
+test,Metropolis,1927,Nosferatu,1922,movement,German Expressionist silent film,user (B7 review),Q151599,Q151895
+test,Metropolis,1927,The Cabinet of Dr. Caligari,1920,movement,German Expressionist silent film,user (B7 review),Q151599,Q153886
+dev,Breathless,1960,The 400 Blows,1959,movement,French New Wave,user (B7 review),Q86427,Q162331
+dev,A Separation,2011,It Was Just an Accident,2025,movement,Iranian social drama,user (B7 review),Q640561,Q133866932
+dev,City of God,2002,Elite Squad,2007,movement,Brazilian favela crime drama,user (B7 review),Q220741,Q282781
+test,Double Indemnity,1944,Out of the Past,1947,genre,film noir,user (B6 review),Q478209,Q1400390
+dev,Taxi Driver,1976,Nightcrawler,2014,tone,alienated loner in a night city,user (B6 review),Q47221,Q15154975
+test,Alien,1979,The Thing,1982,genre,creature horror in an isolated crew,user (B7 review),Q103569,Q210756
+test,The Shining,1980,1408,2007,premise,a haunted hotel drives a man mad,user (B6 review),Q186341,Q203560
+dev,2001: A Space Odyssey,1968,Solaris,1972,tone,philosophical space voyage,user (B7 review),Q103474,Q125772
+dev,Lawrence of Arabia,1962,El Cid,1961,genre,historical desert epic,user (B6 review),Q228186,Q945883
+test,Pulp Fiction,1994,True Romance,1993,people,Tarantino script,user (B6 review),Q104123,Q1127709
+test,No Country for Old Men,2007,The Counselor,2013,people,Cormac McCarthy story,user (B6 review),Q183081,Q3061599
+dev,Schindler's List,1993,The Zone of Interest,2023,genre,the Holocaust,user (B7 review),Q483941,Q115993222
+dev,Blade Runner,1982,12 Monkeys,1995,tone,dystopian sci-fi noir,user (B7 review),Q184843,Q175038
+test,Airplane!,1980,The Naked Gun: From the Files of Police Squad!,1988,comedy,deadpan spoof,claude,Q497256,Q832047
+test,Annie Hall,1977,When Harry Met Sally,1989,comedy,neurotic romantic comedy,claude,Q233464,Q471169
+dev,This Is Spinal Tap,1984,Best in Show,2000,comedy,mockumentary,claude,Q7810384,Q830324
+test,Fargo,1996,In Bruges,2008,comedy,dark crime comedy,claude,Q222720,Q244931
+dev,Some Like It Hot,1959,Tootsie,1982,comedy,cross-dressing comedy,claude,Q190086,Q221249
+dev,Shaun of the Dead,2004,Zombieland,2009,comedy,zombie comedy,claude,Q858724,Q219810
+test,Superbad,2007,Booksmart,2019,comedy,last-night-before-graduation teen comedy,claude,Q679611,Q55605752
+test,The Truman Show,1998,EDtv,1999,premise,a life broadcast as a TV show,claude,Q214801,Q386291
+test,Inception,2010,Paprika,2006,premise,entering other people's dreams,claude,Q25188,Q578595
+dev,Speed,1994,Unstoppable,2010,premise,a vehicle that cannot stop,claude,Q108006,Q644276
+dev,Edge of Tomorrow,2014,Source Code,2011,premise,a soldier relives the same event,claude,Q1187607,Q266209
+test,Rear Window,1954,Disturbia,2007,premise,a confined man suspects his neighbour of murder,claude,Q34414,Q592445
+dev,Cast Away,2000,All Is Lost,2013,premise,one man surviving alone,claude,Q213411,Q2837490
+dev,Taxi Driver,1976,Joker,2019,tone,a lonely man's slide into violence,claude,Q47221,Q42759035
+dev,Her,2013,Eternal Sunshine of the Spotless Mind,2004,tone,melancholy sci-fi romance about memory and love,claude,Q788822,Q208269
+dev,Drive,2011,Thief,1981,tone,"laconic professional criminal, neon night",claude,Q732960,Q1193098
+dev,Requiem for a Dream,2000,Trainspotting,1996,tone,addiction,claude,Q487181,Q109135
+dev,Hereditary,2018,The Babadook,2014,tone,grief turned into horror,claude,Q47524071,Q16011764
+dev,Parasite,2019,Burning,2018,movement,Korean class thriller,claude,Q61448040,Q27964354
+test,Akira,1988,Ghost in the Shell,1995,movement,cyberpunk anime,claude,Q1905968,Q1066948
+dev,Easy Rider,1969,Five Easy Pieces,1970,movement,American New Wave,claude,Q503638,Q1116991
+test,Bonnie and Clyde,1967,The Graduate,1967,movement,American New Wave,claude,Q181776,Q217627
+dev,The 400 Blows,1959,Cléo from 5 to 7,1962,movement,French New Wave,claude,Q162331,Q1199628
+test,The Cabinet of Dr. Caligari,1920,The Man Who Laughs,1928,movement,German Expressionist silent film,claude,Q153886,Q1809883
+dev,Heat,1995,The Town,2010,genre,heist crime drama,claude,Q42198,Q725539
+test,Chinatown,1974,L.A. Confidential,1997,genre,Los Angeles neo-noir,claude,Q644987,Q339876
+test,"The Good, the Bad and the Ugly",1966,The Wild Bunch,1969,genre,violent western,claude,Q41483,Q994481
+test,Die Hard,1988,Lethal Weapon,1987,genre,1980s action,claude,Q105598,Q462447
+test,The Exorcist,1973,The Omen,1976,genre,demonic horror,claude,Q274167,Q836298
+test,The Social Network,2010,Steve Jobs,2015,people,Aaron Sorkin script,claude,Q185888,Q18754959
+dev,Being John Malkovich,1999,Eternal Sunshine of the Spotless Mind,2004,people,Charlie Kaufman script,claude,Q649165,Q208269
+test,Psycho,1960,Peeping Tom,1960,genre,1960 killer-voyeur thriller,claude,Q163038,Q478395

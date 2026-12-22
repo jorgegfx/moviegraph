@@ -94,7 +94,8 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 | `hybrid` (C) | movie_doc 0.60, genre 0.15, director 0.10, writer_style 0.10, era 0.05 |
 | `llm_embedding_notitle` | B with `title: false`; `_cap` adds `director_cap: 2` |
 | `llm_embedding_noyear` → `_premise_block` | B without title and year, cap 2; then a separate era block (B3); without cast (B4); with the premise line in the document (B5) or as its own block (B6) (eval-runs E9) |
-| `llm_embedding_style` (B7) | B6 on premise v3: movie_doc 0.60, premise 0.25, style 0.10, era 0.05, cap 2 (eval-runs E11, llm-findings F14) |
+| `llm_embedding_style` (B7) | B6 on premise v3: movie_doc 0.60, premise 0.25, style 0.10, era 0.05, cap 2 (eval-runs E11, E12, llm-findings F14) |
+| `llm_embedding_premise_v3` (B7a) | Ablation: B6's weights on premise v3, style not embedded (eval-runs E12) |
 | `hybrid_notitle` → `hybrid_cap` | C with one fix added per step: no title; no people line; country 0.10; era 0.10; `director_cap: 2` (2026-12-21 experiments, eval-runs E8) |
 
 `active_variant` picks which variant gets published. Comparing A, B and C is the project's headline result.
@@ -105,7 +106,7 @@ Requests are paced to about 2–3 a second for Wikimedia's rate limits. Every re
 
 1. **Exact kNN** (`similarity/knn.py`): the combined vectors are multiplied in batches of 1,024 with NumPy. At 10,000 films, brute force is fast enough, so there is no approximate index.
 2. **Series exclusion** (`similarity/series.py`): films are grouped by franchise through Wikidata series (P179), parent series and sequel links (P155/P156). Films in the same group never appear in each other's lists; the site shows them in a "Same series" row instead. Studio catalogues such as "Studio Ghibli Feature Films" are listed in `similars.series_ignore`, so they don't count as franchises.
-3. **Same director** (`knn.py`): `same_director` marks candidates sharing a director with the film. With `similars.director_cap: N` (a variant can override any `similars` setting), only the first N keep their place and the rest move to the end of the 50, so the top 20 holds at most N; the site shows the director's films in a "More from this director" row built from the catalog (`director_row`: every catalog film sharing a director, series members left out, ranked by the combined score; the spot-check report uses it too).
+3. **Same director** (`knn.py`): `same_director` marks candidates sharing a director with the film. With `similars.director_cap: N` (a variant can override any `similars` setting), only the first N keep their place and the rest move to the end of the 50, so the top 20 holds at most N; the site shows the director's films in a "More from this director" row built from the catalog (`director_row`: every catalog film sharing a director, series members and the film's main list, its top 20, left out, ranked by the combined score; the spot-check report uses it too, and the site must leave out the re-weighted top 20). Director credits listed in `similars.director_ignore` (Sin City's Tarantino, The Greatest Story Ever Told's Lean; Wikidata marks neither as guest or uncredited) don't count for the flag, the cap, the row or the same-director measure (`drop_ignored_directors`); the feature blocks keep every credit.
 4. **Output columns:** `qid`, `similar_qid`, `rank` (1–50), `score` (the combined cosine), `same_director` and one `bs_<block>` column per block with that block's raw cosine.
 
 The per-block scores matter twice downstream. The site's weight sliders re-rank the 50 stored candidates in the browser with no server call. The LLM reasons use the top two blocks as evidence. There is no popularity re-rank in v1 (`similars.rerank.enabled: false`): the score is the cosine. The full path, from block vectors to the browser re-rank, is walked through in [How weights and vectors become similarities](#how-weights-and-vectors-become-similarities).
@@ -258,7 +259,7 @@ Themes, summaries and premises run before Features. Reasons run after Similarity
 | Genre coherence | Share of top-10 similars sharing a top-level genre | ≥ 80% | Yes |
 | Coverage | Films with a full 20-item list | ≥ 99% | Yes |
 | Spot-check | 50 well-known titles reviewed by eye; lists "More from this director" too | Human sign-off | Yes |
-| Diagnostics (no threshold) | Year-matched co-rating (random partners within 2 years); same-director, same-year and same-country shares of top-10 pairs; `co-rating-ci` for seed spread, bootstrap interval and paired differences | Recorded with every run | Yes |
+| Diagnostics (no threshold) | Year-matched co-rating (random partners within 2 years); same-director, same-year and same-country shares of top-10 pairs; `co-rating-ci` for seed spread, bootstrap interval and paired differences; must-include pairs (`moviegraph pairs`: recall@5, recall@20, found@50 on `evals/datasets/must_include_pairs.csv`, dev split while tuning) | Recorded with every run | Yes |
 | Cluster quality | HDBSCAN DBCV; noise share; largest cluster share | > 0.3; < 25%; < 10% | Milestone 4 |
 | Cluster name fit | LLM judge on the 10 representative titles | ≥ 90% | Milestone 4 |
 | Reason faithfulness | LLM judge vs stored evidence, calibrated on 200 human labels | ≥ 95%, judge agreement ≥ 90% | Milestone 5 |
@@ -334,7 +335,7 @@ make publish                                              # milestone 7, gated o
 | LLM: reception summaries | Built and run: 8,545 of 8,546 films |
 | LLM: premise | Built; v1 benchmarked, v2 not run |
 | Similarity: kNN, series grouping, same-director flag and cap | Built |
-| Evals: co-rating (plain and year-matched), `co-rating-ci`, genre coherence, coverage, same-director/year/country shares, spot-check, run registry, gate | Built |
+| Evals: co-rating (plain and year-matched), `co-rating-ci`, must-include pairs, genre coherence, coverage, same-director/year/country shares, spot-check, run registry, gate | Built |
 | Clustering, graph, cluster names | Stubs (milestone 4) |
 | LLM reasons and judge | Stubs (milestone 5) |
 | Search parser, eval set | Milestone 6 |

@@ -195,3 +195,54 @@ def test_run_record_uses_the_premise_snapshot_fingerprint(tmp_path, monkeypatch)
     assert run_registry._snapshot(blocks) == {"fingerprint": "8b011005502dc321"}
     assert run_registry._snapshot({"movie_doc": {}}) is None
     assert "missing" in run_registry._snapshot({"premise": {"premise_file": "premise-v9.parquet"}})["fingerprint"]
+
+
+def test_pairs_resolve_flags_missing_ambiguous_and_same_series():
+    from evals.metrics.pairs import resolve
+
+    films = pl.DataFrame({"qid": ["a", "b", "c", "d1", "d2"], "title": ["A", "B", "C", "D", "D"],
+                          "year": [2000, 2001, 2002, 2003, 2003]})
+    pairs = pl.DataFrame({"source_title": ["A", "A", "A", "A"], "source_year": [2000] * 4,
+                          "target_title": ["B", "C", "D", "Z"], "target_year": [2001, 2002, 2003, 1999],
+                          "source_qid": [None] * 4, "target_qid": [None] * 4},
+                         schema_overrides={"source_qid": pl.String, "target_qid": pl.String})
+    out, problems = resolve(pairs, films, {"a": "s1", "c": "s1"})
+    assert out["target_qid"].to_list()[:2] == ["b", "c"]
+    assert len(problems) == 3
+    assert any("same series" in p for p in problems)
+    assert any("D (2003): 2 catalog matches" in p for p in problems)
+    assert any("Z (1999): 0 catalog matches" in p for p in problems)
+
+
+def test_pairs_ranks_and_recall():
+    from evals.metrics.pairs import paired_bootstrap, recall, target_ranks
+
+    sims = pl.DataFrame({"qid": ["a", "a", "a"], "similar_qid": ["x", "y", "z"], "rank": [1, 7, 30]})
+    pairs = pl.DataFrame({"source_qid": ["a", "a", "a", "a"], "target_qid": ["x", "y", "z", "w"]})
+    r = target_ranks(sims, pairs)
+    assert r.tolist() == [1, 7, 30, 0]                     # w is not among the candidates
+    assert recall(r, 5) == 0.25 and recall(r, 20) == 0.5 and recall(r, 50) == 0.75
+    d = paired_bootstrap(r, np.zeros(4, dtype=int), ["a"] * 4, 20, n_boot=50)
+    assert np.allclose(d, 0.5)                             # one source: every resample is the whole set
+
+
+def test_premise_measures_comedy_kind():
+    import json as _json
+
+    from evals.metrics.llm_outputs import premise_measures
+
+    def row(qid, kind):
+        return {"ok": True, "qid": qid, "title": "X", "raw": _json.dumps(
+            {"premise": "a man does a thing", "kind": kind, "tone": "wry, dry", "style": "none"})}
+    rows = [row("c1", "political satire"), row("c2", "buddy comedy"), row("d1", "deadpan crime drama"),
+            row("d2", "survival drama")]
+    out = premise_measures(rows, comedies={"c1", "c2"})
+    assert out["comedies"] == 2 and out["comedy_kind_share"] == 0.5 and out["comedy_kind_noncomedy"] == 1
+    assert "comedy_kind_share" not in premise_measures(rows)
+
+
+def test_forbidden_words_skip_black_comedy():
+    from evals.metrics.llm_outputs import FORBIDDEN
+
+    assert not FORBIDDEN.search("Psychological thriller, Black comedy")
+    assert FORBIDDEN.search("A young Black man")

@@ -1,4 +1,4 @@
-version: 8                    # bump on any change; recorded in pipeline_runs
+version: 10                   # bump on any change; recorded in pipeline_runs
 active_variant: plot_only      # plot_only | hand_built | llm_embedding | hybrid (picked at the end of step 3)
 
 variants:
@@ -76,6 +76,12 @@ variants:
       style:        { weight: 0.10, model: bge_small }
       era:          { weight: 0.05 }
     similars: { director_cap: 2 }
+  llm_embedding_premise_v3:    # B7a (ablation): B6's weights on premise v3, style cut off and not embedded
+    blocks:
+      movie_doc:    { weight: 0.65, model: bge_small, title: false, year: false }
+      premise:      { weight: 0.30, model: bge_small }
+      era:          { weight: 0.05 }
+    similars: { director_cap: 2 }
   hybrid_notitle:              # C1: C without the title line
     blocks:
       movie_doc:    { weight: 0.60, model: bge_small, title: false }
@@ -124,6 +130,9 @@ similars:
   rerank: { enabled: false, cosine: 0.9, popularity: 0.1 }   # v1: off, score = cosine; popularity = log(pageviews)
   exclude_same_series: true
   director_cap: null           # N: at most N same-director films in the main list, the rest in "More from this director"
+  director_ignore:             # director credits that don't make a film the director's own (Wikidata marks neither; eval-runs E13)
+    Q192115: [Q3772]           # Sin City: Quentin Tarantino, "special guest director"
+    Q1218601: [Q55260]         # The Greatest Story Ever Told: David Lean, uncredited
   series_ignore:               # Wikidata "series" that are studio catalogues, not franchises (checked 2026-12-20)
     Q56070713: Walt Disney Animation Studios feature film
     Q26196748: DreamWorks Animation feature films

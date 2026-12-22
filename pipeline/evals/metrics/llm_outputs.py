@@ -22,7 +22,7 @@ Themes (JSON output):
 Premise (JSON output, read from the raw answer):
 - nonlinear_share / linear_share: answers whose `structure` says "nonlinear" (or "non-linear") / "linear" alone.
 - forbidden_words: answers using a word from FORBIDDEN (nationalities, ethnicities, wars and periods, years),
-  which the prompt forbids; a fixed list, so it misses names and places it does not hold.
+  which the prompt forbids ("black comedy" is not counted, since 2026-12-21); a fixed list, so it misses names and places it does not hold.
 - example_echo: answers repeating a prompt version's own examples: its premise sentence, or two or more of its
   tone adjectives (v1: EXAMPLE_PREMISE, EXAMPLE_TONE; v2: EXAMPLE_PREMISE_V2, EXAMPLE_TONE_V2).
 - distinct_kind_share: distinct `kind` values (lowercased) per answer; premise_words: mean words of `premise`.
@@ -32,6 +32,10 @@ Premise (JSON output, read from the raw answer):
   country, region or industry (STYLE_PLACE); style_american_share, those saying American or Hollywood; top_styles,
   the five most common.
   forbidden_words leaves `style` out, since v3 allows countries and periods there.
+- Any version, when `comedies` (catalog films with comedy among their top-level genres) is given, as bench-report
+  does: comedies, how many valid answers are for comedies; comedy_kind_share, comedies whose `kind` names a kind of
+  comedy (COMEDY_KIND: satire, parody, slapstick, deadpan ...; v4 asks for it); comedy_kind_noncomedy, non-comedies
+  whose kind names one (a false positive, or a comic film Wikidata doesn't call a comedy).
 """
 
 from __future__ import annotations
@@ -59,13 +63,16 @@ PUBLICATIONS = re.compile(r"Rotten Tomatoes|Metacritic|CinemaScore|Ebert|Variety
 
 FORBIDDEN = re.compile(
     r"\b(American|British|English|German|French|Italian|Spanish|Mexican|Brazilian|Japanese|Chinese|Korean|"
-    r"Indian|Iranian|Russian|Soviet|Irish|Scottish|Australian|Jewish|Black|African|Asian|Arab|Comanche|Nazi|"
+    r"Indian|Iranian|Russian|Soviet|Irish|Scottish|Australian|Jewish|Black(?! comedy)|African|Asian|Arab|Comanche|Nazi|"
     r"WWI|WWII|World War|Cold War|Vietnam|Holocaust|Middle East|(1[89]|20)\d\d)\b")
 EXAMPLE_PREMISE = "relives the same day until he changes"  # premise v1's examples; v2's are below
 EXAMPLE_TONE = ("melancholy", "slow-burn", "cerebral")
 EXAMPLE_PREMISE_V2 = "agrees to one last job"
 EXAMPLE_TONE_V2 = ("tense", "wry", "bleak")  # kept in v3
 EXAMPLE_STYLE_V3 = ("dogme 95", "british kitchen-sink realism", "hong kong wuxia")
+COMEDY_KIND = re.compile(  # the kinds of comedy premise v4 lists, and near variants, in a `kind` answer
+    r"satir|parod|spoof|slapstick|deadpan|absurd|black comedy|dark comedy|screwball|romantic comedy|rom-?com|farc"
+    r"|cringe|mockumentary", re.IGNORECASE)
 STYLE_PLACE = re.compile(  # country, region or industry words in a v3 style answer
     r"\b(American|Hollywood|British|English|French|Italian|German|Japanese|Korean|Indian|Bollywood|Telugu|Tamil|"
     r"Hong Kong|Chinese|Iranian|Brazilian|Spanish|Mexican|Australian|Soviet|Russian|European|Latin American)\b",
@@ -120,8 +127,8 @@ def themes_measures(rows: list[dict[str, Any]], top: int = 5) -> dict[str, Any]:
     }
 
 
-def premise_measures(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    ok = []
+def premise_measures(rows: list[dict[str, Any]], comedies: set[str] | None = None) -> dict[str, Any]:
+    ok, qids = [], []
     for r in rows:
         if not r.get("ok"):
             continue
@@ -129,6 +136,7 @@ def premise_measures(rows: list[dict[str, Any]]) -> dict[str, Any]:
             ok.append(json.loads(re.search(r"\{.*\}", r["raw"], re.DOTALL).group(0)))
         except (AttributeError, json.JSONDecodeError):
             continue
+        qids.append(r.get("qid"))
     n = max(len(ok), 1)
     out: dict[str, Any] = {"items": len(rows), "valid": len(ok)}
     if any("structure" in d for d in ok):  # v1, v2
@@ -154,6 +162,12 @@ def premise_measures(rows: list[dict[str, Any]]) -> dict[str, Any]:
         out["style_american_share"] = round(sum(bool(re.search(r"american|hollywood", s)) for s in named) / n, 2)
         out["title_in_answer"] = sum(_title_words_in(r, d) for r, d in zip([r for r in rows if r.get("ok")], ok))
         out["top_styles"] = ", ".join(f"{s} ({c})" for s, c in Counter(named).most_common(5))
+    if comedies is not None:  # any version: does `kind` name a kind of comedy (v4 asks for it on comedies)
+        hit = [bool(COMEDY_KIND.search(d.get("kind", ""))) for d in ok]
+        com = [q in comedies for q in qids]
+        out["comedies"] = sum(com)
+        out["comedy_kind_share"] = round(sum(h for h, c in zip(hit, com) if c) / max(sum(com), 1), 2)
+        out["comedy_kind_noncomedy"] = sum(h for h, c in zip(hit, com) if not c)
     return out
 
 

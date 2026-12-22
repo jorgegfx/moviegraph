@@ -49,7 +49,8 @@ def postprocess(data: dict[str, Any]) -> str:
 
     Tone is left out when empty, style when the model says "none" (v3: most mainstream films). v2 also asked for
     `structure`, which was never kept: in its benchmark about 12 of the 20 spot-check answers other than "linear"
-    were wrong (llm-findings F13); v3 no longer asks for it.
+    were wrong (llm-findings F13); v3 no longer asks for it. v4 changes only the prompt: a comedy's kind names its
+    kind of comedy (satire, deadpan, slapstick ...), so the line's format is unchanged.
     """
     kind, premise, tone = (_clean(data[k]) for k in ("kind", "premise", "tone"))
     style = _clean(data.get("style", ""))

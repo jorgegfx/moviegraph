@@ -15,6 +15,7 @@ from moviegraph.settings import CATALOG, EVALS, PIPELINE, SIMILARS, load_config
 
 from .gate import THRESHOLDS
 from .metrics import movielens
+from .metrics.pairs import recall
 from .metrics.similars import (
     co_rating,
     co_rating_bootstrap,
@@ -58,13 +59,20 @@ def spotcheck_report(films: pl.DataFrame, similars: pl.DataFrame, variant: str, 
     return "\n".join(lines)
 
 
-def _director_rows(films: pl.DataFrame, variant: str, weights: dict) -> dict[str, list[tuple[str, float]]]:
+def _director_rows(films: pl.DataFrame, similars: pl.DataFrame, variant: str,
+                   weights: dict) -> dict[str, list[tuple[str, float]]]:
+    """Each spot-check film's director row, leaving out the films in its main list (the top `shown`, 20)."""
     from moviegraph.features.combine import run as combine_run
     from moviegraph.similarity.knn import director_row, series_groups, settings
 
     c = combine_run(variant)
-    series = series_groups(films, settings(weights, variant))
-    return {q: director_row(c, films, series, q) for q in pl.read_csv(SPOTCHECK)["qid"].drop_nulls().to_list()}
+    sim_cfg = settings(weights, variant)
+    series = series_groups(films, sim_cfg)
+    shown = (similars.filter(pl.col("rank") <= sim_cfg["shown"]).group_by("qid")
+             .agg(pl.col("similar_qid")).rows())
+    main = {q: set(s) for q, s in shown}
+    return {q: director_row(c, films, series, q, exclude=main.get(q, set()))
+            for q in pl.read_csv(SPOTCHECK)["qid"].drop_nulls().to_list()}
 
 
 def gate_lines(scores: dict) -> list[str]:
@@ -85,6 +93,8 @@ def run(variant: str | None = None, top_n: int = 10) -> dict:
     variant = variant or weights["active_variant"]
     films = pl.read_parquet(CATALOG / "films.parquet")
     similars = pl.read_parquet(SIMILARS / f"{variant}.parquet")
+    from moviegraph.similarity.knn import drop_ignored_directors, settings
+    films = drop_ignored_directors(films, settings(weights, variant))  # same-director measure and director row
 
     ml_ids = movielens.join(films)
     log.info("MovieLens join: %d of %d catalog films", ml_ids.height, films.height)
@@ -106,7 +116,7 @@ def run(variant: str | None = None, top_n: int = 10) -> dict:
     run_id = run_registry.new_run_id(variant)
     path = run_registry.record(run_id, variant, films.height, scores)
     (path.parent / "spotcheck.md").write_text(
-        spotcheck_report(films, similars, variant, director_rows=_director_rows(films, variant, weights)),
+        spotcheck_report(films, similars, variant, director_rows=_director_rows(films, similars, variant, weights)),
         encoding="utf-8")
 
     log.info("run %s (%s)", run_id, variant)
@@ -160,4 +170,65 @@ def uncertainty(variants: list[str], baseline: str | None = None, seeds: int = 2
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, indent=2), encoding="utf-8")
     log.info("written: %s", path)
+    return out
+
+
+PAIRS = PIPELINE / "evals" / "datasets" / "must_include_pairs.csv"
+
+
+def resolve_pairs(path=PAIRS, write: bool = True) -> list[str]:
+    """Fill the pair set's QIDs from the catalog and check every pair (evals/metrics/pairs.py `resolve`).
+
+    Writes the QIDs back only when there are no problems; returns the problems."""
+    from moviegraph.similarity.knn import series_groups, settings
+
+    from .metrics.pairs import read_pairs, resolve
+
+    films = pl.read_parquet(CATALOG / "films.parquet")
+    weights = load_config("weights")
+    groups = series_groups(films, settings(weights, weights["active_variant"]))
+    resolved, problems = resolve(read_pairs(path), films, dict(zip(films["qid"].to_list(), groups, strict=True)))
+    for p in problems:
+        log.warning("pair problem: %s", p)
+    if write and not problems:
+        resolved.write_csv(path)
+        log.info("resolved %d pairs, QIDs written to %s", resolved.height, path)
+    return problems
+
+
+def pair_eval(variants: list[str], baseline: str | None = None, split: str = "dev", n_boot: int = 1000,
+              path=PAIRS) -> dict:
+    """Score each variant on the must-include pairs of one split (dev by default; test is held out until the step 3
+    pick). Writes data/evals/must_include_pairs-<split>-<timestamp>.json."""
+    from .metrics.pairs import KS, paired_bootstrap, read_pairs, summary, target_ranks
+
+    pairs = read_pairs(path)
+    if pairs["source_qid"].is_null().any() or pairs["target_qid"].is_null().any():
+        raise SystemExit("pairs have no QIDs yet: run `moviegraph pairs --resolve` first")
+    if split != "all":
+        pairs = pairs.filter(pl.col("split") == split)
+    sources = pairs["source_qid"].to_list()
+    ranks = {v: target_ranks(pl.read_parquet(SIMILARS / f"{v}.parquet"), pairs)
+             for v in {*variants, *([baseline] if baseline else [])}}
+    out: dict = {"split": split, "pairs": pairs.height, "sources": len(set(sources)), "n_boot": n_boot,
+                 "baseline": baseline, "variants": {}, "ranks": {}}
+    log.info("must-include pairs, split %s: %d pairs from %d source films", split, pairs.height, len(set(sources)))
+    for v in variants:
+        r = summary(ranks[v], pairs)
+        log.info("  %-28s recall@5 %.3f  recall@20 %.3f  found@50 %.3f", v, r["recall@5"], r["recall@20"],
+                 r["recall@50"])
+        if baseline and v != baseline:
+            for k in KS[:2]:
+                d = paired_bootstrap(ranks[v], ranks[baseline], sources, k, n_boot)
+                r[f"diff@{k}_vs_baseline"] = round(float(recall(ranks[v], k) - recall(ranks[baseline], k)), 4)
+                r[f"diff@{k}_ci95"] = [round(float(x), 4) for x in np.percentile(d, [2.5, 97.5])]
+                log.info("  %-28s @%d minus %s: %+.3f, paired bootstrap 95%% %+.3f to %+.3f", "", k, baseline,
+                         r[f"diff@{k}_vs_baseline"], *r[f"diff@{k}_ci95"])
+        out["variants"][v] = r
+        out["ranks"][v] = {f"{a} -> {b}": int(x) for a, b, x in
+                           zip(pairs["source_title"], pairs["target_title"], ranks[v], strict=True)}
+    path_out = EVALS / f"must_include_pairs-{split}-{datetime.now():%Y%m%d-%H%M%S}.json"
+    path_out.parent.mkdir(parents=True, exist_ok=True)
+    path_out.write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
+    log.info("written: %s", path_out)
     return out

@@ -13,6 +13,7 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 | Co-rating agreement | For each top-10 pair with both films in MovieLens 25M, the Jaccard overlap of the users who rated each film ≥ 4, averaged over pairs. Divided by the same mean over random pairs drawn for the same source films (`numpy` generator, seed 0). Implementation and rationale: `pipeline/evals/metrics/similars.py`. Spec threshold: ≥ 3× random |
 | Genre coherence | Share of top-10 pairs that share at least one top-level genre (`config/genres.yaml`), over films that have a genre. Threshold: ≥ 0.8 |
 | Coverage | Share of films with a full list of 20 similars. Threshold: ≥ 0.99 |
+| Must-include pairs | `uv run moviegraph pairs <variants...> --baseline <variant>` (`evals/run.py` `pair_eval`, measures in `evals/metrics/pairs.py`): for 58 hand-picked (source, target) pairs in `pipeline/evals/datasets/must_include_pairs.csv`, the share whose target ranks in the source's top 5 (recall@5), top 20 (recall@20) or anywhere in the 50 candidates (found@50), in the default ranking. Paired bootstrap over source films, 1,000 resamples. Dev split (28 pairs) while tuning; the test split (30) is held out until the step 3 pick. No threshold |
 | Spot-check | Top 10 for the fixed 50 titles (`pipeline/evals/datasets/spotcheck_50.csv`), read by eye |
 | Determinism | Embeddings are cached by text hash, kNN is exact and the random pairs are seeded, so rerunning one configuration gives the same scores. Score differences between runs therefore come from configuration or data changes. Whether a difference is larger than the measurement's own uncertainty is a separate question: see E6 and `moviegraph co-rating-ci` |
 | Year-matched co-rating | `co_rating_vs_year_matched` in every run from 2026-12-21 09:30, and `co-rating-ci --year-matched`: the same score, but each random partner is drawn from films released within 2 years of the source film. Random pairs that only share a year score 2.15× on the plain score and 1.07× on this one (E9), so this one measures agreement beyond period. The gate still uses the plain score (spec) |
@@ -24,6 +25,10 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261221-204012-llm_embedding_style` | B7 | ingest v4 | `similars.director_ignore` for Sin City/Tarantino and Greatest Story/Lean (weights v10, E13). Pulp Fiction → Sin City (#1) no longer flagged same-director; scores identical | 3.883 | 0.945 | 1.000 | 7,110 | |
+| `20261221-200717-llm_embedding_style` | B7 | ingest v4 | Same as B7 below; rerun only to rebuild the spot-check's director row without the main list's films (E13). Scores identical | 3.883 | 0.945 | 1.000 | 7,110 | |
+| `20261221-200005-llm_embedding_premise_v3` | B7a (ablation) | ingest v4 | B6's weights on premise v3, style cut off and not embedded (weights v9) | 3.656 | 0.945 | 1.000 | 7,110 | |
+| `20261221-195917-llm_embedding_style` | B7 | ingest v4 | B6 on premise v3, style as its own block (movie_doc 0.60, premise 0.25, style 0.10, era 0.05; weights v8) | 3.883 | 0.945 | 1.000 | 7,110 | |
 | `20261221-163026-llm_embedding_premise_block` | B6 | ingest v4 | Same as below; rerun only to rebuild the spot-check's director row from the catalog (E11). Scores identical | 3.630 | 0.946 | 1.000 | 7,108 | |
 | `20261221-162216-llm_embedding_premise_block` | B6 | ingest v4 | B3 with the premise line as its own block (movie_doc 0.65, premise 0.30, era 0.05; weights v7, premise v2) | 3.630 | 0.946 | 1.000 | 7,108 | |
 | `20261221-162155-llm_embedding_premise` | B5 | ingest v4 | B3 with the premise line first in the document (weights v7, premise v2) | 3.533 | 0.929 | 1.000 | 7,110 | |
@@ -460,6 +465,90 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
   - The user would rerun the spot-check after fix 1.
 - **Tension to note:** premise v2 forbids nationalities because the user found that country and ethnicity identity outweighed genre (E9). Fix 1 asks for origin back, as film style ("Iranian domestic drama"), not identity. A v3 prompt has to draw that line.
 - **Decision:** B6 is the best variant so far by the user's review. Next fix pending the user's choice.
+
+### E12. The style block (B7) gives the largest co-rating gain over B3, and puts the movement neighbours back on the target films
+
+- **Runs:** B7 `20261221-195917-llm_embedding_style` and the ablation B7a `20261221-200005-llm_embedding_premise_v3`, both on the premise v3 full run (llm-findings F14, `data/llm/premise.parquet`, 10,000 of 10,000 films, queue fingerprint `d0c713d20f86c1df`). B7a has B6's weights with the style cut off and not embedded, so B7 minus B7a isolates the style block.
+- **Evidence: measures** (`co-rating-ci`, seeds 0–19, 1,000 bootstrap resamples; files `data/evals/co_rating_uncertainty-20261221-195930.json` and `co_rating_uncertainty-year_matched-20261221-195935.json` against B3, `co_rating_uncertainty-20261221-200008.json` and `co_rating_uncertainty-year_matched-20261221-200011.json` against B7a):
+
+    | Variant | Co-rating | Paired difference (95%) | Year-matched | Paired difference (95%) | Genre coherence | Same director | Same year | Same country |
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+    | B3 | 3.676 | | 1.730 | | 0.942 | 3.5% | 3.2% | 87.6% |
+    | B6 (premise v2 block) | 3.630 | −0.048 vs B3 (−0.145 to +0.056) | 1.680 | −0.050 vs B3 (−0.087 to −0.013) | 0.946 | 2.6% | 3.3% | 85.2% |
+    | B7a (premise v3, no style) | 3.656 | | 1.697 | | 0.945 | 2.6% | 3.2% | 85.3% |
+    | **B7 (style block 0.10)** | **3.883** | +0.208 vs B3 (+0.106 to +0.307); +0.227 vs B7a (+0.130 to +0.322) | **1.795** | +0.065 vs B3 (+0.026 to +0.102); +0.098 vs B7a (+0.064 to +0.134) | 0.945 | 2.7% | 3.3% | 88.9% |
+    | B no title, cap 2 (for reference) | 4.177 | | 1.945 | | 0.918 | 3.7% | | |
+
+  - Random pairs: same country 53.9%, same year 2.25%.
+  - The v3 premise line alone (B7a) scores level with B6: the gain is the style block's, not the new prompt's premise, kind or tone.
+- **Evidence: by eye** (Claude, top 5 of the target films in `20261221-195917-llm_embedding_style/spotcheck.md`):
+  - Breathless: Le Samouraï, The 400 Blows, Diabolique, Papillon, Last Tango in Paris. Director row Contempt, Alphaville.
+  - Bicycle Thieves: Nights of Cabiria, La Dolce Vita, The Sicilian, La Strada, 1900. Italian, though Fellini rather than strict neorealism (the catalog has 5 Italian films from 1943–55, E11).
+  - A Separation: The Seed of the Sacred Fig, The Stoning of Soraya M., It Was Just an Accident, Gargi, Dorothy.
+  - Metropolis: THX 1138, On the Silver Globe, Frankenstein (1931), Fahrenheit 451, The City of Lost Children. Still no silent films.
+  - City of God: Boyz n the Hood, Menace II Society, Elite Squad, Clockers, Fresh. Premise neighbours; one Brazilian film.
+  - Amélie: Chocolat, Marie Antoinette, Midnight in Paris, The Umbrellas of Cherbourg, The Dreamers. The title leak (Little Amélie) is out of the top 5.
+  - City Lights: The Kid and Modern Times at #1 and #2, then Under the Cherry Moon and What a Way to Go!.
+- **Reading:**
+  - Style, at weight 0.10, is the first change since the title removal that raises co-rating and fixes lists by eye together.
+  - Same-country share rises 3.6 points (85.3% to 88.9%). Style is mostly a country label (91% of styles name a country or region, F14), so part of the gain may be MovieLens users co-rating films of one country, the same kind of shortcut as the year (E9). The country block in C3 (Wikidata P495, 0.10) did not raise co-rating (E8), so style carries more than country alone; how much more is untested.
+  - The style comes from the model's knowledge of the film by title (llm-findings T10), not only from the given text.
+- **Decision:** pending the user's spot-check of B7 (E13).
+
+### E13. The user's spot-check of B7: about 36 of 47 right, the best so far; comedy lists lose their kind of humour
+
+- **Evidence: the user's review** of `20261221-195917-llm_embedding_style/spotcheck.md`, 2026-12-21. About 36 of 47 lists are right, against about 34 for B6 (E11).
+  - **Better:**
+    - Arrival (the spec's search example): Another Earth, 2001, Solaris, Sphere; After the Dark is the one odd pick.
+    - Blade Runner: Alphaville, Klute, 12 Monkeys, Upgrade, a sci-fi and noir bridge.
+    - 2001: both Solaris films and Interstellar.
+    - Breathless: The 400 Blows and Le Samouraï back, the Godard row back; Papillon still odd.
+    - Alien: The Thing, both Body Snatchers. The Shining: In the Mouth of Madness. The Matrix: Equilibrium, Alita. Mad Max: The Rover, Doomsday.
+    - Schindler's List: The Zone of Interest.
+    - A Separation: three Iranian films. City of God: Elite Squad back, the rest US hood films.
+    - Amélie: The Umbrellas of Cherbourg, Chocolat, Midnight in Paris, closer to whimsy; Delicatessen and The City of Lost Children in the director row.
+    - The Dark Knight: Watchmen and Sin City.
+  - **Worse: comedy lists lose their kind of humour.** The style describes a film's look more than its kind of comedy.
+    - Dr. Strangelove: Spies Like Us and MacGruber (slapstick); MASH, Wag the Dog and Fail-Safe lost; In the Loop the one good new pick.
+    - Groundhog Day: About Time out; Jersey Girl, In & Out, Father of the Bride Part II generic; 50 First Dates fair.
+    - Everything Everywhere: CJ7 and Around the World in 80 Days, a Hong Kong comedy and cast drift; Doctor Strange in the Multiverse of Madness out.
+    - City Lights: Under the Cherry Moon and Brief Encounter.
+  - **One bad pick at the end:** Encanto (Pan's Labyrinth), Fast Five and Furious 7 (Die Hard; Passenger 57 lost), The Man Who Knew Too Much (Casablanca).
+  - **The director row repeats the main list:** The Kid and Modern Times under City Lights; also Rashomon, Spirited Away, Fargo, Annie Hall, Parasite and about 15 more.
+  - **Credit quirks:** Sin City counts as a Tarantino film (guest director), The Greatest Story Ever Told as a Lean film.
+  - **Still failing:** Metropolis and Bicycle Thieves get no silent or neorealist films; the Ewok films stay in Star Wars' list; scores are compressed (Encanto's bad pick scores 0.795), so no threshold filters bad picks.
+  - **The user's next steps:** (1) leave the main list out of the director row and use the primary director only; (2) add the kind of comedy to the style (satire, deadpan, slapstick, absurdist); (3) the genre-overlap re-rank (would drop Encanto's, Fast Five's and Breathless's odd picks); (4) a numeric evaluation: MovieLens co-ratings, or a hand-made set of about 50 must-include pairs (Arrival → Contact, The Godfather → Goodfellas, Groundhog Day → Palm Springs) scored as recall@5. The user would lock B7 as the base and do (4) next.
+- **Evidence: Claude's checks**
+  - **Director row repeats: fixed.** `director_row` takes `exclude`, and the spot-check passes each film's top 20 (the site's main list, spec). No row in the new report repeats its top 20 (checked over all 48 rows). City Lights' row is now A Countess from Hong Kong, Limelight, The Great Dictator. New report: `20261221-200717-llm_embedding_style/spotcheck.md`; scores unchanged. On the site, the row must also leave out the re-weighted top 20.
+  - **Primary director: not fixed, Wikidata cannot tell.** The cached entities list Sin City's directors as Robert Rodriguez, Frank Miller, Quentin Tarantino, and The Greatest Story Ever Told's as George Stevens, David Lean, with no qualifiers on any credit. Claude tried "each film's first-listed director directed the other": it drops Sin City and Greatest Story, but also 975 of the 25,171 catalog pairs that share a director, nearly all real co-directions (Delicatessen lists Marc Caro first, so it leaves Amélie's row; The Big Lebowski and Drive-Away Dolls; Airplane! and The Naked Gun 2½; the Farrellys; most animation). Reverted. The user chose a hand-kept list instead: `similars.director_ignore` in `weights.yaml` (v10), run `20261221-204012-llm_embedding_style`.
+  - **Silent and neorealist films** (by QID; a title lookup first hit the 2001 anime Metropolis):
+    - Metropolis (1927, Q151599): M at #6, Sunrise at #20, Nosferatu at #29; Caligari, The Passion of Joan of Arc and Battleship Potemkin not in the 50. The silent films are in the catalog and in the list, only below the top 5 the report shows. Their styles say "German Expressionism", as Metropolis's does.
+    - Bicycle Thieves: Umberto D., Rome, Open City, Shoeshine and La Terra Trema are not in the catalog. That one is a catalog gap.
+- **Decision:** B7 is the best variant so far by the user's review and by co-rating (E12). The user proposes locking it as the base; whether that sets `active_variant` (a spec decision) is open.
+
+
+### E14. Must-include pairs, dev split: B7 leads overall, but B6 leads on the pairs chosen blind
+
+- **The set** (`pipeline/evals/datasets/must_include_pairs.csv`, README there): 58 pairs, filled by Claude at the user's request. 26 are pairs the user named in the B6 and B7 reviews (E11, E13); 32 Claude chose from general film knowledge before looking at any variant's list for them, then checked only that both films are in the catalog. Four first choices were not in the catalog and were replaced (Lost in Translation, Man with a Movie Camera) or retitled (Se7en is "Seven", "When Harry Met Sally" has no ellipsis). `moviegraph pairs --resolve`: all 58 resolve to one catalog film each, none in the same series. Kinds: premise 13, genre 13, movement 11, comedy 9, tone 8, people 4. Split by source film: 28 dev, 30 test.
+- **Evidence** (`moviegraph pairs hand_built llm_embedding_noyear_era llm_embedding_premise_block llm_embedding_style --baseline llm_embedding_style`, dev split; `data/evals/must_include_pairs-dev-20261221-205215.json`):
+
+    | Variant | recall@5 | recall@20 | found@50 | @5 minus B7 (95%) | @20 minus B7 (95%) | recall@20, user pairs (12) | recall@20, Claude pairs (16) |
+    | --- | --- | --- | --- | --- | --- | --- | --- |
+    | A (hand-built) | 0.071 | 0.214 | 0.321 | −0.321 (−0.518 to −0.107) | −0.500 (−0.704 to −0.286) | 0.25 | 0.19 |
+    | B3 | 0.250 | 0.429 | 0.571 | −0.143 (−0.308 to 0.000) | −0.286 (−0.481 to −0.103) | 0.58 | 0.31 |
+    | B6 | 0.321 | 0.679 | 0.857 | −0.071 (−0.300 to +0.173) | −0.036 (−0.241 to +0.154) | 0.75 | 0.62 |
+    | **B7** | **0.393** | **0.714** | 0.786 | | | **1.00** | 0.50 |
+
+  - By kind at recall@20 (A, B3, B6, B7): premise (7 pairs) 0.14, 0.29, 1.00, 0.71; movement (6) 0.33, 0.67, 0.50, 1.00; tone (8) 0.25, 0.38, 0.62, 0.62; comedy (3) 0.33, 0.33, 0.67, 0.67; genre (3) 0.00, 0.67, 0.67, 0.67; people (1) 0, 0, 0, 0.
+  - Never found by any variant: This Is Spinal Tap → Best in Show, Taxi Driver → Joker, Being John Malkovich → Eternal Sunshine.
+  - B7 loses premise pairs B6 had near the top: Arrival → Contact (#4 to #12), Groundhog Day → About Time (#2 to #16), Everything Everywhere → Doctor Strange in the Multiverse of Madness (#5 to #15), Speed → Unstoppable (#4 to #25), Heat → The Town (#42 to out). It gains movement pairs: Breathless → The 400 Blows (#13 to #2), A Separation → It Was Just an Accident (#29 to #3), City of God → Elite Squad (#34 to #3).
+- **Reading:**
+  - Both premise variants beat A and B3 clearly. A finds 3 of 28 in the top 5.
+  - B6 and B7 are within noise of each other on 28 pairs.
+  - The user pairs favour B7 by construction: 10 of the 12 come from the B7 review, mostly lists the user praised in B7. On the 16 Claude pairs, B6 leads (0.62 against 0.50). Neither half is a clean test: the user pairs were picked after seeing B7, the Claude pairs by someone who built the variants.
+  - The breakdown matches the user's B7 review: style helps movement and costs premise (and comedy, E13).
+- **Threats:** small (28 pairs, 26 source films; one pair moves recall by 0.036); one person's taste per origin; targets missing from MovieLens or recent films are not a factor here, but the default ranking is (the site re-weights).
+- **Decision:** none yet. The set is the yardstick for premise v4 (comedy kind) and the re-rank, on the dev split; the test split waits for the step 3 pick.
 
 ## Record-keeping gaps (found 2026-12-20, fixed for future runs)
 

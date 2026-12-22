@@ -56,6 +56,21 @@ def top_k(c: Combined, series: list[str | None], k: int, batch: int = 1024) -> p
     return df.with_columns(**{name: pl.Series(v) for name, v in block_cols.items()})
 
 
+def drop_ignored_directors(films: pl.DataFrame, sim_cfg: dict) -> pl.DataFrame:
+    """Remove the director credits listed in `similars.director_ignore` (film QID -> director QIDs).
+
+    Wikidata's P57 has guest and uncredited directors with no qualifier to tell them apart (eval-runs E13), and a
+    rule on credit order drops real co-directors, so the exceptions are kept by hand. Applies to the same-director
+    flag, the cap, the director row and the same-director measure; the feature blocks keep every credit.
+    """
+    ignore = {q: set(d) for q, d in (sim_cfg.get("director_ignore") or {}).items()}
+    if not ignore:
+        return films
+    cleaned = [[d for d in (ds or []) if d not in ignore.get(q, ())] for q, ds in
+               zip(films["qid"].to_list(), films["director_qids"].to_list())]
+    return films.with_columns(pl.Series("director_qids", cleaned, dtype=pl.List(pl.String)))
+
+
 def mark_same_director(df: pl.DataFrame, films: pl.DataFrame) -> pl.DataFrame:
     dirs = films.select("qid", pl.col("director_qids").fill_null([]).alias("_d"))
     out = (df.join(dirs, on="qid", how="left")
@@ -73,12 +88,14 @@ def cap_same_director(df: pl.DataFrame, cap: int) -> pl.DataFrame:
             .drop("_over"))
 
 
-def director_row(c: Combined, films: pl.DataFrame, series: list[str | None], qid: str, n: int = 5) -> list[tuple[str, float]]:
+def director_row(c: Combined, films: pl.DataFrame, series: list[str | None], qid: str, n: int = 5,
+                 exclude: set[str] | frozenset[str] = frozenset()) -> list[tuple[str, float]]:
     """The "More from this director" row: catalog films sharing a director with `qid`, ranked by combined score.
 
     Built from the catalog, not from the 50 candidates (spec, decision 2026-12-21), so a director's films show even
-    when the similarity alone ranks them below 50. The film itself and its series group (shown in "Same series")
-    are left out. Returns (qid, score) pairs, best first.
+    when the similarity alone ranks them below 50. Left out: the film itself, its series group (shown in "Same
+    series") and `exclude`, the films already in the main list (the top 20), so the row does not repeat them. Any
+    Wikidata director credit counts (P57 marks no guest or uncredited credits). Returns (qid, score) pairs, best first.
     """
     i = c.qids.index(qid)
     dirs = films["director_qids"].to_list()
@@ -86,7 +103,8 @@ def director_row(c: Combined, films: pl.DataFrame, series: list[str | None], qid
     if not mine:
         return []
     out = [(j, float(c.vectors[i] @ c.vectors[j])) for j in range(len(c.qids))
-           if j != i and mine & set(dirs[j] or []) and not (series[i] and series[j] == series[i])]
+           if j != i and c.qids[j] not in exclude and mine & set(dirs[j] or [])
+           and not (series[i] and series[j] == series[i])]
     return [(c.qids[j], s) for j, s in sorted(out, key=lambda x: -x[1])[:n]]
 
 
@@ -108,6 +126,7 @@ def run(variant: str | None = None) -> pl.DataFrame:
     films = pl.read_parquet(CATALOG / "films.parquet")
     c = combine_run(variant)
     series = series_groups(films, sim_cfg)
+    films = drop_ignored_directors(films, sim_cfg)
     if any(series):
         sizes = pl.Series(series).drop_nulls().value_counts(sort=True)
         log.info("series groups: %d films in %d groups; largest %s", sizes["count"].sum(), sizes.height,

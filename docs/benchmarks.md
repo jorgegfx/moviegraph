@@ -8,7 +8,9 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-21 20:55–20:56 | Sample | premise v4 | llama3.1 | 50 spot-check + 100 random | [premise v4](#2026-12-21-premise-v4-comedy-kind-spot-check-and-random-samples) |
 | 2026-12-21 16:54–16:56 | Sample | premise v3 | llama3.1 | 50 spot-check + 100 random | [premise v3](#2026-12-21-premise-v3-style-field-spot-check-and-random-samples) |
+| 2026-12-21 17:34–19:23 | Production | premise v3 | llama3.1 | 10,000 | [premise v3 full run](#2026-12-21-premise-v3-full-run-production-queue) |
 | 2026-12-21 14:25–16:13 | Production | premise v2 | llama3.1 | 10,000 | [premise full run](#2026-12-21-premise-full-run-production-queue) |
 | 2026-12-21 13:10–13:12 | Sample | premise v2 | llama3.1 | 50 spot-check + 100 random | [premise v2](#2026-12-21-premise-v2-spot-check-and-random-samples) |
 | 2026-12-21 09:39–09:41 | Sample | premise v1 | llama3.1 | 50 spot-check + 100 random | [premise v1](#2026-12-21-premise-v1-spot-check-and-random-samples) |
@@ -18,6 +20,52 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-21: premise v4 (comedy kind), spot-check and random samples
+
+**Question:** does asking `kind` to name the kind of comedy (the user's fix 2 in eval-runs E13) give comedies a comedy kind without leaking it into non-comedies?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt premise --spotcheck`, then `--n 100` (seed 0), from `pipeline/`. Run by Claude Code with the user's approval |
+| Prompt | `premise` v4, fingerprint `17a6537c3d10e9e3`: v3 plus one sentence on the kind line (llm-findings.md, Appendix A) |
+| Model | As in v2 |
+| Files | `data/llm/benchmarks/premise-spotcheck-llama3.1_latest-20261221-205524.jsonl`, `premise-llama3.1_latest-20261221-205634.jsonl` |
+
+**Results** (`moviegraph bench-report`; the comedy measures are new, `premise_measures` with the catalog's comedies by Wikidata top-level genre; forbidden words recounted without "black comedy")
+
+| Sample | Version | Films/hour | Valid | Comedies with a comedy kind | Non-comedies with one | Forbidden words | Example echo | Distinct kinds |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 50 spot-check | v3 | 4,146 | 50 | 5 of 15 | 0 of 35 | 6 | 15 | 96% |
+| 50 spot-check | v4 | 4,193 | 50 | 10 of 15 | 0 of 35 | 8 | 16 | 96% |
+| 100 random | v3 | 5,159 | 100 | 10 of 36 | 2 of 64 | 5 | 7 | 83% |
+| 100 random | v4 | 5,272 | 100 | 16 of 36 | 7 of 64 | 9 | 9 | 79% |
+
+- **Better:** Groundhog Day "absurdist comedy", Parasite "social satire, dark comedy", Fargo "black comedy, crime thriller", Silent Movie "slapstick comedy".
+- **Worse:** the kind drops its subject and copies the example: Everything Everywhere "Absurdist body-swap comedy" (v3 "Multiverse sci-fi comedy"), Back to the Future "body-swap comedy" (v3 "Time-travel comedy").
+- **Doubtful:** Amélie "deadpan romantic comedy", Singin' in the Rain "screwball comedy"; City Lights unchanged ("silent romantic comedy").
+- **Decision (proposed, the user decides):** don't run v4 in full; try a v5 without the body-swap example that asks for subject and comedy kind together (llm-findings F15).
+
+## 2026-12-21: premise v3 full run (production queue)
+
+**Question:** does premise v3 complete over the whole catalog, and do the style answers look like the benchmark's?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph llm-job premise --hours 2.5`, from `pipeline/`, in the user's own terminal |
+| Prompt | `premise` v3, fingerprint `262333ea00e1c6fc`; queue fingerprint `d0c713d20f86c1df` |
+| Model | `llama3.1:latest`, 4 workers, settings as in the v3 benchmark |
+| Log | `data/logs/llm-premise-20261221-173446.log` |
+| Output | `data/llm/premise.parquet` (the v2 output is kept as `premise-v2.parquet`) |
+
+**Results**
+- **Completion:** 10,000 of 10,000 films done, 0 failed, from 17:34 to 19:23 (1.8 hours) at 5,505 films/hour.
+- **Style** (computed with `features/blocks.py` `split_style` and `llm_outputs.STYLE_PLACE` over the joined lines):
+  - Named for 9,937 of 10,000 films (99.4%); 32% of the named styles are distinct.
+  - 91% name a country or region, 54% say American or Hollywood.
+  - Most common: American New Wave 242, American independent cinema 185, Bollywood melodrama 154, French New Wave 152, American indie drama 138, American neo-noir 118 (and "American Neo-Noir" 114 more), British period drama 114, Hollywood Blockbuster 111.
+  - "French New Wave" for 152 films and "American New Wave" for 242 are far more than those movements hold: the benchmark's finding that movement names are applied by country alone (llm-findings F14) holds at full scale.
+- **Use:** B7 and the ablation B7a were scored on this output (eval-runs E12).
 
 ## 2026-12-21: premise v3 (style field), spot-check and random samples
 

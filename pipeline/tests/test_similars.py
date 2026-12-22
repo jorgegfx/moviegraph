@@ -112,3 +112,23 @@ def test_director_row_comes_from_the_catalog_not_the_candidates():
     row = director_row(c, films, ["s", None, None, "s", None], "S")
     assert [q for q, _ in row] == ["B", "A"]
     assert row[0][1] == pytest.approx(0.6, abs=1e-5)
+
+
+def test_director_row_leaves_out_the_main_list():
+    from moviegraph.similarity.knn import director_row
+
+    qids = ["S", "A", "B"]
+    vecs = np.array([[1, 0], [0.6, 0.8], [0.8, 0.6]], dtype=np.float32)
+    c = combine(qids, {"plot": pl.DataFrame({"qid": qids, "vector": vecs})}, {"plot": 1.0})
+    films = pl.DataFrame({"qid": qids, "director_qids": [["X"], ["X"], ["X"]]})
+    assert [q for q, _ in director_row(c, films, [None] * 3, "S", exclude={"B"})] == ["A"]
+
+
+
+def test_director_ignore_removes_only_the_listed_credit():
+    from moviegraph.similarity.knn import drop_ignored_directors
+
+    films = pl.DataFrame({"qid": ["sin", "pulp"], "director_qids": [["rodriguez", "miller", "tarantino"], ["tarantino"]]})
+    out = drop_ignored_directors(films, {"director_ignore": {"sin": ["tarantino"]}})
+    assert out["director_qids"].to_list() == [["rodriguez", "miller"], ["tarantino"]]
+    assert drop_ignored_directors(films, {}) is films

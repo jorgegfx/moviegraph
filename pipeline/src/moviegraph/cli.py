@@ -60,6 +60,7 @@ def bench_report(files: Annotated[list[Path] | None, typer.Argument(
 
     paths = files or sorted(BENCHMARKS.glob("*.jsonl"), key=lambda p: p.stem.rsplit("-", 2)[-2:])
     sources: dict[str, str] = {}
+    comedies: set[str] | None = None  # catalog films with comedy among their top-level genres (Wikidata)
     tables: dict[str, list[dict]] = {}
     for path in paths:
         summary, rows = m.load_run(path)
@@ -70,7 +71,13 @@ def bench_report(files: Annotated[list[Path] | None, typer.Argument(
         elif summary["prompt"] == "themes":
             measures = m.themes_measures(rows)
         elif summary["prompt"] == "premise":
-            measures = m.premise_measures(rows)
+            if comedies is None:
+                from evals.metrics.similars import top_level_genres
+
+                from .settings import load_config
+                films = pl.read_parquet(CATALOG / "films.parquet")
+                comedies = {q for q, g in top_level_genres(films, load_config("genres")).items() if "comedy" in g}
+            measures = m.premise_measures(rows, comedies)
         else:
             measures = {"items": len(rows), "valid": sum(bool(r.get("ok")) for r in rows)}
         tables.setdefault(summary["prompt"], []).append(
@@ -148,6 +155,24 @@ def co_rating_ci(
 
     _logged("evals")
     evals_run.uncertainty(variants, baseline, seeds, boot, year_matched=year_matched)
+
+
+@app.command()
+def pairs(
+    variants: Annotated[list[str] | None, typer.Argument(help="Variants whose similars to score.")] = None,
+    baseline: Annotated[str | None, typer.Option(help="Also report each variant's paired difference from this.")] = None,
+    split: Annotated[str, typer.Option(help="dev, test (held out until the step 3 pick) or all.")] = "dev",
+    resolve: Annotated[bool, typer.Option(help="Fill and check the pair set's QIDs from the catalog first.")] = False,
+    boot: int = 1000,
+) -> None:
+    """Must-include pairs (evals/datasets/must_include_pairs.csv): recall@5, recall@20 and found@50."""
+    from evals import run as evals_run
+
+    _logged("evals")
+    if resolve and evals_run.resolve_pairs():
+        raise typer.Exit(1)
+    if variants:
+        evals_run.pair_eval(variants, baseline, split, boot)
 
 
 @app.command()

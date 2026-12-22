@@ -4,15 +4,15 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current:** Step 3 (LLM embeddings). B6 (no title, no year, premise block 0.30, era 0.05, cap 2) is the best so far by the user's review: about 34 of 47 lists right (no-title capped: 28; C: 17; E11). It loses film movement and origin (Breathless, City of God, A Separation, Bicycle Thieves, Metropolis). The spot-check's director row is now built from the catalog.
-**Next:** the user runs the premise v3 full run (`llm-job premise --hours 2.5`, about 1.9 h); then B7 (style as its own block) is scored against B6 and spot-checked; then the user's fix 3 (re-rank) and picking the winner.
+**Current:** Step 3 (LLM embeddings). B7 (`llm_embedding_style`: no title, no year, premise v3 block 0.25, style block 0.10, era 0.05, cap 2) is the working base: about 36 of 47 lists right by the user's review (B6: 34; E13), co-rating 3.883 (+0.208 over B3; E12), dev recall@20 0.71 on the must-include pairs (B6 0.68; E14). Its weak spot is comedy and premise; premise v4 was benchmarked for it (F15) and needs a v5.
+**Next:** see the end-of-session entry of 2026-12-21 below (freeze the v3 premise output first, then premise v5).
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
 | 0. Setup | Before milestone 1 | Done | Spec decisions, GPU, MovieLens 25M, spot-check list |
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
-| 3. LLM embeddings | 3 | In progress | 15 variants scored; the user's review favours B without title, capped (28 of 47 right); year removed (B3); premise run done, B5/B6 scored (E10), waiting on the user's spot-check; co-rating found to reward release year (E9) |
+| 3. LLM embeddings | 3 | In progress | 18 variants scored; B7 (premise v3 + style block) is the working base, about 36 of 47 right (E13); must-include pairs evaluation built (E14); premise v4 benchmarked, v5 next (F15); co-rating rewards release year (E9) |
 | 4. Groups | 4 | Not started | |
 | 5. Reasons and eval gate | 5 | Not started | 200 human labels needed; build the labeling tool early |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | Not started | Offline search eval; first gated run in Neon and R2 |
@@ -63,11 +63,77 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Decide: drop `structure` from the joined premise line before the full run (user: yes; nationality words accepted, T11)
 - [x] `premise` full run, 10k films (user's terminal): 10,000 done, 0 failed, 1.8 h
 - [x] B5 (`llm_embedding_premise`) and B6 (`llm_embedding_premise_block`) scored, plain and year-matched (E10)
-- [ ] User's spot-check of the better of B5/B6
+- [x] User's spot-check of B6: about 34 of 47 right (E11); director row built from the catalog
+- [x] Premise v3 (style) benchmarked (F14), run in full (10,000, 0 failed); B7 and ablation B7a scored (E12)
+- [x] User's spot-check of B7: about 36 of 47 right (E13); director row leaves out the main list; `director_ignore`
+- [x] Must-include pairs: 58 pairs, `moviegraph pairs`, dev split scored for A, B3, B6, B7 (E14)
+- [x] Premise v4 (comedy kind) benchmarked (F15)
+- [ ] Premise v5 (subject and comedy kind) benchmarked; full run if clean; B7 rescored on dev pairs and co-rating
+- [ ] Genre-overlap re-rank (the user's fix 3), judged on dev pairs and co-rating
 - [ ] Decide: co-rating gate on the year-matched score? (spec change)
 - [ ] Winner picked (`active_variant`), cap or no cap; spot-check of the winner reviewed by eye (user)
 
 ## Log
+
+### 2026-12-21 (end of session 2: where to resume)
+
+Nothing is running. Nothing since the user's commit `871c9ae` is committed: pipeline code (`knn.py`, `evals/run.py`, `evals/metrics/llm_outputs.py`, `cli.py`, `llm/jobs/premise.py`), prompt `premise.md` v4, `weights.yaml` v10, tests, `CLAUDE.md` and all docs; new untracked files `pipeline/evals/metrics/pairs.py` and `pipeline/evals/datasets/must_include_pairs.csv`. 69 tests, ruff and `moviegraph prompts` pass.
+
+State of the evidence:
+- **Working base:** B7 `llm_embedding_style`, about 36 of 47 right (E13), co-rating 3.883 and year-matched 1.795 (E12). Latest run `20261221-204012-llm_embedding_style`.
+- **The style block's gain is real but may be partly country** (B7a ablation, same-country share 85.3% to 88.9%; llm-findings T12).
+- **Must-include pairs, dev split** (E14): recall@20 A 0.21, B3 0.43, B6 0.68, B7 0.71. B7 gains movement pairs, loses premise pairs. The test split has not been scored and should stay unscored until the step 3 pick.
+- **Premise v4** (F15) gives comedies a comedy kind twice as often, but drops the subject from the kind and copies the "body-swap comedy" example. Not run in full.
+
+**Hazard:** the prompt file is now v4, but `data/llm/premise.parquet` holds the v3 output that B7 and B7a read. Rerunning B7 now would record v4's fingerprint, and any premise full run would overwrite B7's input.
+
+Next session, in order:
+1. Freeze the v3 output as was done for v2: copy `data/llm/premise.parquet` to `premise-v3.parquet` with a `premise-v3.json` record (prompt v3, fingerprint `262333ea00e1c6fc`, queue fingerprint `d0c713d20f86c1df`), and set `premise_file: premise-v3.parquet` on the premise and style blocks of B7 and B7a. Check that B7 rebuilds identically.
+2. Commit the work (ask first).
+3. Write premise v5: drop the "body-swap comedy" example; ask kind for both the subject and, for comedies, the kind of comedy. Run the two benchmarks (`benchmark --prompt premise --spotcheck`, then `--n 100`; about 2 minutes; the user approves first). Compare v3, v4 and v5 in `bench-report`: comedy kind share, non-comedies, forbidden words, example echo, and whether Everything Everywhere and Back to the Future keep "multiverse" and "time-travel".
+4. If v5 is clean, the user runs `uv run moviegraph llm-job premise --hours 2.5` from `pipeline/` (about 1.8 h), then a B8 variant on it is scored: `features`, `similars`, `evals`, `co-rating-ci` plain and `--year-matched` against B7, and `moviegraph pairs ... --baseline llm_embedding_style` (dev split).
+5. The genre-overlap re-rank (the user's fix 3), judged the same way.
+6. Then the step 3 pick with the user: score the test split once, set `active_variant`, update the contract's `block_scores`, record the decision in spec.md (ask first).
+
+Open user decisions: whether the co-rating gate should use the year-matched score; whether to keep the spec's sentence on the browser re-rank formula.
+
+Known issues are listed in the previous end-of-session entry below; new since then: director credits need hand exclusions (`similars.director_ignore`), Bicycle Thieves' neorealist neighbours (Umberto D., Rome, Open City) are not in the catalog.
+
+### 2026-12-21 (step 3: premise v4 benchmarked)
+
+- Premise v4 (`17a6537c3d10e9e3`): `kind` must name the kind of comedy for comedies. Benchmarked with the user's approval on 50 spot-check and 100 random films (benchmarks.md, llm-findings F15).
+- Comedies with a comedy kind: 5 to 10 of 15 (spot-check), 10 to 16 of 36 (random); non-comedies with one: 0 and 2 to 7 of 64.
+- But the kind loses its subject and copies the "body-swap comedy" example (Everything Everywhere, Back to the Future). Proposed: v5 before any full run.
+- New measures `comedies`, `comedy_kind_share`, `comedy_kind_noncomedy` (`premise_measures`, bench-report passes the catalog's comedies). `FORBIDDEN` no longer counts "black comedy"; recounted for every run (only v4 changed). 69 tests and ruff pass.
+
+### 2026-12-21 (step 3: must-include pairs filled and scored)
+
+- The user asked Claude to fill the pair set: 58 pairs, 26 from the user's B6 and B7 reviews and 32 chosen by Claude without looking at the variants' lists (`origin` column). 28 dev, 30 test, split by source film.
+- New: `evals/metrics/pairs.py` (resolve, ranks, recall, paired bootstrap over source films), `evals/run.py` `resolve_pairs` and `pair_eval`, command `moviegraph pairs` (`--resolve`, `--split dev|test|all`). 2 new tests; 67 tests and ruff pass. All 58 pairs resolve; none in the same series.
+- Dev split, recall@20: A 0.21, B3 0.43, B6 0.68, B7 0.71 (B7 minus B6 within noise). On the Claude pairs B6 leads (0.62 against 0.50); on the user pairs B7 (1.00 against 0.75), and those were mostly picked from B7's praised lists. B7 gains movement pairs and loses premise pairs (eval-runs E14).
+- Next: premise v4 (comedy kind in the style), judged on the dev pairs and co-rating; then the re-rank.
+
+### 2026-12-21 (step 3: director exclusions, pair template, B7 as working base)
+
+- The user agreed with Claude's recommendations: B7 is the working base for experiments (journal only; `active_variant` and the spec entry wait for the step 3 pick); the must-include-pairs evaluation comes before premise v4 and the re-rank.
+- `similars.director_ignore` (weights v10): Sin City/Tarantino and The Greatest Story Ever Told/Lean no longer count as same-director (`knn.py` `drop_ignored_directors`, used by `similars` and `evals`). B7 rerun `20261221-204012-llm_embedding_style`: scores identical; Pulp Fiction → Sin City stays #1 but is no longer flagged. New test; 65 tests and ruff pass.
+- Pair template `pipeline/evals/datasets/must_include_pairs.csv` with the user's three examples (Arrival → Contact, The Godfather → Goodfellas, Groundhog Day → Palm Springs); columns and split rule in `evals/datasets/README.md`.
+
+### 2026-12-21 (step 3: user's spot-check of B7, director row leaves out the main list)
+
+- The user's review of B7: about 36 of 47 right, the best so far (B6: 34). Gains on Arrival, Blade Runner, 2001, Breathless, Schindler's List, A Separation; comedy lists lose their kind of humour (Dr. Strangelove, Groundhog Day, Everything Everywhere, City Lights). Full record: eval-runs E13.
+- **Fixed:** the director row no longer repeats the main list (`director_row(exclude=...)`, the top 20). 0 repeats over the 48 spot-check rows. New test; 64 tests and ruff pass. B7 rerun for the report (`20261221-200717-llm_embedding_style`, same scores).
+- **Not fixed, needs the user:** "primary director only". Wikidata has no qualifiers on Sin City's or Greatest Story's credits; a first-listed rule drops 975 real co-director pairs (Delicatessen, the Coens, Airplane!), so it was reverted.
+- Metropolis's silent films are in its list (Sunrise #20, Nosferatu #29), below the report's top 5; Bicycle Thieves' neorealist films are not in the catalog.
+
+### 2026-12-21 (step 3: premise v3 full run, B7 scored)
+
+- The user ran premise v3 in full: 10,000 of 10,000 films, 0 failed, 17:34–19:23 at 5,505/h (benchmarks.md). Style named for 99.4%, 91% of them a country or region.
+- B7 (style block 0.10): co-rating 3.883, +0.208 over B3 (+0.106 to +0.307); year-matched 1.795, +0.065 (+0.026 to +0.102). Same-country share 88.9%.
+- Ablation B7a (`llm_embedding_premise_v3`, weights v9): the v3 premise without style scores 3.656, level with B6. The gain is the style block's (+0.227, +0.098 year-matched).
+- By eye, the target films get movement neighbours back (Breathless, A Separation, Bicycle Thieves); Metropolis still has no silent films, City of God has one Brazilian film.
+- Recorded: eval-runs E12 and rows, llm-findings F14 update and T12 (country shortcut), benchmarks "premise v3 full run".
+- Next: the user's spot-check of B7.
 
 ### 2026-12-21 (step 3: style block and B7 ready for the premise v3 run)
 
@@ -165,6 +231,7 @@ Next session, in order:
 Known issues, not blocking:
 - Web CI fails before and after this work: `npm run typecheck` (`lib/cdn.ts` passes `next` to `fetch` without Next.js types loaded) and `npm run check:contracts` (default Ajv can't load the draft 2020-12 meta-schema; `ajv/dist/2020` validates the sample).
 - Series grouping misses spin-offs (the Ewok films under Star Wars).
+- Director credits include guest and uncredited directors; Wikidata marks neither (eval-runs E13). Known cases are listed by hand in `similars.director_ignore`; others may exist.
 - Biopics about the director (Chaplin, Hitchcock) sit in the main list.
 - Premise lines still carry some nationality and war words (llm-findings T11); accepted for now.
 - The browser re-rank (`reweight.ts`) doesn't reproduce the pipeline's ranking when a film misses a block (pipeline.md, "How weights and vectors become similarities", step 5). This matters for A and C, not for B–B5.
