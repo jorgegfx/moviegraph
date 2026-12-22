@@ -25,6 +25,8 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261222-112220-llm_embedding_style_blend` | B9 | ingest v4 | New variant: B7 and B8 blended (weights v13): movie_doc 0.60, premise v3 and v5 0.125 each, style v3 and v5 0.05 each, era 0.05, cap 2, via the new block `builder:` setting. Score = mean of B7's and B8's formulas on 98.3% of stored pairs (the rest involve a missing style block). Year-matched 1.868; same-country 89.0%; same-director 2.85% | 3.973 | 0.947 | 1.000 | 7,110 | |
+| `20261222-101547-llm_embedding_style_v5` | B8 | ingest v4 | New variant: B7's blocks and weights on premise v5 (`premise-v5.parquet`, fingerprint `bc0b951adfc97826`; weights v12). Movie documents identical to B7's (all 10,000 from the embedding cache); premise and style blocks re-embedded; style for 9,892 films (B7: 9,937). Year-matched 1.848 (B7 1.795); same-country 88.7% (88.9%); same-director 2.75% (2.69%) | 3.892 | 0.944 | 1.000 | 7,110 | |
 | `20261221-210244-llm_embedding_style` | B7 | ingest v4 | Premise and style blocks read the frozen snapshot `premise-v3.parquet` (weights v11), since the prompt file is now v4. Similars identical to before (500,000 rows, same order, score difference 0.0; B7a too); run record has the v3 fingerprint `262333ea00e1c6fc` | 3.883 | 0.945 | 1.000 | 7,110 | |
 | `20261221-204012-llm_embedding_style` | B7 | ingest v4 | `similars.director_ignore` for Sin City/Tarantino and Greatest Story/Lean (weights v10, E13). Pulp Fiction → Sin City (#1) no longer flagged same-director; scores identical | 3.883 | 0.945 | 1.000 | 7,110 | |
 | `20261221-200717-llm_embedding_style` | B7 | ingest v4 | Same as B7 below; rerun only to rebuild the spot-check's director row without the main list's films (E13). Scores identical | 3.883 | 0.945 | 1.000 | 7,110 | |
@@ -550,6 +552,86 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
   - The breakdown matches the user's B7 review: style helps movement and costs premise (and comedy, E13).
 - **Threats:** small (28 pairs, 26 source films; one pair moves recall by 0.036); one person's taste per origin; targets missing from MovieLens or recent films are not a factor here, but the default ranking is (the site re-weights).
 - **Decision:** none yet. The set is the yardstick for premise v4 (comedy kind) and the re-rank, on the dev split; the test split waits for the step 3 pick.
+
+### E15. B8 (premise v5) against B7: co-rating unchanged, a small year-matched gain; the comedy lists change but are not clearly better
+
+- **Change:** B8 (`llm_embedding_style_v5`) is B7 with the premise and style blocks read from the premise v5 full run (benchmarks.md, "premise v5 full run"; llm-findings F16). The movie documents are the same texts as B7's, so the two differ only in what v5 wrote.
+- **Evidence:**
+  - `moviegraph co-rating-ci llm_embedding_style_v5 llm_embedding_style --baseline llm_embedding_style` (`data/evals/co_rating_uncertainty-20261222-101557.json`): B8 3.892, seeds mean 3.922 (sd 0.020); B7 3.883, seeds mean 3.887 (sd 0.028). Paired difference +0.009, 95% −0.087 to +0.108, above 0 in 58% of resamples.
+  - Same with `--year-matched` (`co_rating_uncertainty-year_matched-20261222-101602.json`): B8 1.848, seeds mean 1.834 (sd 0.010); B7 1.795, seeds mean 1.813 (sd 0.009). Paired difference +0.052, 95% +0.018 to +0.091, above 0 in 99.9%.
+  - `moviegraph pairs llm_embedding_style_v5 llm_embedding_style llm_embedding_premise_block --baseline llm_embedding_style`, dev split (`must_include_pairs-dev-20261222-101603.json`): recall@5 0.393 for both; recall@20 B8 0.643, B7 0.714 (−0.071, 95% −0.259 to +0.078); found@50 B8 0.821, B7 0.786. By kind at recall@20 (B8, B7): comedy (3 pairs) 0.33, 0.67; premise (7) 0.57, 0.71; movement (6) 1.00, 1.00; tone (8) 0.62, 0.62.
+  - 19 of the 28 dev pairs change rank (B7 → B8; "out" = not in the 50), in both directions. Up (9): Speed → Unstoppable #25 → #3, Drive → Thief #36 → #10, Arrival → Contact #12 → #6, City of God → Elite Squad #3 → #1, Shaun of the Dead → Zombieland #6 → #4, The 400 Blows → Cléo from 5 to 7 #19 → #15, Requiem for a Dream → Trainspotting out → #30, Edge of Tomorrow → Source Code out → #42, Being John Malkovich → Eternal Sunshine out → #46. Down (10): Groundhog Day → About Time #16 → out, Her → Eternal Sunshine #5 → out, Some Like It Hot → Tootsie #12 → #37, Parasite → Burning #6 → #20, Blade Runner → 12 Monkeys #5 → #11, Everything Everywhere → Doctor Strange in the Multiverse of Madness #15 → #21, Cast Away → All Is Lost #12 → #16, Taxi Driver → Nightcrawler #1 → #3, 2001 → Solaris #2 → #3, Easy Rider → Five Easy Pieces #2 → #3.
+  - Other measures barely move: genre coherence 0.944 (0.945), same-country 88.7% (88.9%), same-director 2.75% (2.69%), same-year 3.27% (3.25%).
+  - Claude's look at the comedy lists the user flagged in E13 (top 10, B7 → B8): Some Like It Hot gains It Happened One Night, Silver Streak and Sabrina; Groundhog Day gains comedies with a fantasy premise (Ghost Town, The Secret Life of Walter Mitty, Multiplicity) and loses rom-coms; City Lights gains My Man Godfrey and Arthur; Dr. Strangelove loses the satires (MacGruber, Canadian Bacon, The Men Who Stare at Goats; In the Loop #2 → #10) and gains war films (Full Metal Jacket first, 1941, Kelly's Heroes); Everything Everywhere stays poor (Chinese action comedies, Freaky Friday).
+- **Reading:**
+  - On plain co-rating B8 and B7 are the same. The year-matched gain is the only interval clear of 0, but it is small and rests on seed 0: the seed means differ by +0.021, about two seed SDs, so the true gain is likely nearer +0.02 than +0.05.
+  - The dev pairs can't separate the two: one pair moves recall@20 by 0.036, and the swings go both ways.
+  - The comedy kind does what F16 aimed at in some lists (screwball for Some Like It Hot) and pulls Dr. Strangelove towards war films, where "black comedy" now sits on many non-comedies (685 of 6,689 at full scale, F16).
+- **Threats:** the paired interval uses one seed; 28 dev pairs, 3 of them comedy; the comedy reading is Claude's, not blinded, and covers 8 lists; Wikidata's comedy genre (used for the F16 counts) is not a gold label.
+- **Decision:** none yet. Waiting on the user's spot-check of B8 (`data/runs/20261222-101547-llm_embedding_style_v5/spotcheck.md`). B7 stays the reference until then.
+
+### E16. The user's spot-check of B8: about 37 of 47 right, flat against B7; the by-eye review has hit its limit
+
+- **Evidence:** the user's review of `data/runs/20261222-101547-llm_embedding_style_v5/spotcheck.md`, 2026-12-22. Lists judged right: hybrid 17, notitle_cap 28, B6 34, B7 36, B8 37 of 47.
+  - Better than B7 (8 lists): Dr. Strangelove (MacGruber and Spies Like Us gone, MASH back), A Separation (four Iranian films, Persepolis added), Pan's Labyrinth (The Orphanage replaces Encanto), The Silence of the Lambs (Mr. Brooks), Casablanca (Allied), Rear Window (Blue Velvet), Pulp Fiction (Seven Psychopaths and Fargo replace Sin City).
+  - Worse (about 8): Arrival (Extinction #1, Another Earth and Solaris out), Blade Runner (12 Monkeys and Upgrade out; The Terminator, Chappie), The Dark Knight (Watchmen out, drifts to crime films), Die Hard (Under Siege and Skyscraper out, Fast Five and Furious 7 lead), Titanic (A Night to Remember out), Everything Everywhere (all Chinese-language comedies), Amélie (The Umbrellas of Cherbourg out), Singin' in the Rain (An American in Paris out).
+  - Still failing in every run: Metropolis, Bicycle Thieves, City of God; also Eternal Sunshine, Everything Everywhere, Groundhog Day (partly right).
+- **Checks by Claude:**
+  - **Director-row changes are not v5's.** The review credits v5 with the director row leaving out the main list and with Sin City and The Greatest Story Ever Told leaving the rows. Both were fixed for every variant on 2026-12-21 after the B7 review (`director_row` exclude and `similars.director_ignore`; E13, runs `200717` and `204012`). B7 rebuilt today shows the same rows. The fix is a hand-kept ignore list, not a primary-director rule (that rule dropped 975 real co-director pairs, E13).
+  - **The reported missing director films are not a bug.** M (1931) is #8 in Metropolis's B8 list (B7: #6) and Contempt #14 in Breathless's (B7: #7), so the director row leaves them out as main-list films. The spot-check shows only the top 5, so a reviewer can't see ranks 6–20. Lang has only M and The Big Heat in the catalog, and Godard only Contempt and Alphaville.
+  - The B7 count (36) was taken before the director-row fix; the counts judge the main list, so the comparison stands.
+- **Reading:** B8 and B7 are flat by eye (37 against 36 of 47, one list), matching the numbers (E15: co-rating +0.009, dev pairs within noise). The user's conclusion: prompt changes now move errors between lists, and by-eye review can't tell versions apart.
+- **Threats:** one reviewer, not blinded to the variant; the 47 lists overlap the titles the prompts and pairs were tuned on (T9).
+- **Decision (user):** stop judging versions by eye; use the numeric benchmark. Open: which variant is the base, and whether to blend v3 and v5.
+
+### E17. Blending premise v3 and v5 (B9) beats both on co-rating; the dev pairs can't judge it, because most user pairs were picked from one variant's lists
+
+- **Change:** B9 (`llm_embedding_style_blend`) keeps B7's movie document and era and gives both premise versions half of B7's premise and style weight each. The user suggested blending two premise versions (E16); v4 has no full run, v3 and v5 do. Code: a block may set `builder:` to reuse another block's builder (`blocks.builder_of`), and the run record joins the premise fingerprints of all snapshots a variant reads (`262333ea00e1c6fc+bc0b951adfc97826`).
+- **Pair set:** 16 pairs from the user's B8 review added as origin "user (B8 review)" (Blade Runner → 12 Monkeys was already in). Existing sources keep their split; the 6 new sources were shuffled with seed 0 and alternated. Now 74 pairs: 35 dev (29 source films), 39 test. All resolve.
+- **Evidence:**
+  - `moviegraph co-rating-ci llm_embedding_style_blend llm_embedding_style_v5 llm_embedding_style --baseline llm_embedding_style` (`data/evals/co_rating_uncertainty-20261222-112224.json`): B9 3.973, seeds mean 3.975 (sd 0.036); minus B7 +0.091, 95% +0.001 to +0.193, above 0 in 97.7%. Seed means: B9 − B7 = +0.088.
+  - Same with `--year-matched` (`co_rating_uncertainty-year_matched-20261222-112229.json`): B9 1.868, seeds mean 1.860; minus B7 +0.074, 95% +0.043 to +0.110, above 0 in 100%. Seed means: +0.047. (B8: +0.052 and +0.021.)
+  - `moviegraph pairs hand_built llm_embedding_noyear_era llm_embedding_premise_block llm_embedding_style llm_embedding_style_v5 llm_embedding_style_blend --baseline llm_embedding_style`, dev split, 35 pairs (`must_include_pairs-dev-20261222-112230.json`):
+
+    | Variant | recall@5 | recall@20 | found@50 | @20 minus B7 (95%) | recall@20 by origin: Claude (16) / B7 review (10) / B8 review (7) |
+    | --- | --- | --- | --- | --- | --- |
+    | A | 0.086 | 0.200 | 0.343 | −0.571 (−0.756 to −0.345) | |
+    | B3 | 0.229 | 0.429 | 0.600 | −0.343 (−0.543 to −0.133) | |
+    | B6 | 0.286 | 0.600 | 0.857 | −0.171 (−0.385 to +0.062) | 0.62 / 0.70 / 0.29 |
+    | **B7** | **0.457** | **0.771** | 0.829 | | 0.50 / 1.00 / 1.00 |
+    | B8 | 0.371 | 0.629 | 0.800 | −0.143 (−0.293 to +0.029) | 0.50 / 0.80 / 0.57 |
+    | B9 | 0.314 | 0.743 | **0.886** | −0.029 (−0.147 to +0.103) | 0.56 / 0.90 / 0.86 |
+
+  - The 7 new dev pairs (ranks B7, B8, B9): Arrival → Another Earth 2, 26, 9; Arrival → Solaris 5, 9, 6; Blade Runner → Upgrade 2, out, 11; The Dark Knight → Watchmen 5, out, 21; Titanic → A Night to Remember 1, 6, 3; Casablanca → Allied 10, 4, 5; A Separation → Persepolis 6, 5, 6.
+- **Reading:**
+  - Co-rating, which no review touched (7,108 source films), puts B9 ahead of both B7 and B8. Plain, the gain barely clears 0; year-matched it is clearer. Mixing two premise versions helps more than either alone: their errors differ, so averaging cancels some (the user's guess in E16).
+  - The dev pairs favour B7, but they are not a fair test between B7, B8 and B9. The 10 B7-review pairs were lists the user praised in B7, and 5 of the 7 B8-review dev pairs are films B7 found and B8 lost. Only the 16 Claude pairs were chosen without seeing any list, and on them recall@20 is 0.50 to 0.62 for every premise variant, with intervals far wider than the gaps.
+  - So the must-include pairs as built can rank the big steps (A < B3 < premise variants) but not variants this close.
+- **Threats:** one seed for the paired intervals (the seed means agree in direction); co-rating measures what MovieLens users watch together, not what a reader means by "similar"; the pair set's user pairs are selected on the variants' outputs.
+- **Decision:** none yet. Proposed: B9 as the working base on co-rating; make the pair benchmark fair before using it to choose between close variants (more pairs, chosen blind).
+
+### E18. With 91 blind dev pairs, B9 leads on recall@20 and B7's lead disappears: it came from the reviewed pairs
+
+- **Change:** 151 pairs added to `must_include_pairs.csv`, origin "claude", written from film knowledge before any check. The only checks were catalog presence (title and year), the spot-check list, existing pairs and same-series. No variant's list or rank was read for them. Of 162 first picks: 8 duplicated existing Claude pairs and were dropped; 8 titles were missing from the catalog (Memories of Murder, Late Spring, Cries and Whispers, Jules and Jim, Band of Outsiders, Central Station, Immortal Beloved, Ringu), and their pairs were dropped or given a substitute (Autumn Sonata, Shoplifters, Hiroshima mon amour → The 400 Blows, The Motorcycle Diaries → Y tu mamá también); 3 catalog spellings or years were fixed; 3 pairs were dropped by `--resolve` as same-series (Hero → House of Flying Daggers, Amores perros → 21 Grams, A Nightmare on Elm Street → Friday the 13th). Now 222 pairs: dev 110 (91 blind, 19 from user reviews; 103 source films), test 112. New sources split by seed-0 shuffle and alternation; 2 new pairs share an existing source and keep its split.
+- **Evidence** (`moviegraph pairs hand_built llm_embedding_noyear_era llm_embedding_premise_block llm_embedding_style llm_embedding_style_v5 llm_embedding_style_blend --baseline llm_embedding_style_blend`, dev split; `data/evals/must_include_pairs-dev-20261222-112819.json`):
+
+    | Variant | recall@5 | recall@20 | found@50 | @20 minus B9 (95%) | Blind pairs (91): @5 / @20 | User pairs (19): @20 |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | A | 0.136 | 0.227 | 0.364 | −0.318 (−0.430 to −0.198) | 0.154 / 0.231 | 0.21 |
+    | B3 | 0.200 | 0.409 | 0.545 | −0.136 (−0.229 to −0.048) | 0.176 / 0.385 | 0.53 |
+    | B6 | 0.264 | 0.482 | 0.691 | −0.064 (−0.163 to +0.036) | **0.242** / 0.462 | 0.58 |
+    | B7 | **0.291** | 0.509 | 0.682 | −0.036 (−0.093 to +0.018) | 0.198 / 0.407 | **1.00** |
+    | B8 | 0.264 | 0.491 | 0.682 | −0.054 (−0.109 to 0.000) | 0.209 / 0.440 | 0.74 |
+    | **B9** | 0.273 | **0.545** | **0.718** | | 0.220 / **0.472** | 0.89 |
+
+  - recall@20 by kind (pairs; A, B3, B6, B7, B8, B9): premise (34) 0.09, 0.35, 0.59, 0.47, 0.44, 0.50; comedy (17) 0.18, 0.35, 0.35, 0.41, 0.41, 0.41; tone (19) 0.11, 0.21, 0.37, 0.53, 0.42, 0.58; movement (14) 0.14, 0.64, 0.50, 0.79, 0.71, 0.79; people (14) 0.71, 0.57, 0.50, 0.29, 0.57, 0.50; genre (12) 0.42, 0.50, 0.50, 0.67, 0.50, 0.58.
+- **Reading:**
+  - The intervals are now about ±0.06 at recall@20, against ±0.2 with 28 pairs, so the benchmark can rank close variants.
+  - B9 has the highest recall@20 and found@50. It is ahead of B8 at the edge of significance and level with B7 within noise. On the blind pairs alone, B7 drops to 0.407, below B6, B8 and B9: its lead in E14 and E17 came from the pairs the user picked from B7's lists (1.00).
+  - With co-rating (E17), B9 is now first or tied first on both measures that no review shaped.
+  - By kind: the style block (B7, B8, B9) helps movement and tone; B6 (premise v2, no style) is best on premise pairs; the hand-built A is best on people pairs (its director block). Comedy stays at about 0.4 for every premise variant: the v4 and v5 comedy kinds did not move it.
+- **Threats:** the 91 blind pairs are one person's picks (Claude's), from general film knowledge that may share biases with the LLM that wrote the premises; Claude built the variants, though without seeing any list for these films. Per-kind counts are small (12 to 34). The test split (112) is untouched.
+- **Decision:** the user made B9 the working base (2026-12-22), on co-rating (E17); this result agrees. `active_variant` is still set at the step 3 pick.
 
 ## Record-keeping gaps (found 2026-12-20, fixed for future runs)
 

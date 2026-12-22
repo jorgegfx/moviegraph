@@ -1,4 +1,4 @@
-version: 11                   # bump on any change; recorded in pipeline_runs
+version: 13                   # bump on any change; recorded in pipeline_runs
 active_variant: plot_only      # plot_only | hand_built | llm_embedding | hybrid (picked at the end of step 3)
 
 variants:
@@ -80,6 +80,22 @@ variants:
     blocks:
       movie_doc:    { weight: 0.65, model: bge_small, title: false, year: false }
       premise:      { weight: 0.30, model: bge_small, premise_file: premise-v3.parquet }
+      era:          { weight: 0.05 }
+    similars: { director_cap: 2 }
+  llm_embedding_style_v5:      # B8: B7's blocks and weights on premise v5 (subject plus kind of comedy in `kind`; llm-findings F16)
+    blocks:
+      movie_doc:    { weight: 0.60, model: bge_small, title: false, year: false }
+      premise:      { weight: 0.25, model: bge_small, premise_file: premise-v5.parquet }
+      style:        { weight: 0.10, model: bge_small, premise_file: premise-v5.parquet }
+      era:          { weight: 0.05 }
+    similars: { director_cap: 2 }
+  llm_embedding_style_blend:   # B9: B7 and B8 blended: both premise versions at half weight each; with every block present the score is the mean of B7's and B8's
+    blocks:
+      movie_doc:    { weight: 0.60, model: bge_small, title: false, year: false }
+      premise_v3:   { weight: 0.125, builder: premise, model: bge_small, premise_file: premise-v3.parquet }
+      premise_v5:   { weight: 0.125, builder: premise, model: bge_small, premise_file: premise-v5.parquet }
+      style_v3:     { weight: 0.05, builder: style, model: bge_small, premise_file: premise-v3.parquet }
+      style_v5:     { weight: 0.05, builder: style, model: bge_small, premise_file: premise-v5.parquet }
       era:          { weight: 0.05 }
     similars: { director_cap: 2 }
   hybrid_notitle:              # C1: C without the title line

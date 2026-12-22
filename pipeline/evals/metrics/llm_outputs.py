@@ -35,7 +35,9 @@ Premise (JSON output, read from the raw answer):
 - Any version, when `comedies` (catalog films with comedy among their top-level genres) is given, as bench-report
   does: comedies, how many valid answers are for comedies; comedy_kind_share, comedies whose `kind` names a kind of
   comedy (COMEDY_KIND: satire, parody, slapstick, deadpan ...; v4 asks for it); comedy_kind_noncomedy, non-comedies
-  whose kind names one (a false positive, or a comic film Wikidata doesn't call a comedy).
+  whose kind names one (a false positive, or a comic film Wikidata doesn't call a comedy); comedy_kind_bare,
+  comedies whose kind is comedy-kind words alone ("absurdist comedy"), with no subject (COMEDY_BARE).
+- kind_example_echo (any version): kinds containing one of the prompt's kind examples (EXAMPLE_KIND).
 """
 
 from __future__ import annotations
@@ -70,6 +72,10 @@ EXAMPLE_TONE = ("melancholy", "slow-burn", "cerebral")
 EXAMPLE_PREMISE_V2 = "agrees to one last job"
 EXAMPLE_TONE_V2 = ("tense", "wry", "bleak")  # kept in v3
 EXAMPLE_STYLE_V3 = ("dogme 95", "british kitchen-sink realism", "hong kong wuxia")
+EXAMPLE_KIND = ("heist thriller", "survival drama", "body-swap comedy")  # v2-v4 kind examples (v5 drops the last)
+COMEDY_BARE = re.compile(  # a kind with nothing but comedy-kind words: no subject left
+    r"^(?:(?:satir\w*|parod\w*|spoof|slapstick|deadpan|absurd\w*|black|dark|screwball|romantic|rom-?com|farc\w*|"
+    r"cringe|mockumentary|comed\w*|comic|film|and)[\s,/-]*)+$", re.IGNORECASE)
 COMEDY_KIND = re.compile(  # the kinds of comedy premise v4 lists, and near variants, in a `kind` answer
     r"satir|parod|spoof|slapstick|deadpan|absurd|black comedy|dark comedy|screwball|romantic comedy|rom-?com|farc"
     r"|cringe|mockumentary", re.IGNORECASE)
@@ -168,7 +174,31 @@ def premise_measures(rows: list[dict[str, Any]], comedies: set[str] | None = Non
         out["comedies"] = sum(com)
         out["comedy_kind_share"] = round(sum(h for h, c in zip(hit, com) if c) / max(sum(com), 1), 2)
         out["comedy_kind_noncomedy"] = sum(h for h, c in zip(hit, com) if not c)
+        out["comedy_kind_bare"] = sum(bool(COMEDY_BARE.match(d.get("kind", "").strip(" ."))) for d, c in zip(ok, com) if c)
+    out["kind_example_echo"] = sum(any(e in d.get("kind", "").lower() for e in EXAMPLE_KIND) for d in ok)
     return out
+
+
+PREMISE_LINE = re.compile(r"^(?P<kind>.+?)\. (?P<premise>.+?)\.(?: Tone: (?P<tone>.+?)\.)?(?: Style: (?P<style>.+?)\.)?$",
+                          re.DOTALL)
+
+
+def premise_rows(lines: dict[str, str], titles: dict[str, str] | None = None) -> list[dict[str, Any]]:
+    """Benchmark-style rows from a full run's joined lines (`data/llm/premise*.parquet`), so `premise_measures`
+    measures a full run with the same code as a benchmark. The queue keeps only the line `postprocess` joined
+    ("<Kind>. <Premise>. Tone: <tone>. Style: <style>."), so the fields are split back out: kind is the text before
+    the first ". ", which mis-splits a kind with a full stop inside. A missing style becomes "none" (postprocess drops
+    it then); a line that does not parse gets `ok: False`."""
+    rows = []
+    for q, line in lines.items():
+        m = PREMISE_LINE.match((line or "").strip())
+        row: dict[str, Any] = {"qid": q, "title": (titles or {}).get(q, ""), "ok": bool(m)}
+        if m:
+            d = {k: v or "" for k, v in m.groupdict().items()}
+            d["style"] = d["style"] or "none"
+            row["raw"] = json.dumps(d)
+        rows.append(row)
+    return rows
 
 
 def _title_words_in(row: dict[str, Any], d: dict[str, Any]) -> bool:

@@ -57,3 +57,167 @@ test,The Exorcist,1973,The Omen,1976,genre,demonic horror,claude,Q274167,Q836298
 test,The Social Network,2010,Steve Jobs,2015,people,Aaron Sorkin script,claude,Q185888,Q18754959
 dev,Being John Malkovich,1999,Eternal Sunshine of the Spotless Mind,2004,people,Charlie Kaufman script,claude,Q649165,Q208269
 test,Psycho,1960,Peeping Tom,1960,genre,1960 killer-voyeur thriller,claude,Q163038,Q478395
+dev,Arrival,2016,Another Earth,2011,tone,"quiet, grief-tinged science fiction",user (B8 review),Q20382729,Q567996
+dev,Arrival,2016,Solaris,2002,tone,contemplative sci-fi about contact and loss,user (B8 review),Q20382729,Q673195
+dev,Blade Runner,1982,Upgrade,2018,genre,cyberpunk noir about human augmentation,user (B8 review),Q184843,Q30611788
+dev,The Dark Knight,2008,Watchmen,2009,genre,"dark, adult superhero film",user (B8 review),Q163872,Q162182
+test,Die Hard,1988,Under Siege,1992,premise,lone hero against terrorists in a closed space,user (B8 review),Q105598,Q385798
+test,Die Hard,1988,Skyscraper,2018,premise,lone hero against terrorists in a skyscraper,user (B8 review),Q105598,Q37447062
+dev,Titanic,1997,A Night to Remember,1958,premise,the sinking of the Titanic,user (B8 review),Q44578,Q633614
+test,Amélie,2001,The Umbrellas of Cherbourg,1964,tone,"whimsical, colourful French romance",user (B8 review),Q484048,Q163868
+test,Singin' in the Rain,1952,An American in Paris,1951,genre,MGM Technicolor musical,user (B8 review),Q309153,Q747570
+test,Pan's Labyrinth,2006,The Orphanage,2007,tone,Spanish-language gothic fantasy horror,user (B8 review),Q216006,Q923911
+test,The Silence of the Lambs,1991,Mr. Brooks,2007,genre,serial-killer thriller,user (B8 review),Q133654,Q548906
+dev,Casablanca,1942,Allied,2016,premise,wartime romance among spies,user (B8 review),Q132689,Q23681360
+test,Rear Window,1954,Blue Velvet,1986,premise,voyeurism draws an onlooker into a crime,user (B8 review),Q34414,Q660950
+test,Pulp Fiction,1994,Seven Psychopaths,2012,tone,"talky, violent black-comic crime",user (B8 review),Q104123,Q59610
+test,Pulp Fiction,1994,Fargo,1996,tone,black-comic crime,user (B8 review),Q104123,Q222720
+dev,A Separation,2011,Persepolis,2007,movement,Iranian family and society,user (B8 review),Q640561,Q477965
+test,The Truman Show,1998,Pleasantville,1998,premise,a man trapped in an artificial TV world,claude,Q214801,Q729794
+test,Gravity,2013,The Martian,2015,premise,an astronaut stranded in space must survive alone,claude,Q2579784,Q18547944
+dev,The Sixth Sense,1999,The Others,2001,premise,a ghost story with a twist about who is dead,claude,Q183063,Q332515
+dev,Jurassic Park,1993,Westworld,1973,premise,a theme park of created attractions turns deadly,claude,Q167726,Q503343
+test,Big,1988,13 Going on 30,2004,premise,a child wakes up as an adult,claude,Q858467,Q224187
+test,Freaky Friday,2003,The Change-Up,2011,premise,two people swap bodies,claude,Q118713,Q1574364
+test,Ghost,1990,Just like Heaven,2005,premise,a romance between the living and a spirit,claude,Q49003,Q75539
+dev,Panic Room,2002,Don't Breathe,2016,premise,a home invasion turned siege,claude,Q741042,Q21450470
+test,127 Hours,2010,Buried,2010,premise,a man trapped alone fights to survive,claude,Q174371,Q16782
+test,Snowpiercer,2013,The Platform,2019,premise,class hierarchy inside a closed system,claude,Q492908,Q67628998
+dev,Children of Men,2006,The Road,2009,premise,protecting a child on a journey through a dying world,claude,Q221090,Q738052
+test,I Am Legend,2007,The Omega Man,1971,premise,the last man in a city of infected,claude,Q212689,Q784610
+dev,The Thing,1982,The Mist,2007,premise,an isolated group besieged by a monster turns on itself,claude,Q210756,Q695209
+dev,Gattaca,1997,The Island,2005,premise,a genetically ordered society hides the truth,claude,Q491800,Q224069
+dev,Ex Machina,2014,Morgan,2016,premise,an artificial being tested in an isolated facility,claude,Q16635326,Q20026859
+test,Moon,2009,Oblivion,2013,premise,a lone worker discovers he is a clone,claude,Q26751,Q638544
+dev,Looper,2012,Predestination,2014,premise,a time-travelling killer caught in his own loop,claude,Q53719,Q17014394
+dev,Being There,1979,Forrest Gump,1994,premise,a simple man drifts into shaping history,claude,Q945074,Q134773
+test,Run Lola Run,1998,Sliding Doors,1998,premise,one moment branches into alternate outcomes,claude,Q468697,Q470624
+dev,Das Boot,1981,Crimson Tide,1995,premise,tension aboard a wartime submarine,claude,Q62730,Q1140085
+test,Battle Royale,2000,The Hunger Games,2012,premise,teenagers forced to kill each other,claude,Q864592,Q212965
+dev,Grave of the Fireflies,1988,In This Corner of the World,2016,premise,"civilians in wartime Japan, animated",claude,Q274520,Q18125913
+test,Perfect Blue,1997,Black Swan,2010,premise,a performer's identity breaks down,claude,Q1205051,Q180214
+dev,Cinema Paradiso,1988,The Fabelmans,2022,premise,a boyhood love of cinema,claude,Q464032,Q107710009
+dev,The Intouchables,2011,Green Book,2018,premise,an unlikely friendship between employer and carer,claude,Q595,Q48673898
+test,Amour,2012,The Father,2020,premise,old age and decline at home,claude,Q637820,Q65066669
+dev,Joker,2019,The King of Comedy,1982,premise,a failed comedian's obsession turns violent,claude,Q42759035,Q1122281
+dev,Midsommar,2019,The Wicker Man,1973,premise,outsiders lured into a pagan cult's ritual,claude,Q55907451,Q1140649
+dev,Vertigo,1958,Obsession,1976,premise,a man remakes a lookalike into his dead love,claude,Q202548,Q2002001
+test,Sunset Boulevard,1950,All About Eve,1950,premise,ageing stars and ruthless show business,claude,Q193570,Q200299
+dev,Citizen Kane,1941,The Aviator,2004,premise,the rise and isolation of an American tycoon,claude,Q24815,Q201924
+test,To Kill a Mockingbird,1962,A Time to Kill,1996,premise,a Southern lawyer defends a Black man,claude,Q177922,Q498867
+test,The Shawshank Redemption,1994,The Green Mile,1999,premise,"life inside a prison, from Stephen King",claude,Q172241,Q208263
+dev,The Deer Hunter,1978,Coming Home,1978,premise,veterans coming back from Vietnam,claude,Q201674,Q1114683
+dev,Gladiator,2000,Spartacus,1960,premise,an enslaved gladiator defies Rome,claude,Q128518,Q108297
+dev,Braveheart,1995,Rob Roy,1995,premise,a Scottish rebel against English rule,claude,Q162729,Q1141727
+dev,WALL-E,2008,Silent Running,1972,premise,a lone caretaker of Earth's last plants in space,claude,Q104905,Q770904
+test,Coco,2017,The Book of Life,2014,premise,a boy in the Day of the Dead afterlife,claude,Q5815826,Q16248866
+test,Marriage Story,2019,Kramer vs. Kramer,1979,premise,a divorce and a custody fight,claude,Q48671199,Q193577
+test,The Departed,2006,Infernal Affairs,2002,premise,moles planted in the police and the mob,claude,Q172975,Q714057
+test,Inside Man,2006,Dog Day Afternoon,1975,premise,a bank robbery becomes a hostage standoff,claude,Q81224,Q458656
+test,Baby Driver,2017,Drive,2011,premise,a getaway driver pulled into a heist gone wrong,claude,Q23016644,Q732960
+test,John Wick,2014,Nobody,2021,premise,a retired killer provoked back into violence,claude,Q15732802,Q83965418
+test,Taken,2008,Man on Fire,2004,premise,an ex-operative hunts a kidnapped girl's captors,claude,Q277080,Q258009
+test,The Bourne Identity,2002,The Long Kiss Goodnight,1996,premise,an amnesiac discovers they are an assassin,claude,Q105624,Q1168399
+dev,Point Break,1991,The Fast and the Furious,2001,premise,an undercover cop joins the crew he hunts,claude,Q1146552,Q155476
+test,The Big Short,2015,Margin Call,2011,premise,the 2008 financial crash,claude,Q19850715,Q624614
+test,Annihilation,2018,Stalker,1979,premise,an expedition into a forbidden zone,claude,Q25136228,Q200437
+dev,The Iron Giant,1999,E.T. the Extra-Terrestrial,1982,premise,a boy befriends and hides an alien,claude,Q867283,Q11621
+dev,Life of Pi,2012,Cast Away,2000,premise,a castaway survives alone at sea,claude,Q152780,Q213411
+test,Into the Wild,2007,Wild,2014,premise,a solo trek into the wilderness to find oneself,claude,Q269912,Q17065888
+dev,Notting Hill,1999,Roman Holiday,1953,premise,an ordinary man romances a celebrity,claude,Q200672,Q201293
+test,10 Things I Hate About You,1999,She's the Man,2006,premise,Shakespeare updated as a teen comedy,claude,Q169082,Q72925
+dev,The Hangover,2009,"Dude, Where's My Car?",2000,comedy,reconstructing a forgotten wild night,claude,Q219315,Q933798
+test,Liar Liar,1997,Bruce Almighty,2003,comedy,"a magic premise upends a man's life, Carrey slapstick",claude,Q48980,Q207816
+dev,Office Space,1999,Clerks,1994,comedy,deadpan comedy of dead-end jobs,claude,Q1044523,Q747877
+test,Mean Girls,2004,Heathers,1988,comedy,satire of high-school cliques,claude,Q631103,Q1551916
+test,Mean Girls,2004,Clueless,1995,comedy,high-school social comedy,claude,Q631103,Q931165
+dev,Napoleon Dynamite,2004,Rushmore,1998,comedy,deadpan comedy about an oddball teenager,claude,Q1133772,Q1347393
+dev,The Big Lebowski,1998,Inherent Vice,2014,comedy,a stoner stumbles through a noir mystery,claude,Q337078,Q13806537
+dev,Anchorman: The Legend of Ron Burgundy,2004,Talladega Nights: The Ballad of Ricky Bobby,2006,comedy,absurdist Ferrell comedy about a vain star,claude,Q467076,Q1421593
+test,Young Frankenstein,1974,Blazing Saddles,1974,comedy,Mel Brooks genre parody,claude,Q651923,Q957323
+test,Borat,2006,Brüno,2009,comedy,mockumentary pranks on real people,claude,Q186323,Q926309
+test,The Royal Tenenbaums,2001,Little Miss Sunshine,2006,comedy,deadpan comedy of a dysfunctional family,claude,Q935105,Q192073
+test,Hot Fuzz,2007,21 Jump Street,2012,comedy,action-movie cop parody,claude,Q729788,Q214014
+dev,Tropic Thunder,2008,Galaxy Quest,1999,comedy,actors mistake real danger for their show,claude,Q380981,Q502067
+dev,Bridesmaids,2011,The Hangover,2009,comedy,raunchy ensemble comedy around a wedding,claude,Q837264,Q219315
+dev,The Princess Bride,1987,Stardust,2007,comedy,witty fairy-tale adventure,claude,Q506418,Q244398
+dev,Shrek,2001,Enchanted,2007,comedy,a parody of fairy tales,claude,Q483815,Q490464
+dev,Zoolander,2001,Austin Powers: International Man of Mystery,1997,comedy,absurd spoof around a clueless hero,claude,Q220192,Q501703
+dev,Network,1976,Wag the Dog,1997,comedy,satire of television and political spin,claude,Q572165,Q623443
+dev,Idiocracy,2006,Don't Look Up,2021,comedy,satire of a society too stupid to save itself,claude,Q1347609,Q100361490
+dev,Four Lions,2010,Dr. Strangelove,1964,comedy,black-comedy satire of men planning mass death,claude,Q5590,Q105702
+dev,Burn After Reading,2008,The Informant!,2009,comedy,black comedy of inept schemers,claude,Q381731,Q604083
+test,Scream,1996,The Cabin in the Woods,2012,comedy,self-aware horror that mocks its genre,claude,Q27411,Q45394
+dev,Tokyo Story,1953,Shoplifters,2018,movement,Japanese family drama,claude,Q26060,Q48765577
+dev,8½,1963,La Dolce Vita,1960,people,Fellini,claude,Q12018,Q18407
+test,Persona,1966,Autumn Sonata,1978,people,Bergman chamber drama,claude,Q695255,Q322572
+dev,The Seventh Seal,1957,Wild Strawberries,1957,people,Bergman,claude,Q217189,Q239756
+test,Wings of Desire,1987,"Paris, Texas",1984,people,Wenders,claude,Q156911,Q160946
+test,In the Mood for Love,2000,Chungking Express,1994,people,Wong Kar-wai,claude,Q1056853,Q766263
+test,Princess Mononoke,1997,Nausicaä of the Valley of the Wind,1984,people,Miyazaki eco-fantasy,claude,Q186572,Q8885676
+dev,Your Name,2016,Weathering with You,2019,people,Shinkai,claude,Q21697406,Q59692464
+test,Roma,2018,Y tu mamá también,2001,people,"Cuarón, Mexico",claude,Q27959455,Q128848
+dev,Trainspotting,1996,Shallow Grave,1994,people,"Danny Boyle, Scottish black comedy",claude,Q109135,Q506032
+test,There Will Be Blood,2007,The Master,2012,people,Paul Thomas Anderson,claude,Q244315,Q283586
+dev,Moneyball,2011,The Social Network,2010,people,Sorkin script,claude,Q221820,Q185888
+dev,Uncut Gems,2019,Good Time,2017,people,the Safdie brothers,claude,Q56312570,Q22350752
+test,Mulholland Drive,2001,Lost Highway,1997,people,David Lynch,claude,Q272608,Q289204
+dev,The Lighthouse,2019,The Witch,2015,people,Robert Eggers,claude,Q55402791,Q19057481
+dev,The Fly,1986,Videodrome,1983,people,Cronenberg body horror,claude,Q468700,Q747551
+dev,RoboCop,1987,Total Recall,1990,people,Verhoeven,claude,Q372514,Q222018
+dev,District 9,2009,Elysium,2013,people,Blomkamp,claude,Q201819,Q80959
+test,Edward Scissorhands,1990,Beetlejuice,1988,people,Tim Burton,claude,Q217182,Q320384
+test,The Grand Budapest Hotel,2014,Moonrise Kingdom,2012,people,Wes Anderson,claude,Q3521099,Q217112
+dev,Fantastic Mr. Fox,2009,Isle of Dogs,2018,people,Wes Anderson stop-motion,claude,Q465275,Q28065409
+dev,What We Do in the Shadows,2014,Hunt for the Wilderpeople,2016,people,Waititi deadpan,claude,Q17036671,Q22236109
+test,In Bruges,2008,The Banshees of Inisherin,2022,people,"McDonagh, Farrell and Gleeson",claude,Q244931,Q108314506
+dev,Moonlight,2016,If Beale Street Could Talk,2018,people,Barry Jenkins,claude,Q21527875,Q38685547
+test,Baahubali: The Beginning,2015,RRR,2022,people,Rajamouli epic,claude,Q13897247,Q60424165
+dev,The Lives of Others,2006,Good Bye Lenin!,2003,movement,life in East Germany,claude,Q153882,Q154817
+test,"Crouching Tiger, Hidden Dragon",2000,Hero,2002,movement,wuxia,claude,Q273978,Q260379
+dev,Oldboy,2003,I Saw the Devil,2010,movement,Korean revenge thriller,claude,Q475693,Q485725
+dev,Train to Busan,2016,#Alive,2020,movement,Korean zombie film,claude,Q20948236,Q85740993
+dev,La Haine,1995,Do the Right Thing,1989,movement,urban tension and police violence,claude,Q466101,Q1141252
+dev,The Battle of Algiers,1966,Z,1969,movement,political cinema of the 1960s,claude,Q784812,Q136605
+test,Hiroshima mon amour,1959,The 400 Blows,1959,movement,French new cinema of 1959,claude,Q283036,Q162331
+dev,The Motorcycle Diaries,2004,Y tu mamá también,2001,movement,Latin American road film,claude,Q309246,Q128848
+test,Lagaan,2001,Dangal,2016,movement,Indian sports drama,claude,Q843949,Q20762668
+test,Dilwale Dulhania Le Jayenge,1995,Kuch Kuch Hota Hai,1998,movement,Bollywood family romance,claude,Q849343,Q623336
+dev,Fight Club,1999,American Psycho,2000,tone,satire of masculinity and consumerism,claude,Q190050,Q1405126
+dev,Prisoners,2013,Mystic River,2003,tone,grim drama of a child's abduction,claude,Q3404003,Q221586
+dev,Gone Girl,2014,Side Effects,2013,tone,cold psychological deception,claude,Q14920425,Q334763
+dev,Before Sunrise,1995,Once,2007,tone,"a brief, talky romance between strangers",claude,Q659609,Q137754
+test,Nightcrawler,2014,Network,1976,tone,amoral television news,claude,Q15154975,Q572165
+dev,Donnie Darko,2001,The Butterfly Effect,2004,tone,a troubled teen bends time,claude,Q426828,Q221109
+dev,Hereditary,2018,Rosemary's Baby,1968,tone,occult horror in a family,claude,Q47524071,Q607179
+test,The Babadook,2014,The Orphanage,2007,tone,grief horror around a mother and child,claude,Q16011764,Q923911
+test,Good Will Hunting,1997,Dead Poets Society,1989,tone,a mentor inspires a gifted young man,claude,Q193835,Q106316
+dev,Raging Bull,1980,The Wrestler,2008,tone,a self-destructive fighter,claude,Q220780,Q139326
+test,Unforgiven,1992,The Assassination of Jesse James by the Coward Robert Ford,2007,tone,"revisionist, elegiac western",claude,Q104137,Q388950
+dev,Manchester by the Sea,2016,Ordinary People,1980,tone,a family numbed by grief,claude,Q19864603,Q503313
+test,Black Swan,2010,Whiplash,2014,tone,an obsessive push for artistic perfection,claude,Q180214,Q15648198
+test,E.T. the Extra-Terrestrial,1982,Super 8,2011,tone,"kids and an alien, Spielberg-style",claude,Q11621,Q379877
+test,The Goonies,1985,Stand by Me,1986,tone,kids' adventure and friendship,claude,Q636043,Q494722
+test,Stand by Me,1986,The Sandlot,1993,tone,nostalgic boyhood summer,claude,Q494722,Q2369793
+dev,Atonement,2007,The English Patient,1996,tone,tragic romance across a war,claude,Q1626186,Q63026
+test,The Maltese Falcon,1941,The Big Sleep,1946,genre,Bogart private-eye noir,claude,Q221462,Q1137931
+dev,12 Angry Men,1957,Anatomy of a Murder,1959,genre,courtroom drama,claude,Q2345,Q488376
+test,Rocky,1976,The Fighter,2010,genre,underdog boxing drama,claude,Q188652,Q323472
+test,Saving Private Ryan,1998,The Thin Red Line,1998,genre,WWII combat,claude,Q165817,Q221491
+test,Apocalypse Now,1979,Platoon,1986,genre,Vietnam war,claude,Q182692,Q190643
+dev,1917,2019,Dunkirk,2017,genre,immersive war survival,claude,Q62721520,Q21935651
+test,The Lord of the Rings: The Fellowship of the Ring,2001,Willow,1988,genre,quest fantasy,claude,Q127367,Q515931
+test,The Lion King,1994,Bambi,1942,genre,animal coming-of-age animation,claude,Q36479,Q43051
+dev,Brokeback Mountain,2005,Call Me by Your Name,2017,genre,gay romance,claude,Q160618,Q25136757
+test,Lady Bird,2017,The Edge of Seventeen,2016,genre,teen girl coming-of-age,claude,Q27480769,Q21925075
+test,The Usual Suspects,1995,Primal Fear,1996,genre,crime thriller with a manipulator's twist,claude,Q132351,Q822057
+test,Ocean's Eleven,2001,The Italian Job,2003,genre,ensemble heist caper,claude,Q205447,Q648312
+dev,Rush,2013,Ford v Ferrari,2019,genre,motor-racing rivalry,claude,Q1768437,Q55081822
+test,The Wolf of Wall Street,2013,Wall Street,1987,genre,Wall Street excess,claude,Q1392744,Q332348
+test,Spotlight,2015,All the President's Men,1976,genre,investigative journalism,claude,Q18154496,Q466781
+test,Argo,2012,Bridge of Spies,2015,genre,Cold War-era covert diplomacy,claude,Q59653,Q18067135
+test,Halloween,1978,Black Christmas,1974,genre,early slasher,claude,Q221103,Q783069
+dev,Little Women,2019,Pride & Prejudice,2005,genre,period literary drama,claude,Q56881140,Q270385
+dev,Pride & Prejudice,2005,Sense and Sensibility,1995,genre,Jane Austen adaptation,claude,Q270385,Q643263
+dev,La La Land,2016,The Umbrellas of Cherbourg,1964,genre,musical romance,claude,Q20856802,Q163868
+test,Top Gun,1986,Days of Thunder,1990,genre,hotshot rookie in a high-speed team,claude,Q110138,Q603696

@@ -165,6 +165,26 @@ def test_premise_measures():
     assert "style_named_share" not in out
 
 
+def test_premise_rows_split_the_joined_line():
+    import json
+
+    from evals.metrics import llm_outputs as m
+
+    rows = m.premise_rows({
+        "Q1": "Time travel comedy. A teenager is sent back in time. Tone: playful, nostalgic. Style: none-free style.",
+        "Q2": "Heist thriller. A crew plans one last job. Tone: tense.",
+        "Q3": "War drama. Soldiers wait.",
+        "Q4": "no full stop",
+    }, {"Q1": "Back to the Future"})
+    d = [json.loads(r["raw"]) if r["ok"] else None for r in rows]
+    assert d[0] == {"kind": "Time travel comedy", "premise": "A teenager is sent back in time",
+                    "tone": "playful, nostalgic", "style": "none-free style"}
+    assert d[1]["tone"] == "tense" and d[1]["style"] == "none"
+    assert d[2] == {"kind": "War drama", "premise": "Soldiers wait", "tone": "", "style": "none"}
+    assert rows[3]["ok"] is False and rows[0]["title"] == "Back to the Future"
+    assert m.premise_measures(rows)["valid"] == 3
+
+
 def test_premise_measures_v3_style():
     from evals.metrics import llm_outputs as m
 
@@ -191,10 +211,22 @@ def test_run_record_uses_the_premise_snapshot_fingerprint(tmp_path, monkeypatch)
     (tmp_path / "llm").mkdir()
     (tmp_path / "llm" / "premise-v2.json").write_text(json.dumps({"fingerprint": "8b011005502dc321"}))
     monkeypatch.setattr(run_registry, "DATA", tmp_path)
-    blocks = {"movie_doc": {}, "premise": {"premise_file": "premise-v2.parquet"}}
-    assert run_registry._snapshot(blocks) == {"fingerprint": "8b011005502dc321"}
-    assert run_registry._snapshot({"movie_doc": {}}) is None
-    assert "missing" in run_registry._snapshot({"premise": {"premise_file": "premise-v9.parquet"}})["fingerprint"]
+    (tmp_path / "llm" / "premise-v3.json").write_text(json.dumps({"fingerprint": "262333ea00e1c6fc"}))
+    fp = run_registry._premise_fingerprint
+    assert fp({"movie_doc": {}, "premise": {"premise_file": "premise-v2.parquet"}}, "now") == "8b011005502dc321"
+    assert fp({"premise": {}, "style": {}}, "now") == "now"
+    assert fp({"movie_doc": {"premise": True, "premise_file": "premise-v2.parquet"}}, "now") == "8b011005502dc321"
+    assert "missing" in fp({"premise": {"premise_file": "premise-v9.parquet"}}, "now")
+    blend = {"movie_doc": {}, "premise_v3": {"builder": "premise", "premise_file": "premise-v3.parquet"},
+             "premise_v5": {"builder": "premise"}, "style_v3": {"builder": "style", "premise_file": "premise-v3.parquet"}}
+    assert run_registry._prompts(blend) == {"themes", "reception_summary", "premise"}
+    assert fp(blend, "now") == "262333ea00e1c6fc+now"
+
+
+def test_block_builder_setting():
+    from moviegraph.features.blocks import builder_of
+
+    assert builder_of("premise_v3", {"builder": "premise"}) == "premise" and builder_of("era", {}) == "era"
 
 
 def test_pairs_resolve_flags_missing_ambiguous_and_same_series():
@@ -246,3 +278,17 @@ def test_forbidden_words_skip_black_comedy():
 
     assert not FORBIDDEN.search("Psychological thriller, Black comedy")
     assert FORBIDDEN.search("A young Black man")
+
+
+def test_premise_measures_bare_comedy_kind_and_kind_echo():
+    import json as _json
+
+    from evals.metrics.llm_outputs import premise_measures
+
+    def row(qid, kind):
+        return {"ok": True, "qid": qid, "title": "X", "raw": _json.dumps(
+            {"premise": "a man does a thing", "kind": kind, "tone": "wry, dry", "style": "none"})}
+    rows = [row("c1", "absurdist comedy"), row("c2", "multiverse absurdist comedy"), row("c3", "Black comedy, satire"),
+            row("d1", "Absurdist body-swap comedy")]
+    out = premise_measures(rows, comedies={"c1", "c2", "c3"})
+    assert out["comedy_kind_bare"] == 2 and out["kind_example_echo"] == 1

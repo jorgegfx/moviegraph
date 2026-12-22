@@ -21,12 +21,16 @@ BLOCK_PROMPTS = {"themes": ["themes"], "movie_doc": ["themes", "reception_summar
                  "style": ["premise"]}
 
 
+def _block_prompts(name: str, spec: dict) -> list[str]:
+    """Prompt ids behind one block, by its builder (`builder:` or its name); a movie document uses the premise only
+    with `premise: true`."""
+    builder = spec.get("builder", name)
+    return BLOCK_PROMPTS.get(builder, []) + (["premise"] if builder == "movie_doc" and spec.get("premise") else [])
+
+
 def _prompts(blocks: dict[str, dict]) -> set[str]:
-    """Prompt ids behind a variant's blocks; a movie document uses the premise only with `premise: true`."""
-    out = {p for b in blocks for p in BLOCK_PROMPTS.get(b, [])}
-    if (blocks.get("movie_doc") or {}).get("premise"):
-        out.add("premise")
-    return out
+    """Prompt ids behind a variant's blocks."""
+    return {p for b, s in blocks.items() for p in _block_prompts(b, s)}
 DEFAULT_PLOT_MODEL = "bge_base"  # as in features/blocks.py
 
 
@@ -58,15 +62,19 @@ def model_versions(variant: str) -> dict[str, str]:
     return out
 
 
-def _snapshot(blocks: dict[str, dict]) -> dict[str, Any] | None:
-    """The record of a frozen premise snapshot (data/llm/<premise_file>.json) a variant reads, if any."""
-    files = {s.get("premise_file") for s in blocks.values()} - {None}
-    if len(files) > 1:
-        raise ValueError(f"blocks read different premise files: {sorted(files)}")
-    if not files:
-        return None
-    path = DATA / "llm" / Path(files.pop()).with_suffix(".json")
+def _snapshot(premise_file: str) -> dict[str, Any]:
+    """The record of a frozen premise snapshot (data/llm/<premise_file>.json)."""
+    path = DATA / "llm" / Path(premise_file).with_suffix(".json")
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"fingerprint": f"unknown ({path.name} missing)"}
+
+
+def _premise_fingerprint(blocks: dict[str, dict], current: str) -> str:
+    """The premise output's fingerprint, per block that reads it: the snapshot's recorded one for a block with
+    `premise_file`, the prompt file's (`current`) for the live premise.parquet. A blend of snapshots (B9) gets them
+    all, sorted and joined with "+"."""
+    fps = {_snapshot(s["premise_file"])["fingerprint"] if s.get("premise_file") else current
+           for b, s in blocks.items() if "premise" in _block_prompts(b, s)}
+    return "+".join(sorted(fps))
 
 
 def block_prompt_fingerprints(variant: str) -> dict[str, str]:
@@ -76,9 +84,8 @@ def block_prompt_fingerprints(variant: str) -> dict[str, str]:
 
     blocks = load_config("weights")["variants"][variant]["blocks"]
     out = {pid: load_prompt(pid).fingerprint for pid in sorted(_prompts(blocks))}
-    snap = _snapshot(blocks)
-    if snap and "premise" in out:
-        out["premise"] = snap["fingerprint"]
+    if "premise" in out:
+        out["premise"] = _premise_fingerprint(blocks, out["premise"])
     return out
 
 

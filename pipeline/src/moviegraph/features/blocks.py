@@ -4,7 +4,9 @@ style.
 Each block is written to data/features/<variant>/<block>.parquet as `qid` + `vector` (float32 list). A movie with no
 data for a block is left out of that block's file; combine gives it a zero vector there and, with
 `missing_block: redistribute`, moves that block's weight to the movie's other blocks.
-Settings per block come from config/weights.yaml (`variants.<variant>.blocks.<block>`).
+Settings per block come from config/weights.yaml (`variants.<variant>.blocks.<block>`). A block's name is its builder
+unless it sets `builder:`, so one builder can feed two blocks with different settings, e.g. `premise_v3` and
+`premise_v5` reading two premise snapshots (`builder_of`).
 """
 
 from __future__ import annotations
@@ -243,19 +245,24 @@ BUILDERS: dict[str, Builder] = {
 }
 
 
+def builder_of(name: str, spec: dict[str, Any]) -> str:
+    """The builder a block uses: its `builder` setting, or else its name."""
+    return spec.get("builder", name)
+
+
 def run(variant: str | None = None) -> list[str]:
     """Build every block the variant uses; returns the block names."""
     weights = load_config("weights")
     variant = variant or weights["active_variant"]
     blocks = weights["variants"][variant]["blocks"]
-    missing = [b for b in blocks if b not in BUILDERS]
+    missing = [b for b, s in blocks.items() if builder_of(b, s) not in BUILDERS]
     if missing:
         raise NotImplementedError(f"variant {variant!r} needs blocks not built yet: {missing}")
     films = pl.read_parquet(CATALOG / "films.parquet")
     out = FEATURES / variant
     out.mkdir(parents=True, exist_ok=True)
     for name, spec in blocks.items():
-        df = BUILDERS[name](films, spec, blocks, variant)
+        df = BUILDERS[builder_of(name, spec)](films, spec, blocks, variant)
         df.write_parquet(out / f"{name}.parquet")
         dims = len(df["vector"][0]) if df.height else 0
         log.info("block %-12s %d of %d movies x %d dims", name, df.height, films.height, dims)

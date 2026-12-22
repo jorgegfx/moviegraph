@@ -4,15 +4,15 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current:** Step 3 (LLM embeddings). B7 (`llm_embedding_style`: no title, no year, premise v3 block 0.25, style block 0.10, era 0.05, cap 2) is the working base: about 36 of 47 lists right by the user's review (B6: 34; E13), co-rating 3.883 (+0.208 over B3; E12), dev recall@20 0.71 on the must-include pairs (B6 0.68; E14). Its weak spot is comedy and premise; premise v4 was benchmarked for it (F15) and needs a v5.
-**Next:** see the end-of-session entry of 2026-12-21 below (premise v5 benchmarks next; the v3 output is frozen).
+**Current:** Step 3 (LLM embeddings). B9 (`llm_embedding_style_blend`: no title, no year, premise v3 and v5 blocks 0.125 each, style v3 and v5 0.05 each, era 0.05, cap 2) is the working base: co-rating 3.973 (+0.091 over B7; E17), dev recall@20 0.545 on 110 must-include pairs, 91 of them blind (B7 0.509; E18). Comedy is still the weak spot (comedy pairs 0.41).
+**Next:** the genre-overlap re-rank on top of B9, judged on co-rating and the 110 dev pairs. Remaining order: end-of-session entry of 2026-12-22 below.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
 | 0. Setup | Before milestone 1 | Done | Spec decisions, GPU, MovieLens 25M, spot-check list |
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
-| 3. LLM embeddings | 3 | In progress | 18 variants scored; B7 (premise v3 + style block) is the working base, about 36 of 47 right (E13); must-include pairs evaluation built (E14); premise v4 benchmarked, v5 next (F15); co-rating rewards release year (E9) |
+| 3. LLM embeddings | 3 | In progress | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
 | 4. Groups | 4 | Not started | |
 | 5. Reasons and eval gate | 5 | Not started | 200 human labels needed; build the labeling tool early |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | Not started | Offline search eval; first gated run in Neon and R2 |
@@ -68,12 +68,73 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] User's spot-check of B7: about 36 of 47 right (E13); director row leaves out the main list; `director_ignore`
 - [x] Must-include pairs: 58 pairs, `moviegraph pairs`, dev split scored for A, B3, B6, B7 (E14)
 - [x] Premise v4 (comedy kind) benchmarked (F15)
-- [ ] Premise v5 (subject and comedy kind) benchmarked; full run if clean; B7 rescored on dev pairs and co-rating
+- [x] Premise v5 (subject and comedy kind) benchmarked (F16)
+- [x] Premise v5 full run (10,000, 0 failed); B8 scored against B7 on co-rating and dev pairs (E15)
+- [x] User's spot-check of B8: about 37 of 47, flat against B7 (E16)
+- [x] v3 + v5 blend (B9) scored: best co-rating, +0.091 over B7 (E17)
+- [x] B9 the working base (user, E17); 151 blind pairs added, dev 110 (E18)
 - [ ] Genre-overlap re-rank (the user's fix 3), judged on dev pairs and co-rating
 - [ ] Decide: co-rating gate on the year-matched score? (spec change)
 - [ ] Winner picked (`active_variant`), cap or no cap; spot-check of the winner reviewed by eye (user)
 
 ## Log
+
+### 2026-12-22 (end of session 3: where to resume)
+
+Nothing is running. Last commit `b143d67` ("freeze v3 premise"); everything from today is **uncommitted**: docs (benchmarks, eval-runs, journal, llm-findings, pipeline), `weights.yaml` v13, the pair set and its README, `llm_outputs.py`, `features/blocks.py`, `publish/run_registry.py`, the premise prompt v5 and `jobs/premise.py` docstring, `tests/test_evals.py`. 72 tests and ruff pass.
+
+State of the evidence:
+- **Working base:** B9 `llm_embedding_style_blend` (user's decision): movie_doc 0.60, premise v3 and v5 0.125 each, style v3 and v5 0.05 each, era 0.05, cap 2. Latest run `20261222-112220-llm_embedding_style_blend`. Co-rating 3.973 (+0.091 over B7, 95% +0.001 to +0.193), year-matched 1.868 (+0.074, +0.043 to +0.110) (E17).
+- **Must-include pairs:** 222 pairs, 110 dev (91 chosen blind by Claude, 19 from the user's reviews) and 112 test, never scored. Dev recall@20: A 0.227, B3 0.409, B6 0.482, B7 0.509, B8 0.491, B9 0.545; intervals about ±0.06 (E18). Judge close variants on the blind pairs and co-rating, not on the review pairs, which favour the reviewed variant.
+- **By eye the variants have plateaued:** B6 34, B7 36, B8 37 of 47 (E16). The user prefers numbers from now on.
+- **Comedy is the weak spot:** comedy pairs 0.41 for B7, B8 and B9; premise v4 and v5 comedy kinds did not move them. v5 also tags 685 of 6,689 non-comedies with a comedy kind (F16).
+- **Premise data:** frozen snapshots `premise-v2`, `-v3`, `-v5.parquet` (each with a `.json` record); `premise.parquet` holds v5. Blocks can reuse a builder under another name (`builder:`), so blends need no new code.
+
+Next session, in order:
+1. Ask the user to commit today's work (Claude commits only when asked).
+2. Genre-overlap re-rank (the user's fix 3) on top of B9: build it as a variant setting, then score co-rating plain and `--year-matched` (`co-rating-ci ... --baseline llm_embedding_style_blend`) and the dev pairs (`moviegraph pairs ... --baseline llm_embedding_style_blend`), with the comedy and blind-pair breakdowns.
+3. Open decisions for the user: co-rating gate on the year-matched score (spec change); the browser re-rank formula gap (pipeline.md, step 5).
+4. Step 3 pick: score the test split once, set `active_variant`, update the contracts' `block_scores` (they still list variant A's blocks), record the decision in spec.md (ask first; it is read-only).
+
+Known issues, not blocking: web CI (typecheck, Ajv draft 2020-12); series grouping misses spin-offs (Ewok films); T11 nationality words and T12 country in style; other guest-director credits may exist; the spot-check shows only the top 5, so director films ranked 6–20 look missing from the director row (E16).
+
+### 2026-12-22 (step 3: B9 is the working base; 151 blind pairs)
+
+- Decision (user): B9 `llm_embedding_style_blend` is the working base, on co-rating (E17). `active_variant` is still set at the step 3 pick.
+- 151 blind pairs added (origin "claude"; written before any check, checked only for catalog presence, duplicates and series): 222 pairs, 110 dev (91 blind) and 112 test.
+- Dev split, 110 pairs: B9 recall@20 0.545, the best; B7 0.509 (−0.036, −0.093 to +0.018), B8 0.491 (−0.054, −0.109 to 0.000), B6 0.482. On the 91 blind pairs B7 drops to 0.407: its earlier lead came from the user's reviewed pairs. Comedy pairs stay at 0.41 for B7–B9 (E18).
+- Next: the genre-overlap re-rank on top of B9, judged on co-rating and the 110 dev pairs.
+
+### 2026-12-22 (step 3: pairs from the B8 review; B9 blends premise v3 and v5)
+
+- 16 pairs from the user's B8 review added to `must_include_pairs.csv` (74 pairs: 35 dev, 39 test; all resolve).
+- New block setting `builder:` (`features/blocks.builder_of`) and per-block premise fingerprints in the run record (`run_registry._premise_fingerprint`; tests added, 72 pass, ruff passes). B9 `llm_embedding_style_blend` (weights v13): both premise versions at half weight.
+- B9 co-rating 3.973, +0.091 over B7 (95% +0.001 to +0.193); year-matched +0.074 (+0.043 to +0.110). Dev pairs: B7 leads (recall@5 0.457, B9 0.314; @20 0.771, B9 0.743), but the user pairs were picked from B7's and B8's lists, and on the 16 blind pairs every premise variant scores 0.50–0.62 (eval-runs E17).
+- Next: the user decides on B9 as the base, and whether to make the pair benchmark fair (more pairs, chosen blind) before using it between close variants.
+
+### 2026-12-22 (step 3: user's spot-check of B8)
+
+- User's review: about 37 of 47 right (B7 36), flat; about 8 lists better and 8 worse (eval-runs E16). The user wants a numeric benchmark to decide from now on, and suggested blending two premise versions.
+- Checked: the director-row changes the review credits to v5 date from the 2026-12-21 fix and apply to every variant; M and Contempt are missing from the director rows because they sit at #8 and #14 of the main lists, not because of a bug.
+
+### 2026-12-22 (step 3: premise v5 full run, B8 scored)
+
+- The user ran `uv run moviegraph llm-job premise --hours 2.5`: premise v5 over all 10,000 films, 0 failed, 08:18–10:07, 5,511/h. Frozen as `data/llm/premise-v5.parquet` + `.json` (benchmarks.md, "premise v5 full run").
+- New `llm_outputs.premise_rows`: splits the stored joined lines back into fields so `premise_measures` measures a full run with the benchmark code (test added; 71 tests pass, ruff passes). At full scale v3 → v5: comedies with a comedy kind 27% → 61%, distinct kinds 34% → 47%, non-comedies with a comedy kind 193 → 685 of 6,689, bare comedy kinds 433 → 783 (F16 updated).
+- B8 `llm_embedding_style_v5` added (weights v12): B7's blocks and weights on `premise-v5.parquet`. Movie documents identical to B7's. Co-rating 3.892 (B7 3.883; paired +0.009, −0.087 to +0.108); year-matched 1.848 (1.795; +0.052, +0.018 to +0.091, seed means +0.021); dev recall@20 0.643 (0.714; −0.071, −0.259 to +0.078); 19 of 28 pairs move, both ways (eval-runs E15).
+- Next: the user's spot-check of B8.
+
+### 2026-12-22 (docs: how block vectors are made and what `Combined` holds)
+
+- pipeline.md, "How weights and vectors become similarities": added a plain-language intro to the three kinds of block vector, the missing `style` row, a B7 worked example (blocks, texts, 384 + 384 + 384 + 2 = 1,154 dims, 63 films without a style), and a table of each `Combined` field's readers (`weights` is read only by tests) plus the row-order rule `knn` relies on. Line references refreshed; weights.yaml version corrected to 11; the "B-style variants are not affected" claim corrected, since B7's style block misses 63 films.
+- Correction, same day: the first version of the B7 example showed the premise line at the top of B7's movie document. It isn't there: B7's `movie_doc` doesn't set `premise: true` (checked in `data/features/llm_embedding_style/movie_docs.parquet`); only B5 does. Fixed in pipeline.md.
+
+### 2026-12-22 (step 3: premise v5 benchmarked)
+
+- Premise v5 (`bc0b951adfc97826`): no "body-swap comedy" example; kind asks for subject and, for comedies, the kind of comedy. Benchmarked with the user's approval (benchmarks.md, llm-findings F16).
+- Comedies with a comedy kind 11 of 15 and 18 of 36 (v4: 10, 16); bare comedy kinds 3 and 10 (v4: 5, 14); Everything Everywhere and Back to the Future keep "multiverse" and "time travel". Non-comedies tagged "black comedy" rise to 11 of 64 random.
+- New measures `comedy_kind_bare` and `kind_example_echo`. 70 tests and ruff pass.
+- Next: the user decides on the v5 full run (about 1.8 h in the user's terminal; B7's input is frozen); then B8 (B7's weights on v5) against B7.
 
 ### 2026-12-21 (end of session 2: where to resume)
 

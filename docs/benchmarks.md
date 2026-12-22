@@ -8,6 +8,8 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 08:18–10:07 | Production | premise v5 | llama3.1 | 10,000 | [premise v5 full run](#2026-12-22-premise-v5-full-run-production-queue) |
+| 2026-12-22 08:08–08:09 | Sample | premise v5 | llama3.1 | 50 spot-check + 100 random | [premise v5](#2026-12-22-premise-v5-subject-and-comedy-kind-spot-check-and-random-samples) |
 | 2026-12-21 20:55–20:56 | Sample | premise v4 | llama3.1 | 50 spot-check + 100 random | [premise v4](#2026-12-21-premise-v4-comedy-kind-spot-check-and-random-samples) |
 | 2026-12-21 16:54–16:56 | Sample | premise v3 | llama3.1 | 50 spot-check + 100 random | [premise v3](#2026-12-21-premise-v3-style-field-spot-check-and-random-samples) |
 | 2026-12-21 17:34–19:23 | Production | premise v3 | llama3.1 | 10,000 | [premise v3 full run](#2026-12-21-premise-v3-full-run-production-queue) |
@@ -20,6 +22,66 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-22: premise v5 full run (production queue)
+
+**Question:** does premise v5 complete over the whole catalog, and do the comedy-kind measures hold at full scale?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph llm-job premise --hours 2.5`, from `pipeline/`, in the user's own terminal |
+| Prompt | `premise` v5, fingerprint `bc0b951adfc97826`; queue fingerprint `1e96d81130e2e027` |
+| Model | `llama3.1:latest`, 4 workers, settings as in the v5 benchmark |
+| Log | `data/logs/llm-premise-20261222-081844.log` |
+| Output | `data/llm/premise.parquet`, frozen as `premise-v5.parquet` (+ `.json` record); v3 stays in `premise-v3.parquet` |
+
+**Results** (`premise_measures` over the joined lines, split back into fields by the new `llm_outputs.premise_rows`; all 10,000 lines of both runs parse; comedies are the 3,311 catalog films with comedy among their top-level Wikidata genres)
+
+| Measure | v3 full run | v5 full run |
+| --- | --- | --- |
+| Comedies with a comedy kind | 27% (of 3,311) | 61% |
+| Comedies with a bare comedy kind ("absurdist comedy") | 433 | 783 |
+| Non-comedies with a comedy kind | 193 of 6,689 (2.9%) | 685 (10.2%) |
+| Kind contains a prompt kind example | 326 (106 "body-swap comedy") | 218 |
+| Distinct kinds | 34% | 47% |
+| Forbidden words (outside style) | 376 | 514 |
+| Premise or tone example echo | 1,050 | 1,313 |
+| Title words in the answer | 934 | 964 |
+| Style named / names a place / American or Hollywood | 99% / 91% / 54% | 99% / 89% / 53% |
+| Films with no style (left out of the style block) | 63 | 108 |
+
+- **Completion:** 10,000 of 10,000 done, 0 failed, 08:18 to 10:07 (1.8 hours) at 5,511 films/hour.
+- **Comedy words in kind (v5, first match):** romantic comedy 630, black comedy 621, absurdist 482, satire 327, cringe 244, slapstick 184, screwball 79 (v3: romantic comedy 506, satire 293, black comedy 101). "Cringe comedy" is new and frequent (320 kinds), mostly on broad studio comedies (Daddy's Home 2, American Wedding, Sisters).
+- **Non-comedies:** 298 of the 685 are "black comedy". Top-level genres of the 685: drama 332, thriller 170, crime 118, action 118, horror 101; 97 have no Wikidata genre. Some are defensible (True Romance, Ace in the Hole, The House That Jack Built), many are not (Ilsa, She Wolf of the SS; Logan's Run "sci-fi action satire"; Dada "drama, romantic comedy"). Kinds have also become comma lists ("Black comedy, satirical thriller").
+- **Reading:** the benchmark direction holds at scale: far more comedies named by kind, more distinct kinds, the body-swap echo gone. The cost is larger than the 100-film sample suggested: one non-comedy in ten now carries a comedy kind, and bare comedy kinds nearly doubled.
+- **Use:** B8 (`llm_embedding_style_v5`) scored against B7 (eval-runs E15).
+
+## 2026-12-22: premise v5 (subject and comedy kind), spot-check and random samples
+
+**Question:** does v5 keep v4's comedy kinds without losing the subject (llm-findings F15)?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt premise --spotcheck`, then `--n 100` (seed 0), from `pipeline/`. Run by Claude Code with the user's approval |
+| Prompt | `premise` v5, fingerprint `bc0b951adfc97826`: the "body-swap comedy" example dropped; kind asks for subject and comedy kind together (llm-findings.md, Appendix A) |
+| Model | As in v2 |
+| Files | `data/llm/benchmarks/premise-spotcheck-llama3.1_latest-20261222-080827.jsonl`, `premise-llama3.1_latest-20261222-080938.jsonl` |
+
+**Results** (`premise_measures`; `comedy_kind_bare` and `kind_example_echo` are new and recomputed for v3 and v4)
+
+| Sample | Version | Films/hour | Comedies with a comedy kind | Bare comedy kind | Non-comedies with one | Kind example echo | Forbidden words | Distinct kinds |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 50 spot-check | v3 | 4,146 | 5 of 15 | 1 | 0 of 35 | 1 | 6 | 96% |
+| 50 spot-check | v4 | 4,193 | 10 of 15 | 5 | 0 of 35 | 3 | 8 | 96% |
+| 50 spot-check | v5 | 4,109 | 11 of 15 | 3 | 0 of 35 | 1 | 6 | 100% |
+| 100 random | v3 | 5,159 | 10 of 36 | 7 | 2 of 64 | 3 | 5 | 83% |
+| 100 random | v4 | 5,272 | 16 of 36 | 14 | 7 of 64 | 2 | 9 | 79% |
+| 100 random | v5 | 5,226 | 18 of 36 | 10 | 11 of 64 | 1 | 9 | 88% |
+
+- **Subject back:** Everything Everywhere "Absurdist multiverse comedy", Back to the Future "time travel comedy", Spies Like Us "absurdist spy comedy".
+- **Cost:** "black comedy" on 9 random non-comedies, mostly crime films (Blood Simple, No Sudden Move, Udta Punjab, Kennedy).
+- **Still bare:** Groundhog Day "absurdist comedy"; City Lights "poor man romantic comedy".
+- **Decision (proposed, the user decides):** run v5 in full and score B8 against B7 (llm-findings F16).
 
 ## 2026-12-21: premise v4 (comedy kind), spot-check and random samples
 
