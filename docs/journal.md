@@ -77,7 +77,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ### 2026-12-21 (end of session 2: where to resume)
 
-Nothing is running. Nothing since the user's commit `871c9ae` is committed: pipeline code (`knn.py`, `evals/run.py`, `evals/metrics/llm_outputs.py`, `cli.py`, `llm/jobs/premise.py`), prompt `premise.md` v4, `weights.yaml` v10, tests, `CLAUDE.md` and all docs; new untracked files `pipeline/evals/metrics/pairs.py` and `pipeline/evals/datasets/must_include_pairs.csv`. 69 tests, ruff and `moviegraph prompts` pass.
+Nothing is running. All work is committed by the user (`3492f64` "premise v4"), except this entry. 69 tests, ruff and `moviegraph prompts` pass.
 
 State of the evidence:
 - **Working base:** B7 `llm_embedding_style`, about 36 of 47 right (E13), co-rating 3.883 and year-matched 1.795 (E12). Latest run `20261221-204012-llm_embedding_style`.
@@ -89,11 +89,10 @@ State of the evidence:
 
 Next session, in order:
 1. Freeze the v3 output as was done for v2: copy `data/llm/premise.parquet` to `premise-v3.parquet` with a `premise-v3.json` record (prompt v3, fingerprint `262333ea00e1c6fc`, queue fingerprint `d0c713d20f86c1df`), and set `premise_file: premise-v3.parquet` on the premise and style blocks of B7 and B7a. Check that B7 rebuilds identically.
-2. Commit the work (ask first).
-3. Write premise v5: drop the "body-swap comedy" example; ask kind for both the subject and, for comedies, the kind of comedy. Run the two benchmarks (`benchmark --prompt premise --spotcheck`, then `--n 100`; about 2 minutes; the user approves first). Compare v3, v4 and v5 in `bench-report`: comedy kind share, non-comedies, forbidden words, example echo, and whether Everything Everywhere and Back to the Future keep "multiverse" and "time-travel".
-4. If v5 is clean, the user runs `uv run moviegraph llm-job premise --hours 2.5` from `pipeline/` (about 1.8 h), then a B8 variant on it is scored: `features`, `similars`, `evals`, `co-rating-ci` plain and `--year-matched` against B7, and `moviegraph pairs ... --baseline llm_embedding_style` (dev split).
-5. The genre-overlap re-rank (the user's fix 3), judged the same way.
-6. Then the step 3 pick with the user: score the test split once, set `active_variant`, update the contract's `block_scores`, record the decision in spec.md (ask first).
+2. Write premise v5: drop the "body-swap comedy" example; ask kind for both the subject and, for comedies, the kind of comedy. Run the two benchmarks (`benchmark --prompt premise --spotcheck`, then `--n 100`; about 2 minutes; the user approves first). Compare v3, v4 and v5 in `bench-report`: comedy kind share, non-comedies, forbidden words, example echo, and whether Everything Everywhere and Back to the Future keep "multiverse" and "time-travel".
+3. If v5 is clean, the user runs `uv run moviegraph llm-job premise --hours 2.5` from `pipeline/` (about 1.8 h), then a B8 variant on it is scored: `features`, `similars`, `evals`, `co-rating-ci` plain and `--year-matched` against B7, and `moviegraph pairs ... --baseline llm_embedding_style` (dev split).
+4. The genre-overlap re-rank (the user's fix 3), judged the same way.
+5. Then the step 3 pick with the user: score the test split once, set `active_variant`, update the contract's `block_scores`, record the decision in spec.md (ask first).
 
 Open user decisions: whether the co-rating gate should use the year-matched score; whether to keep the spec's sentence on the browser re-rank formula.
 
