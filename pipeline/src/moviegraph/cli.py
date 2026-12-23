@@ -78,6 +78,8 @@ def bench_report(files: Annotated[list[Path] | None, typer.Argument(
                 films = pl.read_parquet(CATALOG / "films.parquet")
                 comedies = {q for q, g in top_level_genres(films, load_config("genres")).items() if "comedy" in g}
             measures = m.premise_measures(rows, comedies)
+        elif summary["prompt"] == "cluster_name" and any(r.get("inputs") for r in rows):
+            measures = {"valid": sum(bool(r.get("ok")) for r in rows), **m.cluster_name_measures(m.cluster_name_rows(rows))}
         else:
             measures = {"items": len(rows), "valid": sum(bool(r.get("ok")) for r in rows)}
         tables.setdefault(summary["prompt"], []).append(

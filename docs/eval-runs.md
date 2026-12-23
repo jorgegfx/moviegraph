@@ -25,6 +25,8 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261223-094108-llm_embedding_style_blend` | B9 | ingest v4 | No ranking change. Cluster names v2 (E25): cluster_name_fit 0.788 (FAIL; v1 0.894). Other scores as the previous run | 3.973 | 0.947 | 1.000 | 7,110 | |
+| `20261223-093018-llm_embedding_style_blend` | B9 | ingest v4 | No ranking change. First run with the cluster checks (weights v16; E22, E23) and cluster names (E24): 66 broad, 177 sub clusters, DBCV 0.444, largest 7.45%, noise 34.9% (reported), cluster_name_fit 0.894 (FAIL, ≥ 0.90). Year-matched 1.868 | 3.973 | 0.947 | 1.000 | 7,110 | |
 | `20261222-115215-llm_embedding_blend_genre5` | B9g5 | ingest v4 | B9 with the genre re-rank, w 0.05 (weights v14); 73.5% of B9's top-20 entries kept. Year-matched 1.851 | 4.032 | 0.987 | 1.000 | 7,110 | |
 | `20261222-115213-llm_embedding_blend_genre2` | B9g2 | ingest v4 | B9 with the genre re-rank, w 0.02; 86.3% of B9's top-20 entries kept. Year-matched 1.879 | 3.947 | 0.971 | 1.000 | 7,110 | |
 | `20261222-115211-llm_embedding_blend_genre1` | B9g1 | ingest v4 | New setting `similars.genre_rerank`: candidates re-ordered by score + w × genre Jaccard before the cap; B9 with w 0.01; 92.7% of B9's top-20 entries kept. Year-matched 1.881 | 3.951 | 0.961 | 1.000 | 7,110 | |
@@ -697,6 +699,59 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 - **Reading:** by eye B9 is the best so far (38 against 37 and 36), consistent with co-rating and the pairs, though one list is within by-eye noise, as the user notes.
 - **Open (user's suggestion):** tune the v3/v5 split instead of 50/50. Possible on the dev pairs and co-rating only; the test split has been used for the pick (E20), so a re-tuned blend would have no untouched test.
 
+### E25. Cluster names v2: name fit falls to 0.788; asking sub-clusters to stand apart makes the model claim decades and franchises the titles don't share
+
+- **Change:** `cluster_name` v2 (llm-findings F18) run in full: 66 broad items, then 151 sub-cluster items in a second round with the v2 parent names (54 s); the unchanged judge (`judge_cluster_name` v1, qwen3:8b, temperature 0) on all 217 (53 s). Benchmarks.md "cluster_name v2 full run".
+- **Evidence** (run `20261223-094108-llm_embedding_style_blend`; v1 and v2 outputs and judgements read from the work queue, fingerprints `1631ff7549da7357`, `796e9626f333347d`, judge `7d2173e757dc3eda`):
+
+    | | v1 | v2 |
+    | --- | --- | --- |
+    | Name fit, all | 194 / 217 (0.894) | **171 / 217 (0.788)** |
+    | Broad | 60 / 66 | 58 / 66 |
+    | Sub | 134 / 151 | 113 / 151 |
+    | Names with an era word (a decade, "classic", "modern", "recent", "retro", "golden age", "new wave"): fit | 12 / 14 | 21 / 40 |
+    | Names with a franchise, studio, country or industry word: fit | 37 / 45 | 36 / 54 |
+    | Names on 2+ different items | 15 | 9 |
+
+  - Sub-clusters of split broad clusters (`cluster_name_measures`, 151): same as parent 0, sibling repeats 8, distinct within parent 97.4%, "anthology" 0. Broad: "anthology" 0.
+  - Typical v2 failures: "70s and 80s Cop Thrillers", "90s and Early 2000s Holiday Comedies", "80s-90s Action Blockbusters" (Olympus Has Fallen), "Recent Indian Romantic Comedies", "Korean New Wave Cinema" (Chungking Express, The Last Emperor), "Scream Franchise" (Terrifier), "Godzilla Franchise" (Pacific Rim). The new rule "a franchise, studio or film industry only if every title belongs to it" is not followed: brand words rise.
+- **Reading:** v2 fixes what it targeted (repeats and "anthology"), but the push to say what sets a sub-cluster apart makes the model pick an era or a franchise from a few titles; the judge, who sees the years, rejects about half of those. The rule against franchise names is ignored. A negative result for v2 as a whole.
+- **Threats:** one sampling of each version (temperature 0.3), so a few items of the 23-item gap are noise; one uncalibrated judge; the era and brand regexes are a scratch breakdown (the brand list in `llm_outputs.BRAND_WORDS` is narrower).
+- **Decision:** pending the user. `names.parquet` now holds v2's names; v1's are still in the queue.
+
+### E24. Cluster names v1: name fit 0.894, just under 0.90; franchise and studio names are the main failure, and names repeat across parent and siblings
+
+- **Change:** cluster names for all 243 clusters (`moviegraph llm-job cluster_name`, prompt v1 on llama3.1; 217 LLM items, 56 s) and the name-fit judge (`moviegraph llm-job judge_cluster_name`, prompt v1 on `qwen3:8b`, the new `judge_model`; 61 s). `moviegraph evals` adds `cluster_name_fit` from `data/clusters/<variant>/name_fit.parquet`. Benchmarks.md "cluster_name v1 full run"; llm-findings F17.
+- **Evidence** (run `20261223-093018-llm_embedding_style_blend`): **cluster_name_fit 0.894** (194 of 217 named items fit), gate FAIL by 0.006 (about 2 items). The other measured checks pass.
+  - **Judged not to fit, 23:** a franchise, studio or universe name the titles don't all share: "Marvel Cinematic Universe", "MCU Marvel Cinematic Universe", "DC Extended Universe", "Studio Ghibli Essentials" (Detective Pikachu, Doraemon), "Pixar Animated Comedies", "Fast and Furious Franchise" (two Die Hard films), "The Dark Knight Universe" (Watchmen), "Indiana Jones & Pirate Adventures": 8. "Anthology" misused: "Anime Sci-Fi Anthology", "Modern Horror Anthology": 2. A theme or movement narrower than the titles ("Social Justice Dramas", "Civil Rights Dramas", "Art House Dramas", "Arthouse Drama Classics", "Wuxia Action Dramas", "Indian Social Realism", "Southern American Drama", "Stoner Slapstick Comedies", "Retro Martial Arts Flicks", "Corporate Consequences Cinema", "Apocalypse Sci-Fi Blockbusters", "Dystopian Sci-Fi Satire", "Anime Sci-Fi Action"): 13.
+  - **Repeated names:** 197 distinct names over 243 clusters; 26 repeats are by design (an unsplit broad cluster and its only sub-cluster), and 15 names are used by 2–4 different items: a sub-cluster named like its parent ("War Epic Dramas", "Heist Comedy Classics", "Dark Comedy Satire", 9 such pairs), siblings named alike (three "Rom-Com Revival" sub-clusters of broad 3, two "Modern Supernatural Horror", two "Underdog Sports Comedies"), and unrelated broad clusters ("Social Justice Dramas" for broad 35, 49 and 63). The name-fit judge does not see this: each name is judged alone.
+- **Reading:** v1 names a group from its first few titles: a franchise or theme that fits those, not all ten. It never sees the parent or sibling names, so it cannot tell sub-clusters apart.
+- **Threats:** the judge (qwen3:8b) is not calibrated against human labels (the spec's judge-agreement check is for reasons); one judge run, temperature 0; names are from one sampling (temperature 0.3), so a rerun could move the share by a few items around the threshold.
+- **Decision:** pending the user. Proposed: a cluster_name v2 that (1) names a franchise, studio or film industry only if every title belongs to it, (2) drops "anthology" unless the films are anthologies, (3) for sub-clusters, gets the parent's name and the sibling names and must differ from them; benchmarked on the sub-clusters of a few split broad clusters, then a full run and the judge again.
+
+### E23. Sub-clusters: HDBSCAN `leaf` with `min_samples` 1 splits 40 of 66 broad clusters (was 13)
+
+- **Change:** the sub level (`weights.yaml` v16, `clusters.sub`) from `eom` with default `min_samples` (= `min_cluster_size`, 15) to `leaf` with `min_samples: 1`. Broad level unchanged (E22). New measures in `measures.json`: `broad_split` (broad clusters with 2+ sub-clusters) and `sub_largest`.
+- **Evidence** (`two_level` on the cached B9 projection, sub `min_cluster_size` 15 unless noted; a scratch loop over repo functions; the chosen row reproduced by `moviegraph clusters`):
+
+    | Sub setting | Broad split | Sub-clusters | Median | Largest | Largest unsplit broad | Soft within broad |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | eom, default (before) | 13 / 66 | 86 | 86 | 455 | 268 | 29.1% |
+    | leaf, default | 13 / 66 | 87 | 87 | 458 | | 30.2% |
+    | leaf, ms 5 | 30 / 66 | 126 | 62 | 265 | | 40.6% |
+    | eom, ms 3 | 37 / 66 | 140 | 56 | 422 | 183 | 34.7% |
+    | leaf, ms 3 | 37 / 66 | 147 | 57 | 284 | 183 | 39.9% |
+    | eom, ms 1 | 40 / 66 | 149 | 46 | 694 | 147 | 24.1% |
+    | **leaf, ms 1 (chosen)** | **40 / 66** | **177** | **46** | **205** | **147** | 37.7% |
+    | leaf, mcs 20 / 30 | 8 / 66, 7 / 66 | 81, 74 | 91, 102 | 504 | | 21.6%, 22.8% |
+    | Ward, k = n / 60 (comparison, not density-based) | 34 / 66 | 166 | 59 | 144 | 87 | 0% |
+
+  - The selection method alone changes nothing; `min_samples` is what lets HDBSCAN find structure inside an already dense cluster. `eom` with ms 1 keeps one 694-film sub-cluster; `leaf` caps the largest at 205.
+  - By eye (Claude, 5 broad clusters, the 6 most popular films of each sub-cluster): broad 0 (family and animation, 745 films) splits into Pixar/Illumination animation, fantasy epics (Harry Potter, Lord of the Rings), witches and fairy tales (The Wizard of Oz, Coraline, Shrek), Disney musicals (Moana, Frozen, The Lion King), 1980s–90s live-action family (The Goonies, Free Willy), dog films. Broad 1 (science fiction) splits into Terminator-style robots, space survival (Interstellar, The Martian), Alien-style horror, Blade Runner and AI, Hunger Games dystopias, Dune, sci-fi comedy (Spaceballs, Men in Black), Star Wars and Avatar. Christmas (broad 20) splits into family comedy, Christmas classics (Elf, A Christmas Story), animated (Grinch, Polar Express) and romance (It's a Wonderful Life, You've Got Mail); satire comedy (broad 45) into spoof (Airplane!, The Naked Gun) and political satire (Dr. Strangelove, Borat). Hitchcock and mystery (broad 50, 41 films) stays whole.
+- **Reading:** clear gain at the sub level; 26 broad clusters stay whole (up to 147 films), which is fine for display. 37.7% of films are soft-assigned to their sub-cluster.
+- **Threats:** no numeric check exists for sub-clusters (the spec gates the broad level only); the by-eye look covers 5 of 66 broad clusters and only popular films. Ward's even split is not evidence of structure, so it is only a comparison.
+- **Decision:** `leaf`, `min_samples: 1` for the sub level. 243 clusters to name (66 broad + 177 sub).
+
 ### E22. Clustering B9: no HDBSCAN or UMAP setting passes all three cluster checks; noise and DBCV pull against each other
 
 - **Change:** step 4 built: `moviegraph clusters` (`clustering/umap_hdbscan.py`, `map2d.py`; tests added) on the active variant B9, and `moviegraph cluster-sweep` for the broad-level checks over a grid. Checks (spec, eval table; `evals/gate.py`): DBCV > 0.3, noise share before soft assignment < 25%, largest broad cluster < 10%; the spec also asks for about 30–60 broad clusters.
@@ -719,7 +774,7 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
   - By eye (Claude, the 8 most popular films of 14 clusters): most clusters are coherent groups: big-franchise animation and family, superhero films, Christmas films, satire comedy (Tropic Thunder, Dr. Strangelove, Borat, Airplane!), classic mystery and Hitchcock, Indian sports dramas, vigilante action. Several follow a film industry (Malayalam, 1990s Bollywood). Clusters with many soft members are looser (#65: The Wolf of Wall Street, Margin Call, Once Upon a Time in Hollywood, Crash; 81% soft).
 - **Reading:** the noise check and the DBCV check pull against each other on this catalogue: HDBSCAN can either leave a third of the films out of dense clusters (good DBCV) or take them in and blur the clusters (DBCV well under 0.3). The spec's own settings pass DBCV and cluster size but leave 35% noise; every film still gets a cluster for display through soft assignment.
 - **Threats:** one UMAP seed; DBCV depends on which implementation is used; the by-eye look covers 14 of 66 clusters and only their most popular films.
-- **Decision:** open, for the user: keep the spec's settings and relax the noise threshold (spec change), keep searching, or keep the thresholds and leave the gate failing.
+- **Decision (2026-12-23, the user):** keep the spec's settings and drop the noise check from the gate; noise is still measured (`measures.json` key renamed `noise_share_max` → `noise_share`, since it is no longer a gate bound) and DBCV stays the quality check. Spec Decisions 2026-12-23; `evals/gate.py`. The sweep's `passes` column, recorded before the change, still includes noise.
 
 ## Record-keeping gaps (found 2026-12-20, fixed for future runs)
 

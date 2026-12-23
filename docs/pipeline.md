@@ -262,9 +262,9 @@ Clusters and the graph use the same film vectors as the similars, but in a reduc
 
 **Clusters** (`clustering/`):
 
-1. `umap_hdbscan.py` (built): the active variant's combined vectors, UMAP to 10 dimensions (cosine, `n_neighbors=30`, `min_dist` 0, seed 0; cached as `data/clusters/<variant>/umap10.npy`), then HDBSCAN (`min_cluster_size=15`). Two levels: broad clusters for navigation, then HDBSCAN again inside each broad cluster for sub-clusters (a cluster too small to split is one sub-cluster). Noise films take the majority cluster of their 15 nearest clustered films (`soft_assign`) and are flagged `soft`. Settings: `weights.yaml` `clusters`. Outputs `assignments.parquet`, `clusters.parquet`, `measures.json` (DBCV, noise share before soft assignment, largest broad share), which `moviegraph evals` adds to its scores. `moviegraph cluster-sweep` records the broad-level checks over a grid of settings (eval-runs E22).
+1. `umap_hdbscan.py` (built): the active variant's combined vectors, UMAP to 10 dimensions (cosine, `n_neighbors=30`, `min_dist` 0, seed 0; cached as `data/clusters/<variant>/umap10.npy`), then HDBSCAN (`min_cluster_size=15`). Two levels: broad clusters for navigation, then HDBSCAN again inside each broad cluster for sub-clusters (`leaf` selection, `min_samples` 1, eval-runs E23; a cluster too small or too uniform to split is one sub-cluster). Noise films take the majority cluster of their 15 nearest clustered films (`soft_assign`) and are flagged `soft`. Settings: `weights.yaml` `clusters`. Outputs `assignments.parquet`, `clusters.parquet`, `measures.json` (DBCV, noise share before soft assignment (reported, not gated), largest broad share), which `moviegraph evals` adds to its scores. `moviegraph cluster-sweep` records the broad-level checks over a grid of settings (eval-runs E22).
    - `map2d.py` (built): a separate UMAP to 2 dimensions (`min_dist` 0.1) → `map.parquet` (`map_x`, `map_y`).
-2. `naming.py`: queues one `cluster_names` LLM job per cluster with its top TF-IDF keywords, main genres and 10 most popular titles. The LLM returns a 2–5 word name and a one-line description. A name is regenerated only when membership changes by more than 20%.
+2. Cluster names (built in `llm/jobs/cluster_names.py`; `clustering/naming.py` is an unused stub): one `cluster_name` item per cluster with its top TF-IDF themes (document frequency over films), top 3 genres and 10 most popular core titles. The LLM returns a 2–5 word name and a one-line description. A cluster keeps its name while its membership changes by 20% or less (Jaccard ≥ 0.8 with the cached members); an unsplit broad cluster's only sub-cluster shares its name. `judge_cluster_name` (`qwen3:8b`) scores the fit (eval-runs E24).
 3. `map2d.py`: a separate 2D UMAP projection gives each film its `map_x`, `map_y` for the map and graph layout.
 
 **Graph** (`graph/`):
@@ -282,7 +282,8 @@ Every LLM call in the pipeline goes through one resumable work queue and a local
 | `themes` | Plot | Themes as JSON | `themes` block, movie documents | Done: 10,000 films, 0 failed |
 | `reception_summary` | Reception text | ~80-word critics' summary | Movie documents | Done: 8,545 of 8,546 films, 1 failed |
 | `premise` | Plot + reception summary | Kind, premise, tone (and structure, not kept) as JSON, joined into one line | `premise` block, movie documents (`premise: true`) | Built; v2 benchmarked, full run next (2026-12-21) |
-| `cluster_names` | Cluster keywords, genres, top titles | Name + one-line description | `clusters` table | Stub (milestone 4) |
+| `cluster_name` | TF-IDF themes, top genres, 10 most popular core titles (`llm/jobs/cluster_names.py`) | Name + one-line description | `data/clusters/<variant>/names.parquet` → `clusters` table | Built; v1 run in full (E24) |
+| `judge_cluster_name` | Name, description, 10 representative titles (`llm/jobs/judge_cluster_names.py`) | Fits or not, with a reason | `name_fit.parquet` → `cluster_name_fit` | Built (E24) |
 | `reasons` | Top 2 blocks + shared fields per pair | One sentence of 25 words or fewer | `similar_movies.reason_text` | Stub (milestone 5) |
 
 **Prompts are files** (`llm/prompts/<id>.md`): a YAML header (version, model key, temperature, max_tokens, inputs, output) and a Jinja2 body. JSON prompts have a sibling schema file. `llm/prompts.py` refuses a prompt whose declared inputs don't match its template. The model key points into `config/models.yaml`, never at a tag. Any change bumps `version`.
@@ -304,8 +305,8 @@ Themes, summaries and premises run before Features. Reasons run after Similarity
 | Coverage | Films with a full 20-item list | ≥ 99% | Yes |
 | Spot-check | 50 well-known titles reviewed by eye; lists "More from this director" too | Human sign-off | Yes |
 | Diagnostics (no threshold) | Year-matched co-rating (random partners within 2 years); same-director, same-year and same-country shares of top-10 pairs; `co-rating-ci` for seed spread, bootstrap interval and paired differences; must-include pairs (`moviegraph pairs`: recall@5, recall@20, found@50 on `evals/datasets/must_include_pairs.csv`, dev split while tuning) | Recorded with every run | Yes |
-| Cluster quality | HDBSCAN DBCV; noise share; largest cluster share | > 0.3; < 25%; < 10% | Milestone 4 |
-| Cluster name fit | LLM judge on the 10 representative titles | ≥ 90% | Milestone 4 |
+| Cluster quality | HDBSCAN DBCV; largest cluster share (noise share reported, not gated since 2026-12-23) | > 0.3; < 10% | B9: 0.444, 7.45% (pass); noise 34.9% |
+| Cluster name fit | LLM judge (`judge_cluster_name`, `qwen3:8b`) on the 10 representative titles | ≥ 90% | B9, cluster_name v1: 0.894 (fail, eval-runs E24) |
 | Reason faithfulness | LLM judge vs stored evidence, calibrated on 200 human labels | ≥ 95%, judge agreement ≥ 90% | Milestone 5 |
 | Search relevance, grounding | 60 hand-written queries; returned titles were retrieved | nDCG@10 ≥ 0.6; 100% | Milestone 6 |
 
@@ -380,8 +381,9 @@ make publish                                              # milestone 7, gated o
 | LLM: premise | Built; v1 benchmarked, v2 not run |
 | Similarity: kNN, series grouping, same-director flag and cap | Built |
 | Evals: co-rating (plain and year-matched), `co-rating-ci`, must-include pairs, genre coherence, coverage, same-director/year/country shares, spot-check, run registry, gate | Built |
-| Clustering, 2D map | Built; the noise check fails at every setting tried (eval-runs E22) |
-| Graph, cluster names | Stubs (milestone 4) |
+| Clustering, 2D map | Built; DBCV and size checks pass on B9 (noise check dropped, eval-runs E22) |
+| Cluster names | Built; v1 name fit 0.894, under the 0.90 gate (E24) |
+| Graph | Stubs (milestone 4) |
 | LLM reasons and judge | Stubs (milestone 5) |
 | Search parser, eval set | Milestone 6 |
 | Publish to Neon and R2, live site | Stubs (milestone 7) |

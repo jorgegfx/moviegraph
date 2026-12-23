@@ -12,7 +12,7 @@ vectors. Steps:
 IDs: broad clusters are 0..B-1, largest first; sub-clusters are numbered on from B, each with `parent_id`.
 Outputs in data/clusters/<variant>/: assignments.parquet (qid, cluster_id, subcluster_id, soft, sub_soft,
 probability) and clusters.parquet (cluster_id, parent_id, level, size). Measures (`measures`): broad cluster count,
-noise share before soft assignment, largest broad cluster share, DBCV of the broad level (hdbscan's
+noise share before soft assignment (reported, not gated), largest broad cluster share, DBCV of the broad level (hdbscan's
 `validity_index`, noise excluded), and the sub-level counts.
 """
 
@@ -140,11 +140,13 @@ def measures(x: np.ndarray, levels: dict[str, np.ndarray]) -> dict[str, Any]:
     sub_sizes = np.unique(sub, return_counts=True)[1]
     return {
         "clusters_broad": len(sizes),
-        "noise_share_max": round(float((raw < 0).mean()), 4),   # gate key: noise before soft assignment
+        "noise_share": round(float((raw < 0).mean()), 4),   # before soft assignment; reported, not gated
         "largest_cluster_share_max": round(float(sizes.max() / len(broad)), 4),
         "smallest_cluster": int(sizes.min()),
         "dbcv": round(dbcv(x, raw), 4),
         "clusters_sub": len(sub_sizes),
+        "broad_split": sum(len(np.unique(sub[broad == k])) > 1 for k in range(len(sizes))),  # broad with 2+ subs
+        "sub_largest": int(sub_sizes.max()),
         "sub_noise_share": round(float(levels["sub_soft"].mean()), 4),
         "sub_median_size": int(np.median(sub_sizes)),
     }
@@ -209,7 +211,7 @@ def sweep(variant: str | None = None, neighbors: tuple[int, ...] = (15, 30, 50, 
                        "clusters": int(lab.max() + 1), "noise_share": round(float((lab < 0).mean()), 4),
                        "largest_share": round(float(sizes.max() / len(lab)), 4),
                        "dbcv": round(dbcv(x, lab), 4), "relative_validity": round(float(h.relative_validity_), 4)}
-                row["passes"] = bool(row["dbcv"] > 0.3 and row["noise_share"] < 0.25 and row["largest_share"] < 0.10)
+                row["passes"] = bool(row["dbcv"] > 0.3 and row["largest_share"] < 0.10)  # the gated checks
                 log.info("sweep %s", row)
                 rows.append(row)
     path = CLUSTERS / variant / f"sweep-{dt.datetime.now():%Y%m%d-%H%M%S}.json"

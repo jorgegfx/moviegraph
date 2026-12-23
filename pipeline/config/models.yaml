@@ -8,7 +8,7 @@ llm:
     themes_model:   "llama3.1:latest"               # chosen 2026-12-20 (docs/benchmarks.md)
     summary_model:  "llama3.1:latest"               # chosen 2026-12-20 for reception summaries (docs/benchmarks.md)
     premise_model:  "llama3.1:latest"               # 2026-12-21: same as themes until its benchmark says otherwise
-    judge_model:    "<7-9B instruct model tag>"
+    judge_model:    "qwen3:8b"                      # 2026-12-23: a different model from the namers (llama3.1), so no model judges its own output
   candidates: ["llama3.1:latest", "qwen3:8b"]   # step 2 benchmark picks one; pass --model to try a tag
   num_ctx: 4096                # context per request; prompts truncate long inputs to fit
   tag_options:                 # extra request fields per Ollama tag

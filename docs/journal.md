@@ -5,7 +5,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 ## Status
 
 **Current:** Step 3 done (2026-12-22): B9 (`llm_embedding_style_blend`) is `active_variant` and the spec's step 3 winner. Co-rating 3.973 (E17); test recall@20 0.554 against 0.330 for the hand-built A (E20). Comedy is the known weak spot (E19).
-**Next:** the user decides how to handle the cluster noise check (eval-runs E22: no setting passes DBCV > 0.3, noise < 25% and largest < 10% together); then cluster names (a new LLM prompt; benchmark with the user's approval). Open: co-rating gate on the year-matched score; the browser re-rank gap and one slider per premise/style pair. Remaining order: end-of-session entry of 2026-12-22 below.
+**Next:** cluster names: v1 0.894, v2 0.788 against 0.90 (eval-runs E24, E25); v3 benchmark worse (F19); proposed v4 = v1 + parent name only; then the user's review, then the graph. Open: co-rating gate on the year-matched score; the browser re-rank gap and one slider per premise/style pair.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
 | 3. LLM embeddings | 3 | Done (2026-12-22) | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
-| 4. Groups | 4 | In progress | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass, noise 35% fails at every setting tried; cluster names next |
+| 4. Groups | 4 | In progress | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 fit 0.894, v2 0.788, v3 benchmark worse (E24, E25, F19); v4 next |
 | 5. Reasons and eval gate | 5 | Not started | 200 human labels needed; build the labeling tool early |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | Not started | Offline search eval; first gated run in Neon and R2 |
 | 7. Web, write-up | 7 | Not started | Includes the Python vs transformers.js embedding parity test |
@@ -81,7 +81,82 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Log
 
+### 2026-12-23 (end of session 6: where to resume)
+
+Nothing is running. **Step 4 (groups) is in progress: clustering is done and passes; cluster names are being tuned.** Last commit `43b527f` ("Step 4"); everything after it is **uncommitted**:
+- Noise-check decision: `docs/spec.md` (Decisions 2026-12-23, checks table), `evals/gate.py` (key removed).
+- Sub-clusters: `weights.yaml` v16 (`clusters.sub`: `leaf`, `min_samples: 1`), `clustering/umap_hdbscan.py` (`broad_split`, `sub_largest`, `noise_share`).
+- Cluster names: `llm/jobs/cluster_names.py`, new `llm/jobs/judge_cluster_names.py` (untracked: add it), `llm/runner.py` (jobs registered; re-enqueue rounds; benchmark hook `benchmark_items`; rows keep `inputs`), `llm/prompts/cluster_name.md` (now **v3**), `models.yaml` (`judge_model: qwen3:8b`), `evals/run.py` (`cluster_name_fit`), `evals/metrics/llm_outputs.py` (`cluster_name_measures`, `cluster_name_rows`, `BRAND_WORDS`, `ERA_WORDS`), `cli.py` (bench-report branch), tests.
+- Docs: eval-runs (E22 decision, E23–E25, two run rows), benchmarks.md (four cluster_name sections), llm-findings (F17–F19, Appendix A cluster_name v1–v3 and judge v1, Appendix B rows), pipeline.md, this journal.
+- Leave `web/tsconfig.tsbuildinfo` out of the commit. 78 tests and ruff pass.
+
+State of the evidence:
+- **Clusters** (B9, `data/clusters/llm_embedding_style_blend/`): 66 broad (DBCV 0.444, largest 7.45%: both pass; noise 34.9%, reported, not gated), 177 sub-clusters, 40 of 66 broad clusters split (E22, E23).
+- **Gate,** last evals run `20261223-094108-llm_embedding_style_blend`: everything measured passes except `cluster_name_fit`.
+- **Cluster names** (243 clusters → 217 LLM items; judge `judge_cluster_name` v1 on qwen3:8b, unchanged throughout):
+
+  | Version | Change | Result |
+  | --- | --- | --- |
+  | v1 | scaffold | full run: **fit 0.894** (gate 0.90); 15 names repeat (sub named like parent or siblings), "anthology" misused, franchise names (E24, F17) |
+  | v2 | rule lines + parent name + sibling titles + "set apart" | full run: **0.788**: made-up decades and franchises (E25, F18) |
+  | v3 | v1 + parent name + one rule listing decades/franchises/countries | benchmark only (41 items): era words 9 → 17, "American" in 7 names; not run in full (F19) |
+
+- Lesson so far: with llama3.1 8B, rules that list categories to avoid prime them; only the parent name with "do not repeat it" helped (same-as-parent 4 → 0).
+- `names.parquet` and `name_fit.parquet` hold **v2's** names and judgements; v1's outputs are still in the queue (`cluster_name` fingerprint `1631ff7549da7357`).
+
+**Proposal waiting for the user's answer:** cluster_name **v4** = v1's text unchanged + for sub-clusters only, the parent name ("This group is part of a larger group named …") and "Do not repeat the name …"; no rule lines. Benchmark on the same 41 items (`uv run moviegraph benchmark --prompt cluster_name --n 100`, about 20 s; compare with v1–v3 via `cluster_name_measures` and the queue). If era and brand counts stay near v1's, full run + judge (`uv run moviegraph llm-job cluster_name --hours 0.1`, then `llm-job judge_cluster_name --hours 0.1`, about 2 min), then `moviegraph evals`. If v4 still misses 0.90, next suspect: the example "90s neo-noir crime" (a decade, in every version).
+
+Next session, in order:
+1. Ask the user to commit (Claude commits only when asked; include the untracked `judge_cluster_names.py`).
+2. Ask for the v4 decision above; run it with approval; record (benchmarks.md, llm-findings Appendix A, eval-runs).
+3. Once the name fit passes: the user's by-eye review of the named clusters (the judge is uncalibrated; guard against tuning to one judge), and write the `clusters` table export (name, description, size, top keywords, representative QIDs).
+4. Then the graph (`graph/edges.py`, `bridges.py`, `export.py`).
+
+Still open from before: co-rating gate on the year-matched score; the browser re-rank gap (missing blocks) and one slider per premise/style pair; the web CI failures (`lib/cdn.ts`, Ajv draft 2020-12).
+
+### 2026-12-23 (cluster_name v3 benchmarked: worse, not run in full)
+
+- v3 (v1 text + parent name + one rule listing decades, franchises, countries; benchmarks.md, llm-findings F19): on 41 clusters, era words 9 (v1) → 17, "American" in 7 names; the rule primes what it forbids. Not run in full. `cluster_name_measures` now counts `era_words`; the benchmark set is the 21 sibling sub-clusters plus 20 random items.
+- The live prompt file is v3; `names.parquet` still holds v2's names. Proposed next: v4 = v1 text + parent name and "do not repeat it" only.
+
+### 2026-12-23 (cluster_name v2 run in full: worse, 0.788)
+
+- v2 in full and judged (eval-runs E25, benchmarks.md, llm-findings F18 update): name fit **0.788** against v1's 0.894. Repeats are fixed, but sub-cluster names now claim decades and franchises the titles don't share (era-word names 14 → 40, half fit). Negative result. `names.parquet` holds v2; v1's outputs are still in the queue.
+- Waiting on the user: what to try next (Claude's proposal: a v3 without the "set apart" push).
+
+### 2026-12-23 (cluster_name v2 written and benchmarked)
+
+- v2 (benchmarks.md "cluster_name v2"; llm-findings F18; text in Appendix A): franchise or industry only if every title shares it, no "anthology", sub-clusters see the parent name and siblings' top 3 titles. Sub-clusters are named in a second round once their parent has a v2 name (runner re-enqueues while new items appear). New measure `cluster_name_measures` (`bench-report`). 78 tests, ruff pass.
+- On 21 sibling sub-clusters: same-as-parent 2 → 0, sibling repeats 7 → 2, "anthology" 4 → 0; by eye 17 → 16 of 21 fit: v2 invents distinguishing details ("Vietnam War Classics" for Black Hawk Down).
+- Waiting on the user: v2 full run and judge, compared with v1's 0.894.
+
+### 2026-12-23 (cluster names v1 run in full; name fit 0.894, just under the gate)
+
+- The user approved the full run and `qwen3:8b` as `judge_model` (`models.yaml`). Built the name-fit judge job (`llm/jobs/judge_cluster_names.py`, `moviegraph llm-job judge_cluster_name`); `moviegraph evals` reports `cluster_name_fit`.
+- cluster_name v1: 217 items in 56 s; judge 217 in 61 s. **Name fit 0.894** (FAIL, ≥ 0.90; about 2 items short). Evals run `20261223-093018-llm_embedding_style_blend`: every other measured check passes. Eval-runs E24, benchmarks.md, llm-findings F17 update and the judge prompt in Appendix A.
+- Failures: franchise or studio names the titles don't all share (MCU, DCEU, Ghibli), "anthology", over-narrow themes. 15 names repeat across clusters (sub-cluster named like its parent or siblings).
+- Waiting on the user: cluster_name v2 (franchise only if all titles share it; no "anthology"; sub-clusters see parent and sibling names).
+
+### 2026-12-23 (cluster names: job built, v1 benchmarked)
+
+- `llm/jobs/cluster_names.py` built and registered (`moviegraph llm-job cluster_name`, `make names`): inputs are TF-IDF themes (document frequency over films; over clusters gave the same generic themes everywhere), top 3 genres with shares, the 10 most popular core members; cache by membership (Jaccard ≥ 0.8 keeps the name); an unsplit broad cluster's only sub-cluster shares its name. 243 clusters → 217 LLM items. 77 tests, ruff pass.
+- Benchmark of `cluster_name` v1 on 20 random clusters (benchmarks.md; llm-findings F17; text in Appendix A): 20/20 valid, 11 s; about 16 of 20 fit by eye. Errors: "anthology" misused twice, a Telugu label on a mixed group, two over-narrow names.
+- Waiting on the user: full run of v1 (217 items, under a minute) or a v2 first. The name-fit judge needs a `judge_model` in `models.yaml`.
+
+### 2026-12-23 (sub-cluster level settled)
+
+- Sub level switched to HDBSCAN `leaf`, `min_samples: 1` (`weights.yaml` v16; eval-runs E23): 40 of 66 broad clusters split (was 13), 177 sub-clusters, median 46 films, largest 205. By eye the splits are real (family films into animation, fantasy epics, Disney musicals, dog films; sci-fi into robots, space survival, Alien-style horror, Dune, Star Wars). `measures.json` gains `broad_split` and `sub_largest`.
+- Next: the `cluster_name` prompt for 243 clusters (benchmark with the user's approval).
+
+### 2026-12-23 (noise check dropped: the cluster checks pass)
+
+- The user committed step 4 so far (`43b527f`) and chose option 1 for the noise check: drop it, keep DBCV as the quality check. Spec Decisions 2026-12-23 (spec edited with approval, read-only flag set back), `evals/gate.py` key removed, `measures.json` key renamed `noise_share`; eval-runs E22 decision recorded.
+- `moviegraph clusters` rerun on B9: 66 broad clusters, DBCV 0.444 (pass), largest 7.45% (pass), noise 34.9% (reported); 86 sub-clusters. 76 tests and ruff pass.
+- Next: settle the sub-cluster level, then the `cluster_name` prompt (benchmark with the user's approval).
+
 ### 2026-12-22 (end of session 5: where to resume)
+
+*Superseded by "end of session 6" above.*
 
 Nothing is running. **Step 3 is done; step 4 (groups) is in progress, waiting on one user decision.** Last commit `6b9fbc7` ("B8 79% benchmark"); everything after it is **uncommitted**:
 - Step 3 close: `weights.yaml` (v15, `active_variant: llm_embedding_style_blend`, B9g variants, `clusters:` section), contracts on B9's blocks (`contracts/json/movie.schema.json`, `samples/movie.json`, `contracts/schema.sql`, `web/lib/types.ts`), `docs/spec.md` (Decisions 2026-12-22).

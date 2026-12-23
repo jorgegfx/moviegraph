@@ -206,3 +206,42 @@ def _title_words_in(row: dict[str, Any], d: dict[str, Any]) -> bool:
     words = {w.lower() for w in re.findall(r"[^\W\d_]{5,}", row.get("title", ""))}
     text = " ".join(str(d.get(k, "")) for k in ("premise", "kind", "tone")).lower()
     return any(re.search(rf"\b{re.escape(w)}\b", text) for w in words)
+
+
+BRAND_WORDS = re.compile(r"\b(marvel|mcu|dc|dceu|pixar|ghibli|disney|dreamworks|franchise|universe|bollywood|"
+                         r"tollywood|kollywood|mollywood|telugu|tamil|hindi|malayalam|kannada)\b", re.IGNORECASE)
+
+
+ERA_WORDS = re.compile(r"\b(\d0s|19\d0s|20\d0s|classic|classics|modern|recent|retro|golden age|new wave|"
+                       r"contemporary|vintage|old school)\b", re.IGNORECASE)
+
+
+def _norm_name(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", name.lower()).strip()
+
+
+def cluster_name_measures(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Names of sub-clusters: records with `name`, `parent_name` and `group` (the parent). Counts names equal to
+    the parent's (`same_as_parent`), names shared with a sibling (`sibling_repeats`: clusters whose name another
+    cluster of the same group also has), `anthology`, and franchise, studio or industry words (`brand_words`, a
+    proxy: these are right when every title shares them) and era words (`era_words`: a decade, "classic", "modern"
+    and the like, which the name-fit judge often rejects: eval-runs E25). Records may have an empty parent_name."""
+    groups: dict[Any, list[str]] = {}
+    for r in records:
+        groups.setdefault(r["group"], []).append(_norm_name(r["name"]))
+    return {
+        "items": len(records),
+        "same_as_parent": sum(_norm_name(r["name"]) == _norm_name(r["parent_name"] or "") for r in records),
+        "sibling_repeats": sum(n - len(set(ns)) + (n > len(set(ns))) for ns in groups.values() for n in [len(ns)]),
+        "distinct_share": round(sum(len(set(ns)) for ns in groups.values()) / max(len(records), 1), 3),
+        "anthology": sum("antholog" in r["name"].lower() for r in records),
+        "brand_words": sum(bool(BRAND_WORDS.search(r["name"])) for r in records),
+        "era_words": sum(bool(ERA_WORDS.search(r["name"])) for r in records),
+    }
+
+
+def cluster_name_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A cluster_name benchmark's valid rows as `cluster_name_measures` records; a row without a parent is its own group."""
+    return [{"name": r["output"]["name"], "parent_name": r["inputs"].get("parent_name", ""),
+             "group": r["inputs"].get("parent_name") or r["qid"]}
+            for r in rows if r.get("ok") and "inputs" in r]

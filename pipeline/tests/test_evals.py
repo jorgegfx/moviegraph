@@ -308,3 +308,14 @@ def test_spotcheck_names_same_director_films_in_the_main_list(tmp_path, monkeypa
     out = run.spotcheck_report(films, sims, "v", top_n=1, director_rows={"S": []}, shown=2)
     assert "*Same director, in the main list below the top 1:* B (2002) #2" in out
     assert "C (2003)" not in out   # rank 3 is outside the main list, so the director row shows it instead
+
+
+def test_cluster_name_measures_count_repeats():
+    from evals.metrics.llm_outputs import cluster_name_measures
+
+    recs = [{"name": "War Epics", "parent_name": "War Epics", "group": 1},
+            {"name": "Rom-Com Revival", "parent_name": "Romance", "group": 2},
+            {"name": "rom com revival", "parent_name": "Romance", "group": 2},
+            {"name": "Pixar Anthology", "parent_name": "Romance", "group": 2}]
+    m = cluster_name_measures(recs)
+    assert (m["same_as_parent"], m["sibling_repeats"], m["anthology"], m["brand_words"]) == (1, 2, 1, 1)

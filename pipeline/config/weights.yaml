@@ -1,4 +1,4 @@
-version: 15                   # bump on any change; recorded in pipeline_runs
+version: 16                   # bump on any change; recorded in pipeline_runs
 active_variant: llm_embedding_style_blend   # B9, picked at the end of step 3 (2026-12-22; eval-runs E17, E18, E20); its blocks are the contracts' block_scores
 
 variants:
@@ -179,6 +179,6 @@ graph:
 clusters:                      # spec "Groups"; clustering/umap_hdbscan.py, map2d.py
   umap: { dims: 10, n_neighbors: 30, min_dist: 0.0, metric: cosine, seed: 0 }
   broad: { min_cluster_size: 15, min_samples: null, method: eom }   # tuned below if the count misses 30-60
-  sub: { min_cluster_size: 15, min_samples: null, method: eom }
+  sub: { min_cluster_size: 15, min_samples: 1, method: leaf }   # eom/default split 13 of 66 broad clusters; this 40 (eval-runs E23)
   soft_k: 15                   # noise films take the majority cluster of their 15 nearest clustered films
   map: { dims: 2, n_neighbors: 30, min_dist: 0.1, metric: cosine, seed: 0 }

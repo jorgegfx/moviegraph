@@ -17,6 +17,8 @@ import polars as pl
 
 from ..settings import CATALOG, DATA, PIPELINE, load_config, load_env
 from .jobs import call_with_validation
+from .jobs import cluster_names as cluster_names_job
+from .jobs import judge_cluster_names as judge_cluster_names_job
 from .jobs import premise as premise_job
 from .jobs import reception_summary as reception_summary_job
 from .jobs import themes as themes_job
@@ -31,7 +33,8 @@ log = logging.getLogger("moviegraph.llm")
 QUEUE = DATA / "llm" / "queue.db"
 BENCHMARKS = DATA / "llm" / "benchmarks"
 JOBS: dict[str, ModuleType] = {"themes": themes_job, "reception_summary": reception_summary_job,
-                               "premise": premise_job}  # prompt id -> job
+                               "premise": premise_job, "cluster_name": cluster_names_job,
+                               "judge_cluster_name": judge_cluster_names_job}  # prompt id -> job
 
 
 def job_module(job: str) -> ModuleType:
@@ -78,8 +81,19 @@ def run_job(job: str, hours: float, model: str | None = None) -> dict[str, float
         log.info("  %s: %d done, %d failed, %d left, %.0f/h, ~%.1f h left",
                  job, s["done"], s["failed"], s["remaining"], s["per_hour"], s["eta_hours"])
 
+    start = time.monotonic()
     stats = queue.run(job, fp, handler, hours, batch=max(8 * workers, 16), workers=workers, progress=progress)
     df = mod.export(queue.outputs(job, fp))
+    for _ in range(3):  # jobs whose items depend on earlier outputs (cluster_name: sub-clusters after parents)
+        left = hours - (time.monotonic() - start) / 3600
+        if stats["remaining"] or left <= 0:
+            break
+        added = queue.enqueue(job, fp, mod.build_items(films))
+        if not added:
+            break
+        log.info("%s: %d new items from the outputs so far", job, added)
+        stats = queue.run(job, fp, handler, left, batch=max(8 * workers, 16), workers=workers, progress=progress)
+        df = mod.export(queue.outputs(job, fp))
     log.info("%s session: %d done, %d failed, %d left (%.0f/h, ~%.1f h left); %d results in %s",
              job, stats["done"], stats["failed"], stats["remaining"], stats["per_hour"], stats["eta_hours"],
              df.height, mod.OUTPUT)
@@ -94,7 +108,8 @@ def benchmark(job: str, n: int, model: str | None = None, seed: int = 0, spotche
     tag = model_tag(prompt, model)
     client = client_for(prompt, tag)
     workers = int(load_config("models")["llm"].get("parallel", 1))
-    items = mod.build_items(pl.read_parquet(CATALOG / "films.parquet"))
+    films = pl.read_parquet(CATALOG / "films.parquet")
+    items = mod.benchmark_items(films) if hasattr(mod, "benchmark_items") else mod.build_items(films)
     if spotcheck:
         wanted = set(pl.read_csv(SPOTCHECK)["qid"].drop_nulls().to_list())
         sample = [it for it in items if it[0] in wanted]
@@ -109,8 +124,8 @@ def benchmark(job: str, n: int, model: str | None = None, seed: int = 0, spotche
         except Exception as exc:  # noqa: BLE001 - count transport errors as failures
             return {"qid": qid, "title": inputs.get("title"), "ok": False, "error": f"request: {exc}",
                     "seconds": time.monotonic() - t0}
-        row = {"qid": qid, "title": inputs.get("title"), "seconds": time.monotonic() - t0,
-               "prompt_tokens": c.prompt_tokens, "output_tokens": c.output_tokens, "raw": c.text}
+        row = {"qid": qid, "title": inputs.get("title") or inputs.get("titles"), "seconds": time.monotonic() - t0,
+               "prompt_tokens": c.prompt_tokens, "output_tokens": c.output_tokens, "raw": c.text, "inputs": inputs}
         try:
             row |= {"ok": True, "output": mod.postprocess(prompt.validate(c.text))}
         except (PromptError, ValueError) as exc:

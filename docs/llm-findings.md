@@ -304,6 +304,35 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 - **Similarity result (eval-runs E15):** B8 (B7 on v5) equals B7 on plain co-rating (+0.009, 95% −0.087 to +0.108), gains a little year-matched (+0.052, 95% +0.018 to +0.091, one seed; seed means +0.021), and is within noise on the dev pairs (recall@20 0.643 against 0.714). The comedy lists change in both directions. Status stays provisional until the user's spot-check of B8.
 - **Blend (eval-runs E16–E18):** the user's spot-check found B8 flat against B7 (37 against 36 of 47). Blending v3 and v5 at half weight each (B9) beats both on co-rating (+0.091 over B7) and leads on 110 dev pairs (recall@20 0.545). Comedy pairs stay at 0.41 for B7, B8 and B9, so v5's comedy kinds did not help comedy recall; the blend's gain is elsewhere (tone, premise).
 
+### F17. Cluster names v1: about 16 of 20 fit by eye; errors are a wrong genre word ("anthology") and over-specific industry or topic
+
+- **Status:** provisional. One run on 20 random clusters of B9 (benchmarks.md, "cluster_name v1"), 2026-12-23; judged by eye by Claude, no automatic measure yet.
+- **Question:** is the scaffold prompt good enough to name all clusters?
+- **Evidence:** 20 of 20 valid; about 16 fit their 10 titles well. "Anthology" is misused twice for non-anthology horror groups; one name claims Telugu cinema for a mixed Tamil, Telugu and Hindi group; two names are narrower than their titles (a "Holocaust" group with Doctor Zhivago, a "RomCom" group with All About Eve). An unsplit broad cluster and its identical sub-cluster got two different names (fixed in the job, not the prompt).
+- **Reading:** the model names a group from its most popular titles well; its mistakes come from generalising from the first few titles. The TF-IDF themes are generic for large clusters (Appendix A note), so most of the signal is the titles.
+- **Threats:** 20 items and one seed; by-eye judgement by the same assistant that built the inputs; siblings not compared; the name-fit judge (`judge_cluster_name`) has no `judge_model` yet.
+- **Next:** full run (217 items), then the name-fit judge and the user's review.
+- **Full-run update (2026-12-23, eval-runs E24):** all 217 items named; the judge (`qwen3:8b`) passes 194 (0.894, threshold 0.90). Failures confirm the sample's pattern at scale: 8 franchise or studio names the titles don't all share (MCU, DCEU, Studio Ghibli with Detective Pikachu), 2 more "anthology" misuses, 13 themes narrower than the titles. New: 15 names repeat across different clusters, mostly a sub-cluster named like its parent or its siblings, since the prompt never sees them.
+
+### F18. Cluster names v2: sibling context ends repeats and "anthology", but pushes the model to invent distinguishing details; worse overall (0.788 against 0.894)
+
+- **Status:** provisional. One run on 21 sub-clusters of 4 broad clusters (benchmarks.md, "cluster_name v2"), 2026-12-23; v1 names for the same clusters from the full run. By eye by Claude plus the new automatic measures (`cluster_name_measures`).
+- **Question:** do the parent name and the siblings' titles let the model name sub-clusters apart?
+- **Evidence:** names equal to the parent 2 → 0; clusters sharing a name with a sibling 7 → 2; distinct within parent 81% → 95%; "anthology" 4 → 0. By eye about 17 → 16 of 21 fit: new errors are made-up specifics ("Vietnam War Classics" for Black Hawk Down and Fury; "Child Soldier Dramas" for The Act of Killing).
+- **Reading:** asking what sets a group apart gives the model a reason to pick a detail from one or two titles, the same over-generalisation that produced v1's franchise names. The judge sees only one name and its titles, so it should catch these.
+- **Threats:** 21 items, one sampling; the parents' names are v1's (in a full v2 run they come from v2); clusters picked because v1 failed on them, so the gain on repeats is largest here by construction; Claude built and judged both.
+- **Next:** full run and judge (E24 baseline 0.894).
+- **Full-run update (2026-12-23, eval-runs E25):** v2 in full scores 0.788 on the judge against v1's 0.894. The repeats are gone (sibling repeats 8 of 151, same as parent 0), but era words in names nearly triple (14 → 40) and only half of those fit; franchise and industry names rise (45 → 54) despite the new rule. **The made-up-details pattern seen in the sample is the dominant effect at scale.** The broad level, which gets the rule lines but no sibling context, barely moves (60 → 58 of 66), so the rule lines alone neither help nor hurt much.
+
+### F19. Cluster names v3: a rule that lists decades and countries makes the model use more of them
+
+- **Status:** provisional. One run on 41 clusters (benchmarks.md, "cluster_name v3"), 2026-12-23; v1 and v2 names on the same items from the queue.
+- **Question:** does one rule ("name a decade, franchise, studio, country or film industry only if most of the titles share it") without v2's sibling push stop the made-up eras and franchises?
+- **Evidence:** era words 9 (v1) → 14 (v2) → 17 (v3); "American" in 7 v3 names, 0 before; wrong decades by the years shown ("90s Romantic Comedies" for 2024–2026 films). The fixes kept: same-as-parent 0, "anthology" 0.
+- **Reading:** naming the kinds of word to avoid seems to prime them, as v2's franchise rule did (brand words rose 45 → 54 in E25). With this 8B model, a constraint phrased as a list of categories works against itself; v1's plain text had the fewest such words.
+- **Threats:** 41 items, one sampling each; by-eye and regex measures only (no judge on the sample); v3's parent names came from v2; the prompt example "90s neo-noir crime" has a decade in every version, a constant possible prime.
+- **Next (proposed):** v1's text with only the parent name and "do not repeat it", to isolate the one change that helped (same-as-parent 4 → 0).
+
 ## Threats to validity
 
 - **T1. Small samples:** 100 items per run. A count of 19 in 100 has a 95% interval of about 12–28.
@@ -375,6 +404,22 @@ v2–v4 were never committed to git; this table is their only record. v5 is in `
 
 The examples in v1 name Groundhog Day's premise and Arrival's kind, two of the spot-check titles it is meant to fix. If those two improve most, part of it may be the examples rather than the method (threat T9). The v1 benchmark confirmed it (F12), so v1 was never used for a full run.
 
+**cluster_name** (added 2026-12-23, step 4; v1 is the scaffold prompt, unchanged, first benchmarked in step 4). Header: `model: summary_model` (llama3.1:latest), temperature 0.3, `max_tokens` 80, inputs `top_themes`, `top_genres`, `titles`; JSON output (`name` 3–60 characters, `description` 10–200). Inputs are built by `llm/jobs/cluster_names.py`: 10 themes by TF-IDF (document frequency over films), the 3 most common genres with their share, the 10 most popular core members.
+
+| Version | Fingerprint | Text |
+| --- | --- | --- |
+| v1 | `0e91b1de5fe99910` | These films were grouped together by similarity. / Most common themes: {{ top_themes }} / Most common genres: {{ top_genres }} / Most popular titles: {{ titles }} / Give the group a name of 2 to 5 words a film fan would recognize, like "90s neo-noir crime", and a one-line description of at most 20 words. / Answer with JSON only: {"name": "...", "description": "..."} |
+
+| v2 | `9eefb7f930efc730` | Inputs add `parent_name`, `siblings` (empty for broad clusters). After the titles, only when `parent_name` is set: This group is part of a larger group named "{{ parent_name }}". The other groups inside it, by their most popular titles: / {{ siblings }} (one line per sibling: "- " and its 3 most popular titles). After the name line, always: Name a franchise, studio or film industry only if every title above belongs to it. Do not call the group an anthology unless the films are anthologies. Then, only when `parent_name` is set: The name must say what sets this group apart from the other groups inside "{{ parent_name }}" and must not repeat the name "{{ parent_name }}". |
+
+| v3 | `8f45f462fc4a58cc` | Inputs `top_themes`, `top_genres`, `titles`, `parent_name` (no siblings). v1's text, plus: after the titles, only when `parent_name` is set: This group is part of a larger group named "{{ parent_name }}". After the name line: The name must fit most of the titles above, not just the first few: name a decade, franchise, studio, country or film industry only if most of the titles share it (their years are given). Then, only when `parent_name` is set: Do not repeat the name "{{ parent_name }}". Benchmarked only (F19). |
+
+**judge_cluster_name** (added 2026-12-23; v1 is the scaffold prompt, unchanged). Header: `model: judge_model` (`qwen3:8b`, `think: false`), temperature 0.0, `max_tokens` 100, inputs `name`, `description`, `titles`; JSON output (`fits` boolean, `reason` up to 200 characters).
+
+| Version | Fingerprint | Text |
+| --- | --- | --- |
+| v1 | `9c89c548c299c33f` | A group of films was named "{{ name }}" ({{ description }}). / The group's most popular films: {{ titles }} / Does the name fit most of these films? Answer with JSON only: / {"fits": true or false, "reason": "one short sentence"} |
+
 ## Appendix B: evidence index
 
 Benchmark run files in `data/llm/benchmarks/` (local only):
@@ -402,5 +447,8 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `premise-llama3.1_latest-20261221-205634.jsonl` | premise v4 (100 random, seed 0) | llama3.1 | F15 |
 | `premise-spotcheck-llama3.1_latest-20261222-080827.jsonl` | premise v5 (50 spot-check films) | llama3.1 | F16 |
 | `premise-llama3.1_latest-20261222-080938.jsonl` | premise v5 (100 random, seed 0) | llama3.1 | F16 |
+| `cluster_name-llama3.1_latest-20261223-091244.jsonl` | cluster_name v1 | llama3.1 | F17 |
+| `cluster_name-llama3.1_latest-20261223-093715.jsonl` | cluster_name v2 | llama3.1 | F18 |
+| `cluster_name-llama3.1_latest-20261223-104805.jsonl` | cluster_name v3 | llama3.1 | F19 |
 
 Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; `data/llm/premise.parquet` (F13, Q8), from queue fingerprint `f66a066dd094dccf`, log `data/logs/llm-premise-20261221-142530.log`, kept as `data/llm/premise-v2.parquet`; premise v3 (F14, E12) from queue fingerprint `d0c713d20f86c1df`, log `data/logs/llm-premise-20261221-173446.log`, kept as `data/llm/premise-v3.parquet`; premise v5 (F16, E15) in `data/llm/premise.parquet`, from queue fingerprint `1e96d81130e2e027`, log `data/logs/llm-premise-20261222-081844.log`, kept as `data/llm/premise-v5.parquet`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md); F11 rests on eval-runs E5, E8 and E9.

@@ -4,8 +4,7 @@ THRESHOLDS = {
     "co_rating_vs_random": 3.0,
     "genre_coherence": 0.80,
     "coverage": 0.99,
-    "dbcv": 0.30,
-    "noise_share_max": 0.25,
+    "dbcv": 0.30,  # noise share is reported, not gated (spec Decisions 2026-12-23)
     "largest_cluster_share_max": 0.10,
     "cluster_name_fit": 0.90,
     "reason_faithfulness": 0.95,

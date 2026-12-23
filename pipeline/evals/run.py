@@ -99,14 +99,20 @@ def gate_lines(scores: dict) -> list[str]:
 
 def cluster_scores(variant: str) -> dict:
     """The cluster checks from `moviegraph clusters` (data/clusters/<variant>/measures.json), if it has run for this
-    variant: dbcv, noise_share_max, largest_cluster_share_max and the counts. Empty otherwise."""
+    variant: dbcv, noise_share, largest_cluster_share_max and the counts. Empty otherwise."""
     from moviegraph.clustering.umap_hdbscan import CLUSTERS
 
     path = CLUSTERS / variant / "measures.json"
     if not path.exists():
         return {}
     m = json.loads(path.read_text(encoding="utf-8"))
-    return {k: v for k, v in m.items() if k not in ("variant", "settings")}
+    out = {k: v for k, v in m.items() if k not in ("variant", "settings")}
+    from moviegraph.llm.jobs.judge_cluster_names import fit_share
+
+    fit = fit_share(variant)  # judge_cluster_name job; the gate's cluster_name_fit
+    if fit is not None:
+        out["cluster_name_fit"] = fit
+    return out
 
 
 def run(variant: str | None = None, top_n: int = 10) -> dict:

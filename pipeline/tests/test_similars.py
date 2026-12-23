@@ -174,3 +174,14 @@ def test_two_level_gives_every_film_a_broad_and_a_sub_cluster():
     assert (lv["broad"] >= 0).all() and (lv["sub"] >= lv["broad"].max() + 1).all()
     m = measures(x, lv)
     assert m["clusters_broad"] == 3 and m["largest_cluster_share_max"] < 0.4 and m["dbcv"] > 0
+
+
+def test_cluster_name_inputs_tfidf_and_reuse():
+    from moviegraph.llm.jobs.cluster_names import jaccard, tfidf_themes, top_genres
+
+    members = {0: ["a", "b"], 1: ["c", "d"]}
+    themes = {"a": ["heist", "family"], "b": ["heist", "family"], "c": ["family", "space"], "d": ["space"]}
+    top = tfidf_themes(members, themes, n=1)
+    assert top == {0: ["heist"], 1: ["space"]}  # "family" is held by 3 of 4 films, so it ranks lower
+    assert top_genres(["a", "b"], {"a": {"crime"}, "b": {"crime", "drama"}}, n=1) == ["crime (100%)"]
+    assert jaccard(set("abcde"), set("abcdf")) < 0.8 <= jaccard(set("abcdefghij"), set("abcdefghik"))

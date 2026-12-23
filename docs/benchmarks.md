@@ -8,6 +8,11 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-23 10:48 | Sample | cluster_name v3 | llama3.1 | 41 (21 sibling sub-clusters + 20 random) | [cluster_name v3](#2026-12-23-cluster_name-v3-41-clusters) |
+| 2026-12-23 09:38–09:41 | Production | cluster_name v2; judge_cluster_name v1 | llama3.1; qwen3 (judge) | 217 + 217 | [cluster_name v2 full run](#2026-12-23-cluster_name-v2-full-run-and-name-fit-judge-production-queue) |
+| 2026-12-23 09:37 | Sample | cluster_name v2 | llama3.1 | 21 sub-clusters of 4 broad clusters | [cluster_name v2](#2026-12-23-cluster_name-v2-sibling-sub-clusters) |
+| 2026-12-23 09:27–09:30 | Production | cluster_name v1; judge_cluster_name v1 | llama3.1; qwen3 (judge) | 217 + 217 | [cluster_name v1 full run](#2026-12-23-cluster_name-v1-full-run-and-name-fit-judge-production-queue) |
+| 2026-12-23 09:12 | Sample | cluster_name v1 | llama3.1 | 20 random clusters | [cluster_name v1](#2026-12-23-cluster_name-v1-20-random-clusters) |
 | 2026-12-22 08:18–10:07 | Production | premise v5 | llama3.1 | 10,000 | [premise v5 full run](#2026-12-22-premise-v5-full-run-production-queue) |
 | 2026-12-22 08:08–08:09 | Sample | premise v5 | llama3.1 | 50 spot-check + 100 random | [premise v5](#2026-12-22-premise-v5-subject-and-comedy-kind-spot-check-and-random-samples) |
 | 2026-12-21 20:55–20:56 | Sample | premise v4 | llama3.1 | 50 spot-check + 100 random | [premise v4](#2026-12-21-premise-v4-comedy-kind-spot-check-and-random-samples) |
@@ -22,6 +27,115 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-23: cluster_name v3, 41 clusters
+
+**Question:** does v3 (v1's text; sub-clusters get only the parent name with "do not repeat it"; one rule: "name a decade, franchise, studio, country or film industry only if most of the titles share it") keep v2's fixes without v2's made-up eras and franchises (eval-runs E25)?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph benchmark --prompt cluster_name --n 100`, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | `cluster_name` v3, fingerprint `8f45f462fc4a58cc` (text: llm-findings Appendix A) |
+| Sample | `cluster_names.benchmark_items`: the 21 sub-clusters of broad 2, 3, 13, 22, then 20 random other items (seed 0). Parent names are the cached **v2** broad names |
+| Output | `data/llm/benchmarks/cluster_name-llama3.1_latest-20261223-104805.jsonl` |
+
+**Results** (`llm_outputs.cluster_name_measures`, which now also counts `era_words`; v1 and v2 names for the same 41 items read from the work queue):
+
+| | v1 | v2 | v3 |
+| --- | --- | --- | --- |
+| Valid | 41 | 41 | 41 (17.2 s) |
+| Era words | 9 | 14 | **17** |
+| Brand words (narrow list) | 2 | 3 | 3 |
+| Same as parent | 4 | 0 | 0 |
+| Sibling repeats | 7 | 2 | 4 |
+| "Anthology" | 5 | 0 | 0 |
+
+- "American" appears in 7 v3 names (v1 0, v2 0): "American Crime Dramas", "American Folk Horror", "American Sports Dramas", "American Family Dramas", "Contemporary American Horror" twice, "American Teenage Drama", "Contemporary American Rom-Com".
+- Wrong eras by the years shown: "90s Romantic Comedies" twice (mostly 2024–2026 films, and 2005–1989 ones), "90s High School Rom-Coms" (2018 films), "New A24 Horror Era" (The Wicker Man, 1973), "90s Bollywood Family Dramas" (2001–2026 among them).
+- Kept right: "Demonic Possession Horror", "Found Footage Horror", "Prison System Dramas", "Korean Thriller Cinema", "Indian Sports Biopics".
+
+**Decision:** not run in full (Claude's call, reported to the user): worse than v1 on the measures that predicted v2's judge failures.
+
+## 2026-12-23: cluster_name v2 full run and name-fit judge (production queue)
+
+**Question:** does v2 raise the name fit above v1's 0.894?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph llm-job cluster_name --hours 0.1`, then `uv run moviegraph llm-job judge_cluster_name --hours 0.1`, from `pipeline/`, run by Claude with the user's approval |
+| Prompts | `cluster_name` v2 (`9eefb7f930efc730`, queue `796e9626f333347d`); judge unchanged (queue `7d2173e757dc3eda`) |
+| Output | `data/clusters/llm_embedding_style_blend/names.parquet` (now v2), `name_fit.parquet` |
+
+**Results:** 66 broad items, then 151 sub-cluster items in a second round (the runner's re-enqueue), 0 failed, 54 s; judge 217, 0 failed, 53 s. **Name fit 0.788**, down from 0.894. Breakdown and failures: eval-runs E25.
+
+**Decision:** pending the user.
+
+## 2026-12-23: cluster_name v2, sibling sub-clusters
+
+**Question:** does v2 (franchise or industry only if every title shares it; no "anthology"; sub-clusters see the parent name and their siblings' top titles) stop the repeats and misuses of v1 (eval-runs E24) without hurting fit?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph benchmark --prompt cluster_name --n 100`, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | `cluster_name` v2, fingerprint `9eefb7f930efc730` (text: llm-findings Appendix A) |
+| Model | `llama3.1:latest`, settings as v1 |
+| Sample | all 21 sub-clusters of broad clusters 2 (horror), 3 (romantic comedy), 13 (war), 22 (sports): `cluster_names.benchmark_items`, chosen because their v1 names repeated. Parent names are the cached **v1** broad names |
+| Output | `data/llm/benchmarks/cluster_name-llama3.1_latest-20261223-093715.jsonl` |
+
+**Results** (`llm_outputs.cluster_name_measures`, the same 21 sub-clusters; v1 from `names.parquet`):
+
+| | v1 | v2 |
+| --- | --- | --- |
+| Valid | 21 | 21 (12.9 s) |
+| Same name as parent | 2 | **0** |
+| Clusters sharing a name with a sibling | 7 | **2** |
+| Distinct names within the parent | 81% | **95%** |
+| "Anthology" | 4 | **0** |
+| Franchise, studio or industry words | 0 | 0 |
+
+- **By eye (Claude, each name against the top titles):** v1 about 17 of 21 fit on their own (the "anthology" names fail), v2 about 16 of 21. v2's new errors are invented specifics, from being pushed to tell siblings apart: "Vietnam War Classics" (Black Hawk Down, Fury, American Sniper), "Vietnam War Dramas" (Saving Private Ryan, The Thin Red Line with Apocalypse Now and Platoon), "Child Soldier Dramas" (The Act of Killing, The Killing Fields, No Other Land), "Midlife Crisis Dramedies" (The Terminal, Being John Malkovich, The Royal Tenenbaums; v1's "Indie Quirk Cinema" fits better), "Classic Haunted House Horror" for recent possession films. Better than v1: "Classic Catholic Horror" (The Exorcist, Rosemary's Baby, The Nun), "Found Footage Frenzy", "Asian Horror Revival" (The Ring, The Wailing, Incantation; v1 "Japanese Horror Anthology"), "Family Friendly Sports Comedies" (Cool Runnings, The Sandlot, The Mighty Ducks).
+- The remaining sibling repeat: two romantic-comedy sub-clusters both "Modern Romantic Comedies".
+
+**Decision:** pending the user. Proposed: v2 full run (broad first, then sub-clusters with v2 parent names) and the judge again, compared with v1's 0.894.
+
+## 2026-12-23: cluster_name v1 full run and name-fit judge (production queue)
+
+**Question:** do the v1 names pass the name-fit check (≥ 90%)?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph llm-job cluster_name --hours 0.1`, then `uv run moviegraph llm-job judge_cluster_name --hours 0.1`, from `pipeline/`, run by Claude with the user's approval |
+| Prompts | `cluster_name` v1 (`0e91b1de5fe99910`, queue fingerprint `1631ff7549da7357`, llama3.1); `judge_cluster_name` v1 (`9c89c548c299c33f`, queue fingerprint `7d2173e757dc3eda`, `qwen3:8b` with `think: false`) |
+| Items | 217 LLM items for 243 clusters (unsplit broad clusters share their name with their sub-cluster) |
+| Output | `data/clusters/llm_embedding_style_blend/names.parquet`, `name_fit.parquet` |
+
+**Results:** names 217 of 217 done, 0 failed, 56 s (14,176/h); judge 217 of 217, 0 failed, 61 s (12,880/h). **Name fit 0.894** (194 of 217): fails the 0.90 threshold by about 2 items. Failures and repeated names: eval-runs E24.
+
+**Decision:** pending the user (v2 proposed in E24).
+
+## 2026-12-23: cluster_name v1, 20 random clusters
+
+**Question:** does the scaffold `cluster_name` prompt give names that fit B9's clusters, before a full run over all of them?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph benchmark --prompt cluster_name --n 20`, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | `cluster_name` v1, fingerprint `0e91b1de5fe99910` (text: llm-findings Appendix A) |
+| Model | `llama3.1:latest` (`summary_model`), temperature 0.3, `max_tokens` 80, 4 workers |
+| Sample | 20 of the 243 clusters (66 broad + 177 sub, eval-runs E23), seed 0: 2 broad, 18 sub |
+| Output | `data/llm/benchmarks/cluster_name-llama3.1_latest-20261223-091244.jsonl` |
+
+**Results:**
+- 20 of 20 valid JSON, 11.3 s wall (6,397 clusters/hour), mean 32.5 output tokens, none at the limit. A full run is under a minute.
+- **By eye (Claude, each name against its 10 titles): about 16 of 20 fit well**, e.g. "Hindi Horror Comedies" (Stree 2, Bhool Bhulaiyaa), "Zombie Apocalypse Comedies" (Shaun of the Dead, Zombieland), "War Trauma Classics" (Apocalypse Now, Platoon, The Deer Hunter), "Galactic Space Opera Saga" (Star Wars), "Hong Kong Action Cinema" (Infernal Affairs, Hard Boiled; The Raid is Indonesian), "Faith-Based Dramas", "Modern Superhero Blockbusters".
+- **Weak or wrong:**
+  - "Anthology" used for groups that are not anthologies, twice: "Psychological Horror Anthology" (Split, The Village), "Apocalyptic Horror Anthology" (A Quiet Place, I Am Legend).
+  - "Tollywood Action Blockbusters … from the Telugu film industry" for a mixed South Indian and Hindi group (Jailer 3 and Ghilli are Tamil, Simmba Hindi).
+  - Too narrow for the titles: "Classic Hollywood RomCom" (All About Eve, Singin' in the Rain), "Holocaust Dramas" (Doctor Zhivago, The Brutalist).
+- **Duplicate:** broad 55 (29 films, unsplit) and its only sub-cluster, which has the same members, were named separately: "Underdog Sports Dramas" and "Indian Sports Dramas". Fixed in the job: such a sub-cluster now shares its broad cluster's item and name (243 clusters, 217 LLM items).
+- Sibling sub-clusters were not compared: the sample has no two sub-clusters of the same broad cluster side by side, so whether siblings get distinct names is untested.
+
+**Decision:** pending the user. Proposed: run v1 on all 217 items, then score it with the name-fit judge (spec: ≥ 90%); a v2 (no "anthology" unless the films are anthologies; name the industry only when every title shares it) only if the judge or the user's review asks for it.
 
 ## 2026-12-22: premise v5 full run (production queue)
 
