@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "map.json",
+  "description": "The full map: the 2,000 most popular films, the top-5 edges among them, and the broad clusters (graph/export.py).",
+  "type": "object",
+  "required": [
+    "nodes",
+    "edges",
+    "clusters"
+  ],
+  "properties": {
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "qid",
+          "title",
+          "year",
+          "x",
+          "y",
+          "popularity",
+          "cluster_id",
+          "bridge"
+        ],
+        "properties": {
+          "qid": {
+            "type": "string",
+            "pattern": "^Q[0-9]+$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "x": {
+            "type": "number",
+            "description": "2D UMAP position (map.parquet)"
+          },
+          "y": {
+            "type": "number"
+          },
+          "popularity": {
+            "type": "number",
+            "minimum": 0,
+            "description": "English Wikipedia pageviews, last 12 months; node size"
+          },
+          "cluster_id": {
+            "type": "integer",
+            "description": "Broad cluster; node colour"
+          },
+          "bridge": {
+            "type": "boolean",
+            "description": "Edges into 3+ broad clusters and betweenness in the top 5% (graph/bridges.py)"
+          }
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "score",
+          "reason_text",
+          "cross_cluster"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^Q[0-9]+$"
+          },
+          "target": {
+            "type": "string",
+            "pattern": "^Q[0-9]+$"
+          },
+          "score": {
+            "type": "number",
+            "description": "Cosine under default weights, the same from both sides"
+          },
+          "reason_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "LLM reason, shown on hover; null until the reason job runs"
+          },
+          "cross_cluster": {
+            "type": "boolean",
+            "description": "The two films are in different broad clusters"
+          }
+        }
+      }
+    },
+    "clusters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "cluster_id",
+          "name",
+          "size"
+        ],
+        "properties": {
+          "cluster_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}

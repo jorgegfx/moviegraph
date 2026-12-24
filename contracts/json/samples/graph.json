@@ -1,0 +1,79 @@
+{
+  "qid": "Q42198",
+  "nodes": [
+    {
+      "qid": "Q42198",
+      "title": "Heat",
+      "year": 1995,
+      "x": 9.486,
+      "y": 2.439,
+      "popularity": 1727756.0,
+      "cluster_id": 38,
+      "bridge": false,
+      "hop": 0
+    },
+    {
+      "qid": "Q33256053",
+      "title": "Dragged Across Concrete",
+      "year": 2018,
+      "x": 9.557,
+      "y": 2.433,
+      "popularity": 310631.0,
+      "cluster_id": 19,
+      "bridge": false,
+      "hop": 1
+    },
+    {
+      "qid": "Q110206",
+      "title": "Dirty Harry",
+      "year": 1971,
+      "x": 9.38,
+      "y": 2.566,
+      "popularity": 416837.0,
+      "cluster_id": 19,
+      "bridge": true,
+      "hop": 1
+    },
+    {
+      "qid": "Q1193098",
+      "title": "Thief",
+      "year": 1981,
+      "x": 9.499,
+      "y": 2.375,
+      "popularity": 331707.0,
+      "cluster_id": 19,
+      "bridge": false,
+      "hop": 1
+    }
+  ],
+  "edges": [
+    {
+      "source": "Q110206",
+      "target": "Q42198",
+      "score": 0.8287,
+      "reason_text": null,
+      "cross_cluster": true
+    },
+    {
+      "source": "Q1193098",
+      "target": "Q42198",
+      "score": 0.8286,
+      "reason_text": null,
+      "cross_cluster": true
+    },
+    {
+      "source": "Q33256053",
+      "target": "Q42198",
+      "score": 0.8343,
+      "reason_text": null,
+      "cross_cluster": true
+    },
+    {
+      "source": "Q110206",
+      "target": "Q33256053",
+      "score": 0.833,
+      "reason_text": null,
+      "cross_cluster": false
+    }
+  ]
+}

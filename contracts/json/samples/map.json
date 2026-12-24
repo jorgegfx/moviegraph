@@ -1,0 +1,62 @@
+{
+  "nodes": [
+    {
+      "qid": "Q42198",
+      "title": "Heat",
+      "year": 1995,
+      "x": 9.486,
+      "y": 2.439,
+      "popularity": 1727756.0,
+      "cluster_id": 38,
+      "bridge": false
+    },
+    {
+      "qid": "Q110206",
+      "title": "Dirty Harry",
+      "year": 1971,
+      "x": 9.38,
+      "y": 2.566,
+      "popularity": 416837.0,
+      "cluster_id": 19,
+      "bridge": true
+    },
+    {
+      "qid": "Q1193098",
+      "title": "Thief",
+      "year": 1981,
+      "x": 9.499,
+      "y": 2.375,
+      "popularity": 331707.0,
+      "cluster_id": 19,
+      "bridge": false
+    }
+  ],
+  "edges": [
+    {
+      "source": "Q110206",
+      "target": "Q42198",
+      "score": 0.8287,
+      "reason_text": null,
+      "cross_cluster": true
+    },
+    {
+      "source": "Q1193098",
+      "target": "Q42198",
+      "score": 0.8286,
+      "reason_text": null,
+      "cross_cluster": true
+    }
+  ],
+  "clusters": [
+    {
+      "cluster_id": 19,
+      "name": "Gangster Crime Dramas",
+      "size": 266
+    },
+    {
+      "cluster_id": 38,
+      "name": "Neo-Noir Crime Classics",
+      "size": 97
+    }
+  ]
+}

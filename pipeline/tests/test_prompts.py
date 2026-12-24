@@ -15,17 +15,15 @@ def test_every_prompt_file_loads():
 
 def test_render_and_missing_input():
     p = load_prompt("reason")
-    out = p.render(title_a="Heat", title_b="The Town", top_blocks="plot, themes",
-                   shared_themes="heist, bank robbery", shared_people="none")
+    out = p.render(evidence="Film A: Heat (1995)\nFilm B: The Town (2010)\nShared themes: heist")
     assert "Heat" in out and "{{" not in out
     with pytest.raises(PromptError):
-        p.render(title_a="Heat")
+        p.render()
 
 
 def test_unexpected_input_rejected():
     with pytest.raises(PromptError):
-        load_prompt("reason").render(title_a="a", title_b="b", top_blocks="x", shared_themes="y",
-                                     shared_people="z", extra="nope")
+        load_prompt("reason").render(evidence="x", extra="nope")
 
 
 def test_json_validation():

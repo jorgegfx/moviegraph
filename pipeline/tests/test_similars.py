@@ -185,3 +185,141 @@ def test_cluster_name_inputs_tfidf_and_reuse():
     assert top == {0: ["heist"], 1: ["space"]}  # "family" is held by 3 of 4 films, so it ranks lower
     assert top_genres(["a", "b"], {"a": {"crime"}, "b": {"crime", "drama"}}, n=1) == ["crime (100%)"]
     assert jaccard(set("abcde"), set("abcdf")) < 0.8 <= jaccard(set("abcdefghij"), set("abcdefghik"))
+
+
+def test_cluster_table_joins_and_checks_names():
+    import polars as pl
+    import pytest
+
+    from moviegraph.clustering.naming import COLUMNS, build
+
+    clusters = pl.DataFrame({"cluster_id": [0, 1, 2], "parent_id": [None, 0, 0], "level": ["broad", "sub", "sub"],
+                             "size": [3, 2, 1]}, schema_overrides={"parent_id": pl.Int32})
+    assignments = pl.DataFrame({"qid": ["a", "b", "c"], "cluster_id": [0, 0, 0], "subcluster_id": [1, 1, 2]})
+    names = pl.DataFrame({"cluster_id": [0, 1, 2], "name": ["All", "Two", "One"], "description": ["d"] * 3,
+                          "top_themes": [["x"], ["y"], ["z"]], "members": [["a", "b", "c"], ["a", "b"], ["c"]],
+                          "representative_qids": [[f"q{k}" for k in range(12)], ["a", "b"], ["c"]]})
+    df = build(clusters, names, assignments)
+    assert df.columns == COLUMNS and df["representative_qids"].list.len().to_list() == [10, 2, 1]
+    assert df["top_keywords"].to_list() == [["x"], ["y"], ["z"]] and df["parent_id"].to_list() == [None, 0, 0]
+    with pytest.raises(ValueError, match="other members"):  # names made before the clusters changed
+        build(clusters, names.with_columns(pl.Series("members", [["a", "b", "c"], ["a"], ["b", "c"]])), assignments)
+    with pytest.raises(ValueError, match="no name"):
+        build(clusters, names.filter(pl.col("cluster_id") != 2), assignments)
+
+
+def _toy_graph():
+    import polars as pl
+
+    # a-b-c-d chain plus e hanging off c; each film's top list: a->[b], b->[a, c], c->[d, e], d->[c], e->[c]
+    sims = pl.DataFrame({"qid": ["a", "b", "b", "c", "c", "d", "e"], "similar_qid": ["b", "a", "c", "d", "e", "c", "c"],
+                         "rank": [1, 1, 2, 1, 2, 1, 1], "score": [0.9, 0.9, 0.8, 0.7, 0.6, 0.7, 0.6]})
+    assign = pl.DataFrame({"qid": list("abcde"), "cluster_id": [0, 0, 1, 2, 3]})
+    return sims, assign
+
+
+def test_graph_edges_are_undirected_and_deduplicated():
+    from moviegraph.graph.edges import build
+
+    sims, assign = _toy_graph()
+    e = build(sims, assign, per_movie=2)
+    assert e.select("source", "target").rows() == [("a", "b"), ("b", "c"), ("c", "d"), ("c", "e")]
+    assert e["mutual"].to_list() == [True, False, True, True]
+    assert e["cross_cluster"].to_list() == [False, True, True, True]
+    assert build(sims, assign, per_movie=1).height == 3  # b->c is rank 2: dropped
+
+
+def test_bridges_and_two_hop_neighbourhoods():
+    from moviegraph.graph.bridges import measure
+    from moviegraph.graph.edges import build
+    from moviegraph.graph.export import neighbourhoods
+
+    sims, assign = _toy_graph()
+    b = measure(build(sims, assign, per_movie=2), assign, min_clusters=3, top_share=0.2, k=None)
+    assert b.filter("bridge")["qid"].to_list() == ["c"]  # reaches clusters 0, 2, 3 and has the top betweenness
+    assert dict(b.select("qid", "clusters_reached").rows())["b"] == 2
+    h = neighbourhoods(sims, per_movie=2)
+    assert h["a"] == {"a": 0, "b": 1, "c": 2}  # follows each film's own top list, not incoming edges
+    assert h["b"] == {"b": 0, "a": 1, "c": 1, "d": 2, "e": 2}
+
+
+def test_reason_top_blocks_weighted_and_standardized():
+    from moviegraph.similarity.evidence import top_blocks
+
+    w = {"movie_doc": 0.6, "premise_v3": 0.125, "premise_v5": 0.125, "style_v3": 0.05, "era": 0.05}
+    row = {"bs_movie_doc": 0.80, "bs_premise_v3": 0.90, "bs_premise_v5": 0.92, "bs_style_v3": 0.99, "bs_era": 1.0}
+    assert top_blocks(row, w) == ["movie_doc", "premise_v5"]  # weight dominates; versions count as one kind
+    stats = {"movie_doc": (0.79, 0.03), "premise_v3": (0.76, 0.06), "premise_v5": (0.76, 0.06),
+             "style_v3": (0.75, 0.16), "era": (0.97, 0.06)}
+    assert top_blocks(row, w, 2, stats) == ["premise_v5", "style_v3"]  # z 2.67 and 1.5; doc 0.33, era 0.5
+    assert top_blocks(row | {"bs_style_v3": 0.0}, w, 2, stats) == ["premise_v5", "era"]  # a missing block ranks last
+
+
+def test_reason_evidence_labels_and_render():
+    from moviegraph.similarity.evidence import pair, render
+
+    labels = {"g1": "heist film", "g2": "drama", "p1": "Michael Mann", "p2": "Al Pacino", "p3": "Someone"}
+    fa = {"qid": "Q1", "title": "Heat", "year": 1995, "genre_qids": ["g1", "g2"], "director_qids": ["p1"],
+          "writer_qids": [], "cast_qids": ["p2"]}
+    fb = {"qid": "Q2", "title": "Thief", "year": 1981, "genre_qids": ["g1"], "director_qids": ["p1"],
+          "writer_qids": [], "cast_qids": ["p3"]}
+    ctx = {"labels": labels, "themes": {"Q1": ["loyalty", "obsession"], "Q2": ["obsession"]},
+           "premises": {"v3.parquet": {"Q1": "Crime drama. A thief and a cop. Tone: tense. Style: neo-noir.",
+                                       "Q2": "Crime drama. A safecracker's last job. Tone: cool, tense."}},
+           "block_files": {"premise_v3": "v3.parquet"}}
+    lab, ev = pair(fa, fb, ["movie_doc", "premise_v3"], ctx)
+    assert lab == ["same director", "similar story and themes", "similar premise"]
+    assert ev["shared_genres"] == ["heist"] and ev["shared_themes"] == ["obsession"]
+    assert ev["shared_people"] == [{"name": "Michael Mann", "role": "director"}]
+    assert ev["premises"]["film_a"] == "Crime drama. A thief and a cop."  # style and tone cut off
+    assert ev["shared_tone"] == ["tense"] and ev["tones"]["film_b"] == ["cool", "tense"]
+    text = render(ev)
+    assert "Shared people: Michael Mann (director)" in text and "Al Pacino" not in text
+    assert "Shared tone: tense" in text and "cool" not in text
+
+
+def test_reason_postprocess():
+    from moviegraph.llm.jobs.reasons import postprocess
+
+    assert postprocess('Sentence: "Both are tense heist dramas."\n\nExtra') == "Both are tense heist dramas."
+
+
+def test_reason_era_label_only_when_close():
+    from moviegraph.similarity.evidence import pair
+
+    ctx = {"labels": {}, "themes": {}, "premises": {}, "block_files": {}}
+    fa = {"qid": "Q1", "title": "A", "year": 2016}
+    assert pair(fa, {"qid": "Q2", "title": "B", "year": 2025}, ["style_v3", "era"], ctx)[0] == ["similar style"]
+    assert pair(fa, {"qid": "Q2", "title": "B", "year": 2019}, ["style_v3", "era"], ctx)[0] == ["similar style", "same era"]
+
+
+def test_judge_reason_items_and_postprocess(tmp_path):
+    import json
+
+    from moviegraph.llm.jobs.judge_reasons import benchmark_items, postprocess
+
+    f = tmp_path / "reason.jsonl"
+    rows = [{"summary": {}}, {"qid": "Q1|Q2:ab", "ok": True, "output": "Both are heists.", "inputs": {"evidence": "E"}},
+            {"qid": "Q3|Q4:cd", "ok": False, "inputs": {"evidence": "E"}}]
+    f.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    items = benchmark_items(None, f)
+    assert len(items) == 1 and items[0][0].startswith("Q1|Q2:ab:") and items[0][2] == {"evidence": "E",
+                                                                                      "sentence": "Both are heists."}
+    assert postprocess({"supported": True, "unsupported_claims": [" x "]}) == {"supported": False,
+                                                                              "unsupported_claims": ["x"]}
+    assert postprocess({"supported": True, "unsupported_claims": [""]})["supported"] is True
+
+
+def test_judge_reason_prompt_option_in_request_and_fingerprint(monkeypatch):
+    from moviegraph.llm import runner
+    from moviegraph.llm.ollama_client import OllamaClient
+    from moviegraph.llm.prompts import load_prompt
+
+    judge, name = load_prompt("judge_reason"), load_prompt("judge_cluster_name")
+    c = OllamaClient({"judge_model": "qwen3:8b"}, tag_options={"qwen3:8b": {"think": False}},
+                     prompt_options={"judge_reason": {"think": True}})
+    assert c.body(judge, "x")["think"] is True and c.body(name, "x")["think"] is False
+    with_opt = runner.queue_fingerprint(judge, "qwen3:8b")
+    real = runner.load_config
+    monkeypatch.setattr(runner, "load_config", lambda n: {"llm": {}} if n == "models" else real(n))
+    assert runner.queue_fingerprint(judge, "qwen3:8b") != with_opt

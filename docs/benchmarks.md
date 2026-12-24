@@ -8,6 +8,14 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-24 12:31–13:03 | Sample | judge_reason v1, reasoning on | qwen3 (judge, `think: true`) | the 200 labelled v4 sentences | [judge with reasoning](#2026-12-24-judge_reason-v1-with-qwen3-reasoning-on-the-200-labelled-v4-sentences) |
+| 2026-12-24 12:15–12:16 | Sample | reason v5; judge_reason v1 | llama3.1; qwen3 (judge) | the same 200 pairs | [reason v5](#2026-12-24-reason-v5-shared-tone-only-the-same-200-pairs-judged) |
+| 2026-12-24 12:09 | Sample | judge_reason v2 | qwen3 (judge) | the 200 reason v4 sentences | [judge_reason v2](#2026-12-24-judge_reason-v2-on-the-200-reason-v4-sentences) |
+| 2026-12-24 11:58–11:59 | Sample | reason v4; judge_reason v1 | llama3.1; qwen3 (judge) | 100 new pairs (seed 1) | [reason v4, seed 1](#2026-12-24-reason-v4-and-its-judge-run-100-new-pairs-seed-1) |
+| 2026-12-24 11:56 | Sample | reason v4; judge_reason v1 | llama3.1; qwen3 (judge) | the same 100 pairs | [reason v4](#2026-12-24-reason-v4-and-its-judge-run-the-same-100-pairs) |
+| 2026-12-24 11:50 | Sample | judge_reason v1 | qwen3 (judge) | the 100 reason v3 sentences | [judge_reason v1](#2026-12-24-judge_reason-v1-on-the-100-reason-v3-sentences) |
+| 2026-12-24 11:23 | Sample | reason v3 | llama3.1 | the same 100 pairs | [reason v3](#2026-12-24-reason-v3-the-same-100-pairs) |
+| 2026-12-24 11:19 | Sample | reason v2 | llama3.1 | 100 random pairs | [reason v2](#2026-12-24-reason-v2-100-random-pairs-first-reason-benchmark) |
 | 2026-12-24 08:07–08:09 | Production | cluster_name v4; judge_cluster_name v1 | llama3.1; qwen3 (judge) | 217 + 213 | [cluster_name v4 full run](#2026-12-24-cluster_name-v4-full-run-and-name-fit-judge-production-queue) |
 | 2026-12-24 07:41 | Sample | cluster_name v4 | llama3.1 | 41 (same as v3) | [cluster_name v4](#2026-12-24-cluster_name-v4-41-clusters) |
 | 2026-12-23 10:48 | Sample | cluster_name v3 | llama3.1 | 41 (21 sibling sub-clusters + 20 random) | [cluster_name v3](#2026-12-23-cluster_name-v3-41-clusters) |
@@ -29,6 +37,203 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-24: judge_reason v1 with qwen3 reasoning on, the 200 labelled v4 sentences
+
+**Question:** does turning on qwen3's reasoning let the judge keep track of which film each word belongs to (llm-findings F26), and at what cost?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt judge_reason --n 100 --source ../data/llm/benchmarks/reason-llama3.1_latest-20261224-115604.jsonl --think --max-tokens 2048`, then the same with `…-115848.jsonl` (new `--think/--no-think` and `--max-tokens` overrides), from `pipeline/`, run by Claude with the user's approval |
+| Prompt | `judge_reason` v1 text; with `max_tokens` 2048 the fingerprint is `ced413a37fb1bfca`; qwen3:8b with `think: true` |
+| Sample | the 200 reason v4 sentences of the label file |
+| Output | `data/llm/benchmarks/judge_reason-qwen3_8b-think-20261224-123650.jsonl`, `…-think-20261224-130343.jsonl` |
+
+**Results:** 191 of 200 valid; 9 used the whole 2048-token budget while reasoning (4 + 5) and gave no answer. About **1,070 per hour** (5.5 min per 100), with a mean of 698 and 733 output tokens. Against the AI-assisted labels (`moviegraph reason-labels --labels evals/datasets/movie_similarity_validated.csv --judge <both files>`):
+
+| Judge | Judged | Says supported | Agreement | False accepts | False rejects | Catches unsupported |
+| --- | --- | --- | --- | --- | --- | --- |
+| v1, no reasoning | 200 | 0.925 | 0.730 | 51 | 3 | 12 / 63 |
+| v1, reasoning on | 191 | 0.607 | **0.890** | **2** | 19 | **56 / 58** |
+| tone check, no LLM (F26) | 200 | 0.690 | 0.855 | 15 | 14 | 48 / 63 |
+
+- On the seed-0 half alone: agreement 0.896 with reasoning, 0.740 without, on the same 96 items.
+- The 19 false rejects: 5 are rows the labeller marked "Borderline". Several others are strict but defensible. "A focus on the darker aspects of romance" (Fifty Shades Freed / 9½ Weeks) is not in the evidence. "British family-friendly cinema and British children's film tradition" (The Sheep Detectives / Babe: Pig in the City) was claimed for two different styles. "Mainstream Hollywood blockbusters" (Venom / Spider-Man 3) is a near-synonym call.
+
+**Cost:** judging all 40,303 production reasons this way takes about 38 hours. A random sample of 1,000 takes about an hour.
+
+**Decision:** pending the user.
+
+## 2026-12-24: reason v5 (shared tone only), the same 200 pairs, judged
+
+**Question:** if the evidence gives only the tone words both films share (each premise line loses its own "Tone:" list), does the most common unsupported claim, one film's tone given to both (llm-findings F25, F26), go away, without the model inventing tones?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt reason --n 100 --model llama3.1:latest --seed 0`, the same with `--seed 1`, and `uv run moviegraph benchmark --prompt judge_reason --n 100 --source <each reason file>`, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | `reason` v5, fingerprint `e4dad275b93e006c` (the text is v4's; the evidence changed: `evidence.split_tone`, "Shared tone: … / none"); `judge_reason` **v1** (`b115cd46f4f7b79c`; v2's file was restored to v1, since v2 was not adopted) |
+| Sample | the same 200 pairs as v4 (seeds 0 and 1; checked: 100 of 100 match each) |
+| Output | `reason-llama3.1_latest-20261224-121507.jsonl`, `…-121559.jsonl`; `judge_reason-qwen3_8b-20261224-121531.jsonl`, `…-121624.jsonl` |
+
+**Results** (`moviegraph bench-report`; `one_film_tone` now reads both films' tone lists from the evidence JSON, so it compares versions whether or not the tone is shown):
+
+| 200 pairs (seeds 0 + 1) | v4 | v5 |
+| --- | --- | --- |
+| One film's tone word given to both (`one_film_tone`) | **63** | **5** |
+| Judge v1: supported | 185 (0.925) | 191 (0.955) |
+| Mean words (seed 0 / seed 1) | 17.3 / 17.6 | 18.2 / 16.7 |
+| Over 25 words | 1 | 7 |
+| Restates signal labels | 6 | 7 |
+| `unlisted_names` | 3 | 5 |
+
+- In 53% of the top-5 pairs the two films share no tone word ("Shared tone: none").
+- Of v5's 5 `one_film_tone` hits, 3 take the word from another evidence line (the "gritty realism" style, "a dark secret" from the plot, the "family-friendly" style), so they are false hits of the check. Two look real ("quirky", "tragic").
+- Invented tones: sentences with a common tone word that neither film's list has and that the evidence does not contain elsewhere: v4 2, v5 1 ("dramatic"). Counted by script, not repo code.
+- v5's sentences are not labelled. The judge's 0.955 carries v1's leniency (agreement 0.73 on the v4 labels, F25).
+
+**Decision:** pending the user. Proposed: v5 as the working prompt.
+
+## 2026-12-24: judge_reason v2 on the 200 reason v4 sentences
+
+**Question:** does a claim-by-claim judge prompt that says one film's genre, kind, tone or detail is not shared catch the failures the labels found (llm-findings F25)?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt judge_reason --n 100 --source ../data/llm/benchmarks/reason-llama3.1_latest-20261224-115604.jsonl`, then the same with `…-115848.jsonl`, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | `judge_reason` v2, fingerprint `a0f3e93f53f9ae42`, `max_tokens` 200, on qwen3:8b (`think: false`); text: llm-findings Appendix A |
+| Sample | the 200 reason v4 sentences of `reason_labels.csv` |
+| Output | `data/llm/benchmarks/judge_reason-qwen3_8b-20261224-120906.jsonl`, `judge_reason-qwen3_8b-20261224-120929.jsonl` |
+
+**Results**, scored with `uv run moviegraph reason-labels --labels evals/datasets/movie_similarity_validated.csv` (AI-assisted labels, not yet reviewed by the user):
+
+| Check | Says supported | Agreement | False accepts | False rejects |
+| --- | --- | --- | --- | --- |
+| judge v1 | 0.925 | 0.730 | 51 | 3 |
+| judge v2 | 0.920 | **0.705** | 53 | 6 |
+| tone check (no LLM; `--check tone`) | 0.690 | **0.855** | 15 | 14 |
+| judge v1 and tone check (`--check judge+tone`) | 0.665 | 0.850 | 13 | 17 |
+
+- Judge v2 answers `{"supported": true, "unsupported_claims": []}` on sentences that give one film's tone to both (Tetris / Rising Sun: "suspenseful" is only Tetris's), as v1 does. The rule lines change nothing: the 8B model without thinking does not keep track of which film each word belongs to.
+- The tone check (`llm_outputs.one_film_tone_words`) flags a sentence that uses a single-word tone that only one film's "Tone:" list has.
+  - Of its 14 false rejects, 8 are rows the labeller marked "Borderline" and accepted as near-synonyms ("ominous" for "spooky").
+  - About 6 are unflagged "yes" rows with a one-film tone word ("quirky", "tragic", "lighthearted"). By the labeller's own rule these look like label errors.
+
+**Decision:** pending the user. Judge v2 is not adopted (negative result).
+
+## 2026-12-24: reason v4 and its judge run, 100 new pairs (seed 1)
+
+**Question:** a second sample of v4, so that 200 v4 sentences make the human-label file; does the judged share hold on new pairs?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt reason --n 100 --model llama3.1:latest --seed 1` (new `--seed` option), then `uv run moviegraph benchmark --prompt judge_reason --n 100 --source ../data/llm/benchmarks/reason-llama3.1_latest-20261224-115848.jsonl`, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | `reason` v4 `42096af50268e874`; `judge_reason` v1 on qwen3:8b |
+| Sample | 100 random pairs, seed 1; none of them in the seed 0 sample |
+| Output | `data/llm/benchmarks/reason-llama3.1_latest-20261224-115848.jsonl`, `judge_reason-qwen3_8b-20261224-115912.jsonl` |
+
+**Results:** 100 valid; 13,860 per hour; mean 17.6 words, 1 over 25; signal restating 2; `unlisted_names` 0. **Judge: 92 supported** (seed 0: 93). Over the 200 v4 sentences: 185 supported (0.925).
+
+**Decision:** the 200 sentences are the label file `pipeline/evals/datasets/reason_labels.csv` (`moviegraph reason-labels --write`), waiting on the user's labels.
+
+## 2026-12-24: reason v4 and its judge run, the same 100 pairs
+
+**Question:** does one line against "Both are <kind>" for a kind only one premise has (F23) raise the judged faithfulness?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt reason --n 100 --model llama3.1:latest`, then `uv run moviegraph benchmark --prompt judge_reason --n 100 --source ../data/llm/benchmarks/reason-llama3.1_latest-20261224-115604.jsonl`, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | `reason` v4, fingerprint `42096af50268e874`; `judge_reason` v1 on qwen3:8b (text: llm-findings Appendix A) |
+| Sample | the same 100 pairs as v2 and v3 |
+| Output | `data/llm/benchmarks/reason-llama3.1_latest-20261224-115604.jsonl`, `judge_reason-qwen3_8b-20261224-115627.jsonl` |
+
+**Results** (`reason_measures`, `judge_reason_measures`):
+
+| | v2 | v3 | v4 |
+| --- | --- | --- | --- |
+| Mean words | 20.0 | 19.9 | **17.3** |
+| Over 25 words | 2 | 7 | **0** |
+| Restates signal labels | 86 | 4 | 4 |
+| `unlisted_names` | 0 | 1 | 3 |
+| Judge: supported | (not judged) | 91 | 93 |
+
+- Pair by pair against v3: 6 of v3's rejections are accepted in v4, 4 pairs are newly rejected, and 3 are rejected in both.
+- `unlisted_names` 3 are not inventions: "Southern United States" (paraphrase of "a small Alabama town" and "the Confederacy", loosely supported), "Romantic Dramas" and "Disney-style Animated Fantasies" (capitalised words from the evidence).
+- **Judge errors, clear by reading the evidence (3 in this run):**
+  - The Fog / The Ward rejected, though every claim is in the evidence: the five genres, John Carpenter (director), American New Wave.
+  - Daddy Day Care / Are We Done Yet? rejected for "directed by Steve Carr and share the style of mainstream American comedy". The evidence lists Steve Carr (director); the styles are "American mainstream family comedy" and "mainstream American comedy".
+  - Humint / 12.12: The Day accepted, though it still says "both spy thrillers" (B is a political thriller) and "gritty" (A only). The v3 run rejected the same claim.
+- Still wrong in v4 despite the new line: Sundarapandian / Vaseegara (one film's tone given to both), The Wild Robot / Ice Age: The Meltdown ("animated adventure dramas" again).
+
+**Decision:** pending the user. The 91 → 93 difference is within the judge's own error, so it cannot decide v3 against v4. v4 is shorter, with none over 25 words. Proposed: v4 as the working prompt; human labels to calibrate the judge before any more prompt tuning.
+
+## 2026-12-24: judge_reason v1 on the 100 reason v3 sentences
+
+**Question:** what share of reason v3's sentences does the faithfulness judge accept (spec: >= 95% fully supported), and are its rejections right?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph benchmark --prompt judge_reason --n 100 --source ../data/llm/benchmarks/reason-llama3.1_latest-20261224-112302.jsonl`, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | `judge_reason` v1, fingerprint `b115cd46f4f7b79c`, on `qwen3:8b` (`judge_model`, `think: false`); text: llm-findings Appendix A |
+| Sample | the 100 valid sentences of the reason v3 run, with the same evidence text the writer saw (`judge_reasons.benchmark_items`) |
+| Output | `data/llm/benchmarks/judge_reason-qwen3_8b-20261224-115012.jsonl` |
+
+**Results** (`judge_reason_measures`): 100 valid, 22 s (16,070 per hour), at most 48 output tokens (limit 120); **91 supported (0.91)**, 11 unsupported claims.
+
+- Rejections Claude reads as right (5): "Both are X" where only one film's premise says X: The Stanford Prison Experiment / The Accused ("psychological dramas"; B is a social drama), Humint / 12.12: The Day ("spy thrillers"; B is a political thriller), The Wild Robot / Ice Age: The Meltdown ("animated adventure dramas"; B is a comedy), Bala / Do Aur Do Pyaar ("cringe comedies"; B is a romantic comedy), and The Klansman ("American Civil War era", F22).
+- Borderline (4): The Right Stuff / Top Gun: Maverick ("emotional", "aerial action" are one film's each), Flushed Away / Ice Age: Continental Drift and Jab Tak Hai Jaan / Tum Bin (shared genres and themes called "styles"), The Pink Panther 2 / Diabolik ("heist comedies" for a crime comedy about a heist).
+- The judge mostly quotes the whole sentence as the unsupported claim, rather than the part. On Humint it also listed two claims the evidence does state ("Korean neorealism", "betrayal").
+- Accepted sentences were not checked for false accepts: that needs the human labels.
+
+**Decision:** pending the user. Proposed: reason v4 targets the "Both are X" pattern; the labelling file for the 200 human labels comes next, to calibrate this judge.
+
+## 2026-12-24: reason v3, the same 100 pairs
+
+**Question:** without the "Strongest signals" line in the evidence, do the sentences stop restating labels, and what do they do instead?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph benchmark --prompt reason --n 100 --model llama3.1:latest`, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | `reason` v3, fingerprint `d9223860ea76f6ee` (text: llm-findings Appendix A) |
+| Sample | the same 100 pairs as v2 (seed 0; checked: 100 of 100 match) |
+| Output | `data/llm/benchmarks/reason-llama3.1_latest-20261224-112302.jsonl` |
+
+**Results** (`reason_measures`, `moviegraph bench-report`):
+
+| | v2 | v3 |
+| --- | --- | --- |
+| Valid | 100 | 100 |
+| Per hour | 13,334 | 17,098 |
+| Mean words | 20.0 | 19.9 |
+| Over 25 words | 2 | 7 |
+| Starts "Both" | 100 | 100 |
+| Restates signal labels (`signal_parrot`) | **86** | **4** |
+| Capitalised name absent from the evidence (`unlisted_names`) | 0 | 1 |
+
+- By eye, v3 says what the films share instead of naming signals: "Both films are survival horror movies that feature tourists being stalked and killed by a serial killer in a remote location" (Wolf Creek, Dangerous Animals); "Both films are mainstream Hollywood blockbusters that share the genres of superhero and thriller, and the theme of vengeance" (Venom, Spider-Man 3).
+- **One invented claim:** The Klansman (1974; premise: racial tensions in a small Alabama town) and Free State of Jones (an insurgency against the Confederacy): "…specifically during the American Civil War era". That is true of B only. The pair shares no genre, theme or person, so the evidence is only the two premises.
+- **List-stuffing:** 28 sentences list the shared genres and themes ("share the genres of drama and comedy, and themes of feminist awakening and coming of age"; counted by a script, not in repo code). This accounts for most of the over-length sentences.
+- Faithful to wrong evidence, as in v2: "Italian Neorealism" for Nine and 8½ (premise v3's style).
+
+**Decision:** pending the user. Proposed: keep v3 as the working prompt and build the faithfulness judge (`judge_reason`) next, so that changes are measured by the judge rather than by eye; then the labelling tool for the 200 human labels.
+
+## 2026-12-24: reason v2, 100 random pairs (first reason benchmark)
+
+**Question:** does the reason prompt, given the evidence of `similarity/evidence.py` (blocks ranked by standardized similarity, spec Decisions 2026-12-24), write short, grounded sentences, and how fast?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph benchmark --prompt reason --n 100 --model llama3.1:latest`, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | `reason` v2, fingerprint `b2458fc5d89d8aa5` (text: llm-findings Appendix A) |
+| Sample | 100 random items (seed 0) of the 40,303 unordered top-5 pairs of B9 |
+| Output | `data/llm/benchmarks/reason-llama3.1_latest-20261224-111953.jsonl` |
+
+**Results** (`reason_measures`, `moviegraph bench-report`): 100 valid, 27 s with 4 workers (**13,334 per hour**, so the 40,303 items take about 3 hours); mean 20.0 words, 2 over 25; all 100 start "Both"; no capitalised name absent from the evidence (`unlisted_names`); **86 of 100 restate the evidence's signal labels** (`signal_parrot`: "share similar style and premise", "similar story and themes", once "despite having different premises").
+
+- By eye, the content is usually right and drawn from the evidence: "Both are horror movies from the same era that feature a serial killer targeting stranded tourists in a remote location" (Wolf Creek, Dangerous Animals); "Both films are erotic dramas that explore power dynamics in a romantic relationship" (Fifty Shades Freed, 9½ Weeks). The label restating is filler on top.
+- Faithful to wrong evidence: "Hollywood-style action cinema" for Iru Mugan (Tamil) and War 2 (Hindi) copies premise v3's styles. The reason cannot be better than its evidence.
+- "Same era" for 2016 and 2025: the era block ranks in the top 2 for half of all candidate pairs, 58% of them more than 5 years apart (`moviegraph evidence` output, by script).
+
+**Decision:** reason v3 drops the "Strongest signals" line from the evidence (the top blocks still choose which premise and style lines appear) and the instruction that named it; the "same era" label needs the films within 5 years. Benchmark v3 on the same 100 pairs next (pending the user's approval).
 
 ## 2026-12-24: cluster_name v4 full run and name-fit judge (production queue)
 

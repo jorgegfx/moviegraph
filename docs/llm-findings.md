@@ -345,6 +345,127 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 
 - **Calibration update (2026-12-24, eval-runs E27):** the user accepted all 60 sampled v4 names, including all 28 the judge rejected: judge precision 1.0, agreement 0.53, calibrated fit 1.0 (95% low 0.907). By the user's standard the judge, not the namer, is what falls short; the labels are one blanket verdict, not per-row judgements.
 
+### F21. Reason v2: grounded and fast, but 86 of 100 sentences restate the evidence's signal labels
+
+- **Status:** provisional. One run, 100 random pairs, llama3.1 (benchmarks.md, "reason v2"), 2026-12-24.
+- **Question:** given rendered evidence (titles, the two strongest block kinds as labels, their premise or style lines, shared genres, themes and people), does the model write a short sentence that cites only the evidence?
+- **Evidence:** 100 valid; 13,334 per hour; mean 20 words, 2 over 25; 0 sentences with a capitalised name absent from the evidence; 86 restate a signal label ("share similar style and premise").
+- **Reading:** a label line in the input is copied into the output, as in cluster_name v2–v3 (F18, F19), where listed categories were echoed. The content beyond the labels is mostly concrete and from the evidence; wrong evidence (premise v3 calling Tamil and Hindi action films "Hollywood-style") is reproduced faithfully.
+- **Threats:** one sampling; the name check is a proxy, no faithfulness judge yet; the prompt's example describes Heat, a spot-check title (T9); llama3.1 only.
+- **Next:** reason v3 without the label line.
+
+### F22. Reason v3: without the label line, restating drops from 86 to 4; one invented fact, and lists of shared genres and themes
+
+- **Status:** provisional. One run, the same 100 pairs as F21 (benchmarks.md, "reason v3"), 2026-12-24.
+- **Question:** is the "Strongest signals" line in the evidence the cause of F21's label restating?
+- **Evidence:** `signal_parrot` 86 → 4; over 25 words 2 → 7; `unlisted_names` 0 → 1, a real invention ("during the American Civil War era" for The Klansman, set in the 1970s), on a pair whose only evidence is two premises; 28 sentences list the shared genres and themes.
+- **Reading:** supports F21: the label line was copied. With it gone, the model fills the sentence from the shared-field lists instead, and with thin evidence it can blend the two premises into one claim. Thin-evidence pairs (no shared genre, theme or person: 4.6% of the top-5 pairs) are the place to look for unsupported claims.
+- **Threats:** as F21; the list count is a script, not repo code; no judge yet.
+- **Next:** the faithfulness judge on these 100 sentences.
+
+### F23. Reason faithfulness, first judge reading: 91 of 100 v3 sentences supported; the main failure gives one film's kind to both
+
+- **Status:** provisional. One judge run on one reason run (benchmarks.md, "judge_reason v1"), 2026-12-24; judge not yet calibrated.
+- **Question:** how far is reason v3 from the spec's 95% fully supported, and what fails?
+- **Evidence:** 91 supported. Of the 9 rejections, 5 read as right to Claude, all "Both are <kind>" where only one premise has that kind (plus The Klansman, F22); 4 are borderline. The judge usually names the whole sentence as the claim, and once listed two supported claims.
+- **Reading:** the writer merges the two premises' kinds into a shared one. That is the failure to target, not invented people or places (`unlisted_names` found one in 100). Whether 91% is the true rate depends on the judge's false accepts and false rejects, which only human labels can show.
+- **Threats:** one sampling of writer and judge; Claude's reading of the rejections is not a calibration; 100 items (a 95% interval for 91/100 is about 84–95%).
+- **Next:** the 200 human labels; reason v4 against the "Both are <kind>" pattern.
+
+### F24. Reason v4: shorter and none over 25 words; the judged gain (91 → 93) is smaller than the judge's own errors
+
+- **Status:** provisional. One run of writer and judge on the same 100 pairs (benchmarks.md, "reason v4"), 2026-12-24.
+- **Question:** does a "both only for what both lines state" rule reduce the one-film-kind-given-to-both failure (F23)?
+- **Evidence:** judged supported 91 → 93; pair by pair, 6 fixed, 4 newly rejected, 3 rejected in both. Mean words 19.9 → 17.3, over 25 words 7 → 0. Three clear judge errors in the one run: two fully supported sentences rejected (The Fog / The Ward, Daddy Day Care / Are We Done Yet?) and one with the F23 failure accepted (Humint, rejected in the v3 run for the same claim).
+- **Reading:** as with cluster names (E26), the judge is now the limiting measure. A writer change of a few points cannot be told apart from judge noise on 100 items. The rule did not over-prime (unlike cluster_name v3, F19): no rise in kinds or tones claimed for both.
+- **Threats:** one sampling each; Claude's reading of judge errors is not a calibration.
+- **Next:** human labels, which also allow a better judge prompt to be tested against them.
+- **Update (2026-12-24, second sample):** 100 new pairs (seed 1): 92 supported, so 185 of 200 v4 sentences (0.925). The 200 are the human-label file `pipeline/evals/datasets/reason_labels.csv`.
+
+### F25. Reason labels (AI-assisted, unreviewed): 69% of v4 sentences fully supported; the judge agrees on 73% and catches 12 of 63 failures
+
+- **Status:** provisional. Labels on the 200 v4 sentences of `reason_labels.csv`, made by an AI assistant at the user's request and not yet reviewed by the user (`pipeline/evals/datasets/movie_similarity_validated.csv`, 2026-12-24). Scored with `uv run moviegraph reason-labels --labels evals/datasets/movie_similarity_validated.csv` (`evals/metrics/reason_labels.py`).
+- **Question:** how faithful are reason v4's sentences under a strict reading of "may cite only that evidence", and how well does `judge_reason` v1 agree?
+- **Evidence:**
+
+    | Measure | Value |
+    | --- | --- |
+    | Labelled supported | **137 / 200 (0.685)**, 95% interval 0.618–0.745 |
+    | Judge supported | 185 / 200 (0.925) |
+    | Agreement | **0.73** (spec: judge agrees with human labels >= 90%) |
+    | False accepts (judge yes, label no) | 51 |
+    | False rejects (judge no, label yes) | 3 (The Fog / The Ward, Daddy Day Care / Are We Done Yet?, Humint / Project Y; the first two Claude also read as judge errors, F24) |
+    | Judge recall for "unsupported" | 12 / 63 (0.19) |
+
+  - The labeller's rule: "yes" only if the evidence backs every claim for both films. Their notes name one film's tone word given to both as the most common failure ("'intense' is only in A; B is tense, ruthless, grim"), then one film's genre or kind given to both (The Burial / Arbitrage: "legal thrillers"), then one film's plot detail (Hereafter / What Dreams May Come: "interconnected lives").
+  - 19 rows are marked "Borderline" (10 no, 9 yes), mostly near-synonyms ("spooky" and "ominous"); all 10 borderline "no" rows are among the judge's false accepts.
+  - 14 rows are marked "Evidence issue": errors in the evidence, from the labeller's own film knowledge, not checked against Wikidata. Wrong v3 styles (8½, Nine, Only You and A Bigger Splash as Italian neorealism; Paths of Glory as French New Wave); years (Dangerous Animals given as 2005, Sky Force as 2024); format (The Flintstones, 1994, as animated; Flushed Away as stop-motion). 7 "yes" sentences repeat one of these.
+- **Reading:**
+  - Under this strict reading the writer is far from 95%: about 0.69.
+  - The judge is far too lenient. It accepts tone words that only one film has, so its 0.925 overstates faithfulness by about 24 points. Judge v1 fails the spec's agreement check (0.73 < 0.90).
+  - The main writer failure is mechanical: each premise line carries its own tone words. The evidence could give only the tone words both films share.
+- **Threats:**
+  - The labeller is an AI assistant, not a person. The spec asks for human labels, so these count as human labels only once the user reviews them, starting with the 19 borderline rows.
+  - The strict rule decides the result: the 19 borderline rows alone move the labelled share by up to 5 points.
+  - The evidence-issue list is from memory and may be incomplete or wrong (the years are catalog data to check).
+- **Next:** the user reviews the labels. Then:
+  - judge v2, scored against the reviewed labels;
+  - reason v5 with tone limited to shared words (an evidence change);
+  - checking the flagged years in the catalog.
+
+### F26. Judge v2 (claim by claim) is no better than v1 (agreement 0.705); a word-level tone check without an LLM agrees with the labels on 0.855
+
+- **Status:** provisional. Judge v2 run once on the 200 labelled v4 sentences (benchmarks.md, "judge_reason v2"), 2026-12-24; labels AI-assisted and unreviewed (F25).
+- **Question:** can the judge prompt be fixed to catch one film's word given to both?
+- **Evidence:**
+  - Agreement: v1 0.730, v2 0.705.
+  - v2 returns an empty claims list on clear failures.
+  - The tone check (`llm_outputs.one_film_tone_words`, `reason-labels --check tone`) agrees on 0.855, with 15 false accepts and 14 false rejects. About 6 of the false rejects look like label errors, and 8 are the labeller's borderline near-synonym calls.
+- **Reading:**
+  - qwen3:8b without thinking cannot attribute words to films. Rules in the prompt do not change that, as with cluster names (F18, F19), where rule lines did not do what they said.
+  - The dominant failure is structural: per-film tone lists. A deterministic check finds it better than the LLM.
+  - Fixing it at the source means the evidence gives only the tone words both films share. That should remove most failures, and leave the judge the harder kind and plot claims.
+- **Threats:** unreviewed AI labels; one judge sampling; the tone check only knows single-word tones in the "Tone:" slot.
+- **Next:** reason v5 (shared tone only); then judge choices (`qwen3:8b` with thinking, or a rule check as part of the gate, which is a spec change).
+- **Correction (2026-12-24, later):** the tone check (`one_film_tone_words`) compared raw strings. So "light-hearted" against "lighthearted" counted as a one-film word, and multi-word tones ("slightly bittersweet", "lighthearted humorous" with a missing comma) were skipped. Fixed to compare normalized single words. Recomputed with `moviegraph bench-report` and `reason-labels --check tone`: one_film_tone on the v4 runs 61 (25 + 36), on v5 5 (0 + 5); tone-check agreement with the labels 0.855 → **0.865** (false accepts 15, false rejects 12). Earlier numbers in this finding and in F27 are superseded.
+
+### F27. Reason v5: showing only shared tone words cuts one-film tone claims from 63 to 5 in 200, without invented tones
+
+- **Status:** provisional. One run on the same 200 pairs as v4 (benchmarks.md, "reason v5"), 2026-12-24.
+- **Question:** is F26's main failure removed by changing the evidence instead of the prompt or the judge?
+- **Evidence:**
+  - `one_film_tone` 63 → 5, of which 3 are false hits of the check.
+  - Tone words in neither film's list: 2 → 1.
+  - Judge v1 supported 0.925 → 0.955.
+- **Reading:** the evidence was the cause. Taking a per-film list out of the writer's view does what prompt rules did not (F24, F26). The remaining failures are the ones F25's labels named second and third: one film's genre or kind, or plot detail, given to both. These are not structured fields, so a rule check cannot catch them.
+- **Threats:**
+  - One sampling.
+  - v5 is unlabelled, and the judge's share inherits its leniency.
+  - The tone check is a single-word heuristic.
+- **Next:** a better judge for the kind and plot claims, measured against the v4 labels; then the full run.
+
+### F28. With qwen3's reasoning on, the judge agrees with the labels on 0.890 and catches 56 of 58 failures; it is 15 times slower
+
+- **Status:** provisional. One run on the 200 labelled v4 sentences (benchmarks.md, "judge with reasoning"), 2026-12-24; labels AI-assisted and unreviewed (F25).
+- **Question:** is F26's failure (the judge cannot tell which film a word belongs to) a matter of the prompt or of reasoning?
+- **Evidence:**
+  - Agreement 0.730 → 0.890 (on 191; 9 ran out of tokens); false accepts 51 → 2; false rejects 3 → 19.
+  - The same v1 prompt text, so the gain is the reasoning (F1: qwen3 reasons unless told not to).
+  - 1,070 items per hour against about 16,000, with about 700 output tokens per item.
+  - After Claude's review changed 8 labels (journal 2026-12-24), agreement is 0.906 (false accepts 4, false rejects 14). The labels are still AI-made.
+- **Reading:**
+  - Reasoning, not wording, is what the judge needed.
+  - It is now stricter than the labels: some of its false rejects are the labeller's borderline calls, and some look like real unsupported claims the labels missed. 0.890 sits just under the spec's 0.90, with label noise of the same size.
+  - The cost rules out judging every reason (about 38 h for 40,303). A random sample with an interval would fit in an hour.
+- **Threats:**
+  - The labels are unreviewed.
+  - One run; 9 unanswered items, excluded.
+  - The judge and the writer are different models, but the labels come from a third AI.
+- **Next (user decisions):**
+  - the user reviews the labels, the borderline rows first;
+  - whether the gate judges a random sample of the production reasons (a spec change: the spec says each reason);
+  - a token budget large enough that no item goes unanswered.
+
 ## Threats to validity
 
 - **T1. Small samples:** 100 items per run. A count of 19 in 100 has a 95% interval of about 12–28.
@@ -435,6 +556,24 @@ The examples in v1 name Groundhog Day's premise and Arrival's kind, two of the s
 | --- | --- | --- |
 | v1 | `9c89c548c299c33f` | A group of films was named "{{ name }}" ({{ description }}). / The group's most popular films: {{ titles }} / Does the name fit most of these films? Answer with JSON only: / {"fits": true or false, "reason": "one short sentence"} |
 
+**reason** (added 2026-12-24, step 5). Header: `model: reasons_model` (not chosen yet), temperature 0.2, `max_tokens` 60; text output. The evidence is built by `similarity/evidence.py` and rendered as plain lines: both titles and years, "Strongest signals" (the two strongest block kinds, as labels), the two premise lines or styles behind a premise or style block, then shared genres, shared themes and shared people with their role ("none" when empty).
+
+| Version | Fingerprint | Text |
+| --- | --- | --- |
+| v1 | (never run) | Scaffold. Inputs `title_a`, `title_b`, `top_blocks`, `shared_themes`, `shared_people`. You explain why two films are similar, using ONLY the facts below. / Film A: {{ title_a }} / Film B: {{ title_b }} / Strongest shared signals: {{ top_blocks }} / Shared themes: {{ shared_themes }} / Shared people: {{ shared_people }} / Write one sentence of at most 25 words. Do not mention anything not listed above. |
+| v2 | `b2458fc5d89d8aa5` | Inputs `evidence` (the rendered lines). You explain why two films are similar, using ONLY the facts below. / {{ evidence }} / Write one sentence of at most 25 words about what the two films share, for example "Both are patient heist dramas built on a cat-and-mouse game between a cop and a thief." / Use only facts listed above. Do not add plot details, people, places, awards or praise that are not listed. Do not repeat the words "strongest signals". / Answer with the sentence only. The example is the spec's and describes Heat, a spot-check title (threat T9). The evidence had a line "Strongest signals: <label>; <label>". Benchmarked (F21). |
+| v5 | `e4dad275b93e006c` | Text as v4. The evidence changed: premise lines lose their "Tone:" part, and a line "Shared tone: <words both premise lines have>" (or "none") comes before the shared genres (`evidence.split_tone`). Benchmarked (F27). |
+| v4 | `42096af50268e874` | As v3, plus a line after "Use only facts…": Say "both" only about what both films' lines state; a kind or tone that only one film's premise has is not shared. Benchmarked (F24). |
+| v3 | `d9223860ea76f6ee` | As v2 without "Do not repeat the words \"strongest signals\"." The evidence no longer has the "Strongest signals" line (`evidence.render`); the top blocks still choose which premise and style lines appear. |
+
+**judge_reason** (added 2026-12-24, step 5; v1 is the scaffold prompt, unchanged). `model: judge_model` (qwen3:8b, `think: false`), temperature 0.0; inputs `evidence` (the text the writer saw, `evidence.render`), `sentence`; JSON output (`supported`, `unsupported_claims`).
+
+| Version | Fingerprint | Text |
+| --- | --- | --- |
+| v1 | `b115cd46f4f7b79c` | `max_tokens` 120. You check whether a sentence is fully supported by the evidence. / Evidence: / {{ evidence }} / Sentence: / {{ sentence }} / A claim is supported only if the evidence states it. General words like "both" or "similar" are fine. / List every claim that is not supported. / Answer with JSON only: {"supported": true or false, "unsupported_claims": ["..."]} |
+| v3 | `ed877fab034006da` | v1's text, `max_tokens` 4096 (reasoning used the whole 2048 on 9 of 200 items, F28). Runs with `think: true` from `models.yaml` `llm.prompt_options` (spec Decisions 2026-12-24). The working judge. |
+| v2 | `a0f3e93f53f9ae42` | `max_tokens` 200. You check whether a sentence about two films is fully supported by the evidence. / Evidence / Sentence as v1. / Split the sentence into its separate claims and check each one against the evidence: / - A claim that both films share something holds only if the evidence gives it for both films. A genre, kind, tone word, style or plot detail that the evidence gives for only one film is not shared. / - Shared genres, shared themes and shared people hold for both films. / - The same word or a plain rewording of it is fine; a different description is not. / - General words like "both" or "similar" are fine. / List every claim that is not supported. / Answer with JSON only (as v1). Not adopted (F26). |
+
 ## Appendix B: evidence index
 
 Benchmark run files in `data/llm/benchmarks/` (local only):
@@ -466,5 +605,20 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `cluster_name-llama3.1_latest-20261223-093715.jsonl` | cluster_name v2 | llama3.1 | F18 |
 | `cluster_name-llama3.1_latest-20261223-104805.jsonl` | cluster_name v3 | llama3.1 | F19 |
 | `cluster_name-llama3.1_latest-20261224-074111.jsonl` | cluster_name v4 | llama3.1 | F20 |
+| `reason-llama3.1_latest-20261224-111953.jsonl` | reason v2 | llama3.1 | F21 |
+| `reason-llama3.1_latest-20261224-112302.jsonl` | reason v3 | llama3.1 | F22 |
+| `judge_reason-qwen3_8b-20261224-115012.jsonl` | judge_reason v1 on reason v3 | qwen3 | F23 |
+| `reason-llama3.1_latest-20261224-115604.jsonl` | reason v4 | llama3.1 | F24 |
+| `judge_reason-qwen3_8b-20261224-115627.jsonl` | judge_reason v1 on reason v4 | qwen3 | F24 |
+| `reason-llama3.1_latest-20261224-115848.jsonl` | reason v4, seed 1 | llama3.1 | F24; `reason_labels.csv` |
+| `judge_reason-qwen3_8b-20261224-115912.jsonl` | judge_reason v1 on reason v4, seed 1 | qwen3 | F24 |
+| `judge_reason-qwen3_8b-20261224-120906.jsonl` | judge_reason v2 on reason v4, seed 0 | qwen3 | F26 |
+| `judge_reason-qwen3_8b-20261224-120929.jsonl` | judge_reason v2 on reason v4, seed 1 | qwen3 | F26 |
+| `reason-llama3.1_latest-20261224-121507.jsonl` | reason v5, seed 0 | llama3.1 | F27 |
+| `reason-llama3.1_latest-20261224-121559.jsonl` | reason v5, seed 1 | llama3.1 | F27 |
+| `judge_reason-qwen3_8b-20261224-121531.jsonl` | judge_reason v1 on reason v5, seed 0 | qwen3 | F27 |
+| `judge_reason-qwen3_8b-20261224-121624.jsonl` | judge_reason v1 on reason v5, seed 1 | qwen3 | F27 |
+| `judge_reason-qwen3_8b-think-20261224-123650.jsonl` | judge_reason v1, reasoning on, on reason v4 seed 0 | qwen3 (`think: true`) | F28 |
+| `judge_reason-qwen3_8b-think-20261224-130343.jsonl` | judge_reason v1, reasoning on, on reason v4 seed 1 | qwen3 (`think: true`) | F28 |
 
 Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; `data/llm/premise.parquet` (F13, Q8), from queue fingerprint `f66a066dd094dccf`, log `data/logs/llm-premise-20261221-142530.log`, kept as `data/llm/premise-v2.parquet`; premise v3 (F14, E12) from queue fingerprint `d0c713d20f86c1df`, log `data/logs/llm-premise-20261221-173446.log`, kept as `data/llm/premise-v3.parquet`; premise v5 (F16, E15) in `data/llm/premise.parquet`, from queue fingerprint `1e96d81130e2e027`, log `data/logs/llm-premise-20261222-081844.log`, kept as `data/llm/premise-v5.parquet`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md); F11 rests on eval-runs E5, E8 and E9.

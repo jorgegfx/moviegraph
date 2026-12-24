@@ -38,19 +38,28 @@ def llm_job(job: str, hours: float = 1.5, model: Model = None) -> None:
 @app.command()
 def benchmark(prompt: str = "themes", n: int = 100, model: Model = None,
               spotcheck: Annotated[bool, typer.Option(help="Use the 50 spot-check films instead of a random sample.")] = False,
+              source: Annotated[str | None, typer.Option(
+                  help="Build the items from this file (judge_reason: a saved reason benchmark).")] = None,
+              seed: Annotated[int, typer.Option(help="Random sample seed.")] = 0,
+              think: Annotated[bool | None, typer.Option(
+                  "--think/--no-think", help="Override the tag's think option (qwen3 reasoning).")] = None,
+              max_tokens: Annotated[int | None, typer.Option(help="Override the prompt's max_tokens.")] = None,
               ) -> None:
     """Time N calls of one prompt on a random sample; saves outputs to data/llm/benchmarks/ for review."""
     from .llm import runner
     from .logs import setup
 
     setup(f"benchmark-{prompt}")
-    runner.benchmark(prompt, n, model, spotcheck=spotcheck)
+    runner.benchmark(prompt, n, model, seed=seed, spotcheck=spotcheck, source=source, think=think,
+                     max_tokens=max_tokens)
 
 
 @app.command("bench-report")
 def bench_report(files: Annotated[list[Path] | None, typer.Argument(
         help="Benchmark files (default: every file in data/llm/benchmarks/, oldest first).")] = None) -> None:
     """Recompute the automatic measures of saved benchmark runs (evals/metrics/llm_outputs.py) as Markdown tables."""
+    import json
+
     import polars as pl
 
     from evals.metrics import llm_outputs as m
@@ -61,6 +70,7 @@ def bench_report(files: Annotated[list[Path] | None, typer.Argument(
     paths = files or sorted(BENCHMARKS.glob("*.jsonl"), key=lambda p: p.stem.rsplit("-", 2)[-2:])
     sources: dict[str, str] = {}
     comedies: set[str] | None = None  # catalog films with comedy among their top-level genres (Wikidata)
+    tones: dict[str, tuple[list[str], list[str]]] | None = None  # pair -> both films' tone lists (reason)
     tables: dict[str, list[dict]] = {}
     for path in paths:
         summary, rows = m.load_run(path)
@@ -80,6 +90,16 @@ def bench_report(files: Annotated[list[Path] | None, typer.Argument(
             measures = m.premise_measures(rows, comedies)
         elif summary["prompt"] == "cluster_name" and any(r.get("inputs") for r in rows):
             measures = {"valid": sum(bool(r.get("ok")) for r in rows), **m.cluster_name_measures(m.cluster_name_rows(rows))}
+        elif summary["prompt"] == "reason" and any(r.get("inputs") for r in rows):
+            if tones is None:
+                from .llm.jobs.reasons import pairs
+
+                tones = {f"{p['source']}|{p['target']}": (t["film_a"], t["film_b"])
+                         for p in pairs(pl.read_parquet(CATALOG / "films.parquet"))
+                         if (t := json.loads(p["evidence"]).get("tones"))}
+            measures = m.reason_measures(rows, tones)
+        elif summary["prompt"] == "judge_reason":
+            measures = m.judge_reason_measures(rows)
         else:
             measures = {"items": len(rows), "valid": sum(bool(r.get("ok")) for r in rows)}
         tables.setdefault(summary["prompt"], []).append(
@@ -207,6 +227,68 @@ def cluster_sweep(variant: Variant = None) -> None:
     umap_hdbscan.sweep(variant)
 
 
+@app.command()
+def evidence(variant: Variant = None) -> None:
+    """Reason evidence (top 5) and short reason labels (all 50) per similar pair ->
+    data/similars/<variant>-evidence.parquet (settings: weights.yaml reasons)."""
+    from .similarity import evidence as ev
+
+    _logged("evidence")
+    df = ev.run(variant)
+    typer.echo(f"{df.height} pairs, {df['evidence'].is_not_null().sum()} with evidence")
+
+
+@app.command("cluster-table")
+def cluster_table(variant: Variant = None) -> None:
+    """The published clusters table (contracts/schema.sql) from clusters + names, checked to match ->
+    data/clusters/<variant>/clusters_table.parquet."""
+    from .clustering import naming
+
+    _logged("cluster-table")
+    df = naming.run(variant)
+    broad = int(df["parent_id"].is_null().sum())
+    typer.echo(f"{df.height} clusters ({broad} broad, {df.height - broad} sub), "
+               f"{df['name'].n_unique()} distinct names")
+
+
+REASON_LABEL_RUNS = ["reason-llama3.1_latest-20261224-115604.jsonl", "reason-llama3.1_latest-20261224-115848.jsonl"]
+REASON_JUDGE_RUNS = ["judge_reason-qwen3_8b-20261224-115627.jsonl", "judge_reason-qwen3_8b-20261224-115912.jsonl"]
+
+
+@app.command("reason-labels")
+def reason_labels(write: Annotated[bool, typer.Option(help="Write the label CSV (refuses if it has labels).")] = False,
+                  judge: Annotated[list[Path] | None, typer.Option(
+                      help="Judge run files to score (default: the two judge runs on reason v4).")] = None,
+                  labels: Annotated[Path | None, typer.Option(
+                      help="A labelled copy of the file to score (default: evals/datasets/reason_labels.csv).")] = None,
+                  check: Annotated[str | None, typer.Option(
+                      help="Score a rule-based check instead of the judge alone: tone, or judge+tone.")] = None,
+                  ) -> None:
+    """Calibrate the reason judge with human labels (evals/datasets/reason_labels.csv): --write makes the 200-row
+    file from the two reason v4 benchmark runs; without it, scores the labels against judge runs."""
+    import json
+
+    import polars as pl
+
+    from evals.metrics import reason_labels as rl
+
+    from .llm.runner import BENCHMARKS
+
+    if write:
+        if rl.LABELS.exists() and rl.LABELS.stat().st_size and pl.read_csv(rl.LABELS, infer_schema=False)["supported"].fill_null("") \
+                .str.strip_chars().ne("").any():
+            raise typer.BadParameter(f"{rl.LABELS} already has labels; move it away first")
+        df = rl.write_sample([BENCHMARKS / f for f in REASON_LABEL_RUNS])
+        typer.echo(f"wrote {df.height} sentences to {rl.LABELS}")
+    else:
+        runs = judge or [BENCHMARKS / f for f in REASON_JUDGE_RUNS]
+        lab = pl.read_csv(labels or rl.LABELS, infer_schema=False)
+        verdicts = rl.judge_verdicts(runs)
+        if check:
+            verdicts = rl.check_verdicts(lab, check, verdicts)
+        typer.echo(json.dumps(rl.score(lab, verdicts), indent=2))
+
+
 @app.command("name-labels")
 def name_labels(variant: Variant = None,
                 write: Annotated[bool, typer.Option(help="Write the blind sample CSV (overwrites labels!).")] = False,
@@ -233,7 +315,22 @@ def name_labels(variant: Variant = None,
         typer.echo(json.dumps(nl.score(pl.read_csv(nl.LABELS, infer_schema=False), fit), indent=2))
 
 
-for name in ["graph", "publish"]:
+@app.command()
+def graph(variant: Variant = None) -> None:
+    """Graph edges, bridge films, map.json and the 2-hop files -> data/graph/<variant>/ (settings: weights.yaml
+    graph; needs `moviegraph clusters` and `cluster-table`)."""
+    from .graph import bridges, edges, export
+
+    _logged("graph")
+    e = edges.run(variant)
+    b = bridges.run(variant)
+    x = export.run(variant)
+    typer.echo(f"{e.height} edges ({int(e['cross_cluster'].sum())} cross-cluster, {int(e['mutual'].sum())} mutual); "
+               f"{int(b['bridge'].sum())} bridge films; map {x['map_nodes']} films / {x['map_edges']} edges; "
+               f"{x['files']} 2-hop files (median {x['hood_median']}, max {x['hood_max']} films)")
+
+
+for name in ["publish"]:
     def _cmd(name: str = name) -> None:
         raise NotImplementedError(f"'{name}' is not implemented yet; see docs/spec.md milestones")
     app.command(name=name)(_cmd)

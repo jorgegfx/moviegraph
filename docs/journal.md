@@ -5,7 +5,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 ## Status
 
 **Current:** Step 3 done (2026-12-22): B9 (`llm_embedding_style_blend`) is `active_variant` and the spec's step 3 winner. Co-rating 3.973 (E17); test recall@20 0.554 against 0.330 for the hand-built A (E20). Comedy is the known weak spot (E19).
-**Next:** step 4's cluster checks all pass (name fit gated on the human-calibrated value since 2026-12-24: 0.907, E27); then the `clusters` table export, then the graph. Open: co-rating gate on the year-matched score; the browser re-rank gap and one slider per premise/style pair.
+**Next:** step 4 is done (2026-12-24): every cluster check passes (name fit gated on the human-calibrated value: 0.907, E27), the `clusters` table and the graph are built. Step 5 is in progress: reason v3 is the working prompt (F22: label restating 86 → 4; one invented claim); v4 is the proposed working prompt (F24: judged 0.93, within the judge's noise); AI-assisted labels on the 200 rows give 0.685 supported, and the judge agrees on only 0.73 (F25); judge v2 no better (0.705), a rule-based tone check agrees on 0.855 (F26); reason v5 shows only shared tone words: one-film tone claims 63 → 5 in 200 (F27); the reason judge runs with reasoning on, gated on a 1,000 sample (spec 2026-12-24); next the full reason v5 run and the judge in the user's terminal, and the user's review of the labels. Open: co-rating gate on the year-matched score; the browser re-rank gap and one slider per premise/style pair.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
@@ -13,9 +13,9 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
 | 3. LLM embeddings | 3 | Done (2026-12-22) | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
-| 4. Groups | 4 | In progress | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27); next the `clusters` table export, then the graph |
-| 5. Reasons and eval gate | 5 | Not started | 200 human labels needed; build the labeling tool early |
-| 6. Search, graph, publish (Python) | 6, back half of 7 | Not started | Offline search eval; first gated run in Neon and R2 |
+| 4. Groups | 4 | Done (2026-12-24) | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27); `clusters` table export built |
+| 5. Reasons and eval gate | 5 | In progress | Evidence, short labels and the reason job built (2026-12-24); blocks ranked by standardized similarity (spec 2026-12-24); reason v2 and v3 benchmarked (F21, F22); reason judge built; v3 0.91, v4 0.93, within judge noise (F23, F24); 200 human labels needed; build the labeling tool early |
+| 6. Search, graph, publish (Python) | 6, back half of 7 | In progress | Graph built early (2026-12-24): edges, bridges, `map.json`, 2-hop files, with contracts. Still to do: the offline search eval; the first gated run in Neon and R2 |
 | 7. Web, write-up | 7 | Not started | Includes the Python vs transformers.js embedding parity test |
 
 ### Step 0 checklist
@@ -80,6 +80,159 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Spot-check of the winner reviewed by eye: about 38 of 47 (user, E21)
 
 ## Log
+
+### 2026-12-24 (Claude's review of the AI-assisted reason labels)
+
+- At the user's request, Claude reviewed the 200 rows of `movie_similarity_validated.csv`. It read all 47 rows where the labels disagree with the judge (reasoning on) or the tone check, or where the labeller wrote "Borderline", against their evidence.
+- The rule used: "both X" needs X on both films' lines or in a shared field. Spelling variants count as the same word. A word in the other film's premise kind or style counts.
+- Changes (applied with the user's approval; each row's note records the old value and why):
+  - to `no`: rows 27, 34, 49, 75, 115, 123 and 172, where one film's word or claim is given to both;
+  - to `yes`: row 112, a paraphrase of the shared themes revenge and justice.
+- After the changes (131 yes, 69 no): labelled supported 0.685 → 0.655; reasoning judge agreement 0.890 → **0.906** (false accepts 4, false rejects 14; 191 judged); tone check 0.865 → 0.885. The spec's agreement check (≥ 0.90) would pass on these labels, once they count as human labels.
+- Threat: this is a second AI's review, so it is not the human review the spec requires.
+- Bug found and fixed: the tone check compared raw strings (llm-findings F26 correction). Test added; 92 tests pass.
+
+### 2026-12-24 (faithfulness gate on a 1,000 sample; reasoning on for the reason judge)
+
+- The user approved both decisions.
+- **Spec** (edited with approval; read-only flag set back):
+  - The faithfulness check judges a random 1,000 of the production reasons, gated on the 95% lower bound (Wilson).
+  - The judge runs with reasoning on (Decisions 2026-12-24; eval table row).
+- **Config:**
+  - `models.yaml` `llm.prompt_options: judge_reason: {think: true}`, applied after `tag_options`. Other qwen3 prompts keep `think: false`.
+  - The option is part of that prompt's queue fingerprint; prompts without one keep theirs.
+  - `weights.yaml` v19: `reasons.judge_sample: 1000`, `judge_seed: 0`.
+- **Code:**
+  - `judge_reason` v3 (`ed877fab034006da`): v1's text, `max_tokens` 4096 (9 of 200 ran out at 2048).
+  - `models.yaml` `reasons_model: llama3.1:latest` (was the placeholder; every reason benchmark used it).
+  - `judge_reasons.build_items` samples the 1,000.
+  - `judge_reasons.faithfulness()` gives the gate's `reason_faithfulness`, which `evals/run.py` reports.
+  - `benchmark --think` now overrides the per-prompt option.
+  - Test added; 91 tests, ruff, prompts pass.
+- **Order now** (the full runs go in the user's terminal):
+  1. The full reason v5 run (`make reasons HOURS=3`, about 3 h).
+  2. The judge on its sample (`uv run moviegraph llm-job judge_reason --hours 1.5`, about 1 h).
+  3. `moviegraph evals`.
+- `judge_human_agreement` is not wired yet. It needs the user's review of the labels, then a judge v3 run on the 200 labelled sentences.
+
+### 2026-12-24 (judge with reasoning on: agreement 0.890)
+
+- `moviegraph benchmark` gains `--think/--no-think` and `--max-tokens` (run-only overrides, recorded in the summary and the file name). 90 tests, ruff pass.
+- Judge v1 with qwen3 reasoning on the 200 labelled v4 sentences (benchmarks.md, llm-findings F28):
+  - agreement **0.890** (no reasoning: 0.730); false accepts 2, false rejects 19; catches 56 of 58 failures;
+  - 9 of 200 used the whole 2048-token budget and gave no answer;
+  - about 1,070 an hour (all 40,303 reasons: about 38 h).
+- Decisions for the user:
+  - review the labels (borderline rows first; the judge is now stricter than the labels);
+  - gate faithfulness on a judged random sample, not every reason (spec change);
+  - adopt the reasoning judge, which means a way to turn on `think` for `judge_reason` only (config change);
+  - then the full reason v5 run (about 3 h, user's terminal).
+
+### 2026-12-24 (reason v5: shared tone only; one-film tone claims 63 → 5)
+
+- **Evidence change:** the evidence (`similarity/evidence.py`) keeps each film's tone list in the JSON (`tones`) and shows only the words both films share ("Shared tone: …"). Premise lines lose their own "Tone:" part. Evidence rebuilt. Prompt `reason` v5 (`e4dad275b93e006c`, v4's text).
+- **Measure:** `one_film_tone` (`reason_measures`, from the evidence JSON) recomputed for every version: v2 11, v3 27, v4 63 in 200.
+- **Judge:** `judge_reason.md` restored to v1 (v2 not adopted; v2's text is in Appendix A).
+- **Runs:** reason v5 on the same 200 pairs plus judge v1 (benchmarks.md, llm-findings F27). One-film tone 63 → **5** (3 of them false hits of the check); invented tones 2 → 1; judge supported 0.925 → 0.955. 90 tests, ruff pass.
+- Waiting on the user:
+  - v5 as the working prompt;
+  - next, a better judge for the kind and plot claims (qwen3:8b with thinking, scored against the v4 labels);
+  - the full reason run (about 3 h, in the user's terminal).
+
+### 2026-12-24 (judge v2: a negative result; a rule-based tone check does better)
+
+- `judge_reason` v2 (`a0f3e93f53f9ae42`: claim by claim, one film's word is not shared) on the 200 labelled v4 sentences: agreement **0.705** (v1 0.73). Not adopted. Benchmarks.md, llm-findings F26, Appendix A (judge v1 and v2 text).
+- A word-level tone check needs no LLM (`llm_outputs.one_film_tone_words`, `moviegraph reason-labels --check tone|judge+tone`). It agrees with the labels on **0.855**; about 6 of its 14 false rejects look like label errors. Test added; 90 tests, ruff pass.
+- Waiting on the user:
+  - reason v5, where the evidence gives only shared tone words;
+  - then the judge: try qwen3:8b with thinking, or make rule checks part of the faithfulness gate (a spec change).
+  - The labels still need the user's review (F25).
+
+### 2026-12-24 (reason labels scored: AI-assisted labels, judge agreement 0.73)
+
+- The user supplied labels for the 200 rows, made by an AI assistant: `pipeline/evals/datasets/movie_similarity_validated.csv` (`yes`/`no` plus notes; other columns unchanged except CRLF line endings in `evidence`). The scorer now accepts `yes`/`no` and takes `--labels <file>`; 89 tests, ruff pass.
+- Scored (llm-findings F25):
+  - labelled supported 137/200 (0.685, 95% 0.62–0.75);
+  - judge 0.925; agreement **0.73** (spec ≥ 0.90); 51 false accepts and 3 false rejects; the judge catches 12 of 63 failures.
+  - Main failure: one film's tone word given to both.
+  - 14 rows are flagged for evidence errors: v3 styles, two years and two formats.
+- **Not yet human labels:** the spec asks for human labels, so these count once the user has reviewed them, starting with the 19 rows noted "Borderline".
+- Proposed next:
+  - judge v2, a claim-by-claim check, scored against these labels;
+  - reason v5 with only shared tone words in the evidence;
+  - checking the flagged years (Dangerous Animals, Sky Force) in the catalog.
+- Catalog check: `films.parquet` has Dangerous Animals (Q133885811) as 2005 and Sky Force (Q122909399) as 2024. A 2025-era QID with a 2005 year points at the ingest's choice of publication date (P577), not at the LLM. Not investigated further yet.
+
+### 2026-12-24 (reason label file written: 200 v4 sentences)
+
+- `moviegraph benchmark --seed` added. Reason v4 on 100 new pairs (seed 1, none shared with seed 0), then judged: 92 supported. Over all 200 v4 sentences, 185 (0.925). Benchmarks.md, F24 update.
+- `evals/metrics/reason_labels.py` and `moviegraph reason-labels`. `--write` made `pipeline/evals/datasets/reason_labels.csv`: 200 sentences, shuffled, each with its evidence and with no judge verdict. It is not stratified by the judge, so any judge version can be scored against it. Without `--write`, it scores the human faithfulness share (with a 95% interval), judge agreement (spec ≥ 90%), false accepts and false rejects. All 200 item ids match a judge verdict. Test added; 89 tests, ruff pass. README section in `evals/datasets/`.
+- **Git question for the user:** the spec keeps model outputs out of git (Data licensing), but `cluster_name_labels.csv`, already committed, holds LLM names. `reason_labels.csv` holds LLM sentences and premise lines. Not committed by Claude; the user decides.
+- Waiting on the user: fill `supported` (y/n) for the 200 rows.
+
+### 2026-12-24 (reason v4 benchmarked and judged)
+
+- Reason v4 (`42096af50268e874`: "both" only for what both films' lines state) on the same 100 pairs, then judged (benchmarks.md, llm-findings F24). Judged supported 91 → 93; mean words 17.3; none over 25 words (v3: 7).
+- The judge made 3 clear errors in that one run (two supported sentences rejected, one failure accepted that the v3 run had rejected). The gain is within judge noise: human labels come before any more prompt tuning.
+- Proposed (waiting on the user): v4 as the working prompt; 100 more v4 sentences on new pairs (seed 1) plus their judge run, so 200 v4 sentences make the label file.
+
+### 2026-12-24 (reason judge built; first faithfulness reading 0.91)
+
+- `llm/jobs/judge_reasons.py` (`judge_reason`): judges production reasons (`data/llm/reasons.parquet` → `reason_faithfulness.parquet`) or a saved reason benchmark (`benchmark --prompt judge_reason --source <file>`, new `--source` option). Measures `llm_outputs.judge_reason_measures` and a `bench-report` branch. Test added; 88 tests, ruff pass.
+- `judge_reason` v1 (qwen3:8b) on the 100 reason v3 sentences (benchmarks.md, llm-findings F23): **91 supported** (spec ≥ 95%); 22 s. Of the 9 rejections, 5 look right, mostly "Both are <kind>" where only one film's premise has that kind; 4 are borderline.
+- Proposed (waiting on the user): reason v4 against that pattern; the labelling file for the 200 human labels that calibrate the judge.
+
+### 2026-12-24 (reason v3 benchmarked)
+
+- Reason v3 on the same 100 pairs (benchmarks.md, llm-findings F22): signal-label restating 86 → 4; 17,098 per hour; over 25 words 2 → 7; one invented claim (The Klansman "during the American Civil War era", on a pair with no shared genre, theme or person); 28 sentences list the shared genres and themes.
+- Proposed (waiting on the user): keep v3 as the working prompt; build the faithfulness judge job (`judge_reason` v1 on `qwen3:8b`) and run it on these 100 sentences; then the labelling tool for the 200 human labels.
+
+### 2026-12-24 (reason v2 benchmarked; v3 written)
+
+- The user approved the spec decision and the benchmark. Spec edited with approval (Similars step 4; Decisions 2026-12-24: reason evidence ranks blocks by standardized similarity; read-only flag set back). `reasons.block_rank: standardized`; evidence rebuilt.
+- Reason v2 on 100 random pairs, llama3.1 (benchmarks.md, llm-findings F21): 100 valid, 13,334 per hour (the 40,303 items in about 3 h), mean 20 words, no names outside the evidence. **86 of 100 restate the signal labels** ("share similar style and premise").
+- Measures in repo code: `llm_outputs.reason_measures` (`signal_parrot`, `unlisted_names`, word counts), `moviegraph bench-report` branch.
+- Reason v3 (`d9223860ea76f6ee`): the evidence drops the "Strongest signals" line. Separately, "same era" now needs the films within 5 years: era ranks in the top 2 for half of all candidates, 58% of them more than 5 years apart. 87 tests, ruff, prompts pass.
+- Next: benchmark v3 on the same 100 pairs (needs the user's approval); then the reason judge job and the labelling tool.
+
+### 2026-12-24 (step 5 started: reason evidence, labels and the reason job)
+
+- **Evidence and labels built:** `similarity/evidence.py` and `moviegraph evidence` (also run by `make similars`) write `data/similars/<variant>-evidence.parquet`.
+  - Every one of the 500,000 candidate pairs gets its top 2 block kinds and up to 3 short `reason_labels`.
+  - The top 5 (50,000 pairs) also get the evidence JSON for `reason_evidence`: titles and years, the top blocks, the premise lines or styles behind them, and shared genres, themes and people with their role.
+- **Reason job built:** `llm/jobs/reasons.py` (`moviegraph llm-job reason`). A pair in both films' top 5 gets one sentence, so there are 40,303 items, not 50,000. The item id hashes the evidence. Prompt `reason` v2 takes the rendered evidence as its one input (llm-findings Appendix A; v1, the scaffold, was never run). Settings in `weights.yaml` `reasons` (v18). Tests added; 86 tests, ruff, `moviegraph prompts` pass.
+- **Finding:** the spec's rule for evidence blocks ("top two blocks by weighted contribution") is degenerate on B9.
+  - All 50,000 top-5 pairs get the movie document plus a premise block, because the document has 0.60 of the weight.
+  - So nearly every pair's labels are "similar story and themes, similar premise", and the evidence always shows the premises.
+  - Ranking blocks instead by how unusual their cosine is for the pair ((cos − mean) / sd over the candidate pairs) separates pairs. The first block is premise for 18,676 pairs, movie document 15,608, style 14,222, era 1,494.
+  - Both rules are in `reasons.block_rank`, which defaults to the spec's `weighted`. Switching is the user's call (a spec change).
+- **In the evidence of the top-5 pairs:** 72% share a theme, 81% a genre, 11% a person. 2,325 pairs (4.6%) share none of these, so their only evidence is the premise lines.
+- Waiting on the user:
+  - the block-ranking rule;
+  - approval of the first reason benchmark (`reasons_model` is not chosen yet).
+
+### 2026-12-24 (step 4 done; graph built)
+
+- **Step 4 is done:** milestone 4 is "done when the cluster checks pass", and every cluster check passes (DBCV 0.444, largest cluster 7.45%, calibrated name fit 0.907; run `20261224-093748-…`).
+- **Graph built** (spec "Graph view", step 6's graph part, done early): `graph/edges.py`, `bridges.py`, `export.py`, `moviegraph graph`; settings in `weights.yaml` `graph` (v17: the bridge thresholds). New contracts `contracts/json/map.schema.json` and `graph.schema.json` with samples, `web/lib/types.ts` (`GraphNode`, `GraphEdge`, `MapFile`, `NeighbourhoodFile`) and `lib/cdn.ts` (`getMap`, `getNeighbourhood`). Tests added; 83 tests, ruff pass. The samples, the real `map.json` and all 10,000 real 2-hop files validate against the schemas with Ajv's 2020-12 build. `npm run check:contracts` itself still fails on the known Ajv draft 2020-12 loader, and typecheck on the known `next` fetch option in `lib/cdn.ts`.
+- **B9 results:** 40,303 edges (9,697 mutual, 26% cross-cluster, one component); 417 bridge films; `map.json` 2,000 films and 2,159 edges (539 KB); 10,000 2-hop files, median 23 films, max 31 (79 MB).
+- **Choices made from measurements** (pipeline.md "Graph"):
+  - The 2-hop files follow each film's own top 5 (at most 31 films, the spec's "about 30"), not the undirected edges (median 64, max 546).
+  - Betweenness is exact (6.5 min): sampled sets were unstable (Jaccard 0.66 with the exact set at 500 sources, 0.84 at 2,000).
+  - Bridges need betweenness in the top 5%, because 41% of films reach 3+ clusters.
+- **Observations:**
+  - **Hubs:** some films sit in very many top-5 lists. The Boogeyman (2023) has degree 135 and The Perks of Being a Wallflower 110; betweenness correlates with degree at 0.65. This kNN "hubness" is a similarity-quality question, unmeasured so far.
+  - **Isolated map films:** 368 of the 2,000 map films (18%) have no edge on the map, because their top 5 are outside the 2,000. It is open for step 7 whether the map should add edges for them.
+  - **Clusters and neighbours disagree:** Heat (cluster 38, "Neo-Noir Crime Classics") has all five of its top 5 in other clusters.
+- `graph_edges` stays Parquet plus static JSON: the site reads the graph from the CDN, so no Postgres table was added to `contracts/schema.sql`.
+- Next: step 5, reasons and the eval gate (the `reason` prompt and job, the faithfulness judge, 200 human labels; build the labelling tool early).
+
+### 2026-12-24 (clusters table export built)
+
+- `clustering/naming.py` (was a stub) builds the published `clusters` table (contracts/schema.sql, no shape change) from `clusters.parquet` and `names.parquet`, checked to belong to the same clustering; `moviegraph cluster-table`, also run by `make names`; test added; 81 tests, ruff pass.
+- B9: `data/clusters/llm_embedding_style_blend/clusters_table.parquet`, 243 rows (66 broad, 177 sub), 10 keywords and 10 representatives each, 211 distinct names: 26 shared by an unsplit broad cluster and its identical sub-cluster, 4 names repeated across different clusters ("Social Justice Dramas" ×3, "Underdog Sports Dramas" ×3 including one parent and its sub, "Action Revenge Thrillers", "Bollywood Action Blockbusters").
+- Open for the site (step 7): whether to show the sub-cluster of an unsplit broad cluster, since it repeats the parent. Writing the table to Neon is `publish/to_postgres.py` (milestone 7).
+- Next: the graph (`graph/edges.py`, `bridges.py`, `export.py`).
 
 ### 2026-12-24 (cluster-name check passes: gated on the calibrated fit)
 

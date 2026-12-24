@@ -258,20 +258,22 @@ It then sorts, applies the same director cap (it drops the extra same-director c
 
 ## Step 4: Clustering and graph
 
-Clusters and the graph use the same film vectors as the similars, but in a reduced space. `moviegraph clusters` is built (clustering and the 2D map, 2026-12-22); cluster names and `moviegraph graph` are still stubs.
+Clusters and the graph use the same film vectors as the similars, but in a reduced space. `moviegraph clusters` (clustering and the 2D map, 2026-12-22), the cluster names `moviegraph cluster-table` and `moviegraph graph` (2026-12-24) are built.
 
 **Clusters** (`clustering/`):
 
 1. `umap_hdbscan.py` (built): the active variant's combined vectors, UMAP to 10 dimensions (cosine, `n_neighbors=30`, `min_dist` 0, seed 0; cached as `data/clusters/<variant>/umap10.npy`), then HDBSCAN (`min_cluster_size=15`). Two levels: broad clusters for navigation, then HDBSCAN again inside each broad cluster for sub-clusters (`leaf` selection, `min_samples` 1, eval-runs E23; a cluster too small or too uniform to split is one sub-cluster). Noise films take the majority cluster of their 15 nearest clustered films (`soft_assign`) and are flagged `soft`. Settings: `weights.yaml` `clusters`. Outputs `assignments.parquet`, `clusters.parquet`, `measures.json` (DBCV, noise share before soft assignment (reported, not gated), largest broad share), which `moviegraph evals` adds to its scores. `moviegraph cluster-sweep` records the broad-level checks over a grid of settings (eval-runs E22).
    - `map2d.py` (built): a separate UMAP to 2 dimensions (`min_dist` 0.1) → `map.parquet` (`map_x`, `map_y`).
-2. Cluster names (built in `llm/jobs/cluster_names.py`; `clustering/naming.py` is an unused stub): one `cluster_name` item per cluster with its top TF-IDF themes (document frequency over films), top 3 genres and 10 most popular core titles. The LLM returns a 2–5 word name and a one-line description. A cluster keeps its name while its membership changes by 20% or less (Jaccard ≥ 0.8 with the cached members); an unsplit broad cluster's only sub-cluster shares its name. `judge_cluster_name` (`qwen3:8b`) scores the fit (eval-runs E24); the gate uses the fit calibrated with human labels on a sample (`evals/metrics/name_labels.py`, eval-runs E27).
-3. `map2d.py`: a separate 2D UMAP projection gives each film its `map_x`, `map_y` for the map and graph layout.
+2. Cluster names (built in `llm/jobs/cluster_names.py`): one `cluster_name` item per cluster with its top TF-IDF themes (document frequency over films), top 3 genres and 10 most popular core titles. The LLM returns a 2–5 word name and a one-line description. A cluster keeps its name while its membership changes by 20% or less (Jaccard ≥ 0.8 with the cached members); an unsplit broad cluster's only sub-cluster shares its name. `judge_cluster_name` (`qwen3:8b`) scores the fit (eval-runs E24); the gate uses the fit calibrated with human labels on a sample (`evals/metrics/name_labels.py`, eval-runs E27).
+3. `naming.py` (built, `moviegraph cluster-table`, run by `make names` after the naming job): the published `clusters` table (contracts/schema.sql) → `clusters_table.parquet`: `cluster_id` (one id space: broad 0–65, sub 66–242 on B9), `parent_id` (null for broad), `name`, `description`, `size` (after soft assignment), `top_keywords` (the namer's TF-IDF themes, 10), `representative_qids` (10 most popular members, core members first: the titles the namer and judge saw). It refuses to write if any cluster lacks a name, a name was made for other members (names older than the clustering), a parent is not a broad cluster, or a size differs from the assignments. On B9: 243 rows, 211 distinct names; 26 names are an unsplit broad cluster and its identical sub-cluster, and 4 names repeat across different clusters (E26).
 
 **Graph** (`graph/`):
 
-1. `edges.py`: each film's top 5 similars become undirected, deduplicated edges, each with its score and reason (at most 50,000 edges).
-2. `bridges.py`: flags "bridge" films with edges into 3+ clusters and high sampled betweenness centrality.
-3. `export.py`: writes `map.json` for the top 2,000 films by popularity, plus one 2-hop neighbourhood file per film (about 30 films each).
+`moviegraph graph` runs the three steps (settings: `weights.yaml` `graph`; outputs in `data/graph/<variant>/`; about 7 minutes, almost all of it betweenness).
+
+1. `edges.py` (built) → `edges.parquet`: each film's top 5 similars under the default ranking become undirected, deduplicated edges: `source` < `target`, `score` (the cosine, equal from both sides), `reason_text` (from the direction where the pair ranks higher; null until the reason job runs, step 5), `cross_cluster` (different broad clusters), `mutual`. B9: 40,303 edges from 50,000 directed pairs (9,697 mutual), 26% cross-cluster, one connected component; degree median 6, max 135.
+2. `bridges.py` (built) → `bridges.parquet` (`qid`, `degree`, `clusters_reached`, `betweenness`, `bridge`): a bridge film has neighbours in 3+ broad clusters and betweenness in the top 5%. Betweenness is exact: sampling 500 sources matched the exact bridge set at Jaccard 0.66, 2,000 at 0.84. The cluster test alone is too loose (41% of films reach 3+ clusters). B9: 417 bridge films.
+3. `export.py` (built) → `json/map.json` (contract `contracts/json/map.schema.json`): the 2,000 most popular films at their 2D UMAP position, the edges among them, and the broad clusters for colours; and `json/graph/<qid>.json` (`graph.schema.json`), one per film: its 2-hop neighbourhood over each film's own top 5 (at most 1 + 5 + 25 = 31 films, the spec's "about 30"; median 23), each node with its `hop`, plus every edge among those films. Following undirected edges instead gives a median of 64 films and up to 546, because popular films sit in many other films' top 5. B9: `map.json` 539 KB with 2,159 edges; the 10,000 files total 79 MB.
 
 ## Step 5: LLM jobs
 
@@ -284,7 +286,8 @@ Every LLM call in the pipeline goes through one resumable work queue and a local
 | `premise` | Plot + reception summary | Kind, premise, tone (and structure, not kept) as JSON, joined into one line | `premise` block, movie documents (`premise: true`) | Built; v2 benchmarked, full run next (2026-12-21) |
 | `cluster_name` | TF-IDF themes, top genres, 10 most popular core titles (`llm/jobs/cluster_names.py`) | Name + one-line description | `data/clusters/<variant>/names.parquet` → `clusters` table | Built; v1 run in full (E24) |
 | `judge_cluster_name` | Name, description, 10 representative titles (`llm/jobs/judge_cluster_names.py`) | Fits or not, with a reason | `name_fit.parquet` → `cluster_name_fit` | Built (E24) |
-| `reasons` | Top 2 blocks + shared fields per pair | One sentence of 25 words or fewer | `similar_movies.reason_text` | Stub (milestone 5) |
+| `reason` | Evidence per pair (`similarity/evidence.py`, `moviegraph evidence`): titles, top 2 block kinds and their premise or style lines, shared genres, themes and people (`llm/jobs/reasons.py`; one item per unordered pair, 40,303 on B9) | One sentence of 25 words or fewer | `data/llm/reasons.parquet` → `similar_movies.reason_text`, graph edges | Built, not run in full; prompt v5 (2026-12-24, llm-findings F27) |
+| `judge_reason` | Evidence text and sentence (`llm/jobs/judge_reasons.py`): a random 1,000 of the production reasons (`reasons.judge_sample`), or a saved reason benchmark (`benchmark --source`) | Supported or not, with the unsupported claims | `data/llm/reason_faithfulness.parquet` → `reason_faithfulness` (95% lower bound) | Built; qwen3:8b with `think: true` for this prompt only (`models.yaml` `llm.prompt_options`), about 1,070 an hour |
 
 **Prompts are files** (`llm/prompts/<id>.md`): a YAML header (version, model key, temperature, max_tokens, inputs, output) and a Jinja2 body. JSON prompts have a sibling schema file. `llm/prompts.py` refuses a prompt whose declared inputs don't match its template. The model key points into `config/models.yaml`, never at a tag. Any change bumps `version`.
 
@@ -307,7 +310,7 @@ Themes, summaries and premises run before Features. Reasons run after Similarity
 | Diagnostics (no threshold) | Year-matched co-rating (random partners within 2 years); same-director, same-year and same-country shares of top-10 pairs; `co-rating-ci` for seed spread, bootstrap interval and paired differences; must-include pairs (`moviegraph pairs`: recall@5, recall@20, found@50 on `evals/datasets/must_include_pairs.csv`, dev split while tuning) | Recorded with every run | Yes |
 | Cluster quality | HDBSCAN DBCV; largest cluster share (noise share reported, not gated since 2026-12-23) | > 0.3; < 10% | B9: 0.444, 7.45% (pass); noise 34.9% |
 | Cluster name fit | LLM judge (`judge_cluster_name`, `qwen3:8b`) on the 10 representative titles | ≥ 90% | B9, cluster_name v4: raw judge 0.871; human-calibrated 95% lower bound 0.907 (pass, gated on the calibrated value since 2026-12-24, eval-runs E27) |
-| Reason faithfulness | LLM judge vs stored evidence, calibrated on 200 human labels | ≥ 95%, judge agreement ≥ 90% | Milestone 5 |
+| Reason faithfulness | LLM judge (`judge_reason`, qwen3:8b with reasoning on) on a random 1,000 of the reasons vs their stored evidence, gated on the 95% lower bound; calibrated on 200 labels (`moviegraph reason-labels`) | ≥ 95%, judge agreement ≥ 90% | Reason v5 benchmarked; judge with reasoning agrees with AI-assisted labels on 0.890 (llm-findings F28); full run pending |
 | Search relevance, grounding | 60 hand-written queries; returned titles were retrieved | nDCG@10 ≥ 0.6; 100% | Milestone 6 |
 
 No winner yet (2026-12-21). By the user's spot-check, the best lists come from the movie document without title, capped at 2 same-director films (`llm_embedding_notitle_cap`, about 28 of 47 right, co-rating 4.18×; year-matched 1.95×). Its successor without the year (`llm_embedding_noyear_era`) is the base for the premise experiment. A scores 3.70× and the plot-only baseline 2.58×.
@@ -366,7 +369,8 @@ uv run moviegraph features --variant hybrid               # blocks + combine
 uv run moviegraph similars --variant hybrid               # 50 candidates per film
 uv run moviegraph evals    --variant hybrid               # scores + run record
 uv run moviegraph clusters                                # milestone 4
-uv run moviegraph graph                                   # milestone 4
+uv run moviegraph cluster-table                           # the published clusters table, after the names
+uv run moviegraph graph                                   # edges, bridges, map.json and the 2-hop files
 make reasons HOURS=1.5                                    # milestone 5
 make publish                                              # milestone 7, gated on evals
 ```
@@ -382,8 +386,8 @@ make publish                                              # milestone 7, gated o
 | Similarity: kNN, series grouping, same-director flag and cap | Built |
 | Evals: co-rating (plain and year-matched), `co-rating-ci`, must-include pairs, genre coherence, coverage, same-director/year/country shares, spot-check, run registry, gate | Built |
 | Clustering, 2D map | Built; DBCV and size checks pass on B9 (noise check dropped, eval-runs E22) |
-| Cluster names | Built; v4 names; calibrated name fit 0.907, passes (E27) |
-| Graph | Stubs (milestone 4) |
+| Cluster names, `clusters` table export | Built; v4 names; calibrated name fit 0.907, passes (E27); `clusters_table.parquet` 243 rows |
+| Graph: edges, bridges, `map.json`, 2-hop files | Built (2026-12-24); 40,303 edges, 417 bridge films |
 | LLM reasons and judge | Stubs (milestone 5) |
 | Search parser, eval set | Milestone 6 |
 | Publish to Neon and R2, live site | Stubs (milestone 7) |

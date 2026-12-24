@@ -7,7 +7,7 @@ THRESHOLDS = {
     "dbcv": 0.30,  # noise share is reported, not gated (spec Decisions 2026-12-23)
     "largest_cluster_share_max": 0.10,
     "cluster_name_fit": 0.90,  # 95% lower bound of the human-calibrated fit (spec Decisions 2026-12-24)
-    "reason_faithfulness": 0.95,
+    "reason_faithfulness": 0.95,  # 95% lower bound on a judged sample of 1,000 (spec Decisions 2026-12-24)
     "judge_human_agreement": 0.90,
     "search_ndcg10": 0.60,
     "search_grounding": 1.00,

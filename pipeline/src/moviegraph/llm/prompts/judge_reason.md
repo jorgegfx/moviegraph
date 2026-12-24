@@ -1,9 +1,9 @@
 ---
 id: judge_reason
-version: 1
+version: 3
 model: judge_model
 temperature: 0.0
-max_tokens: 120
+max_tokens: 4096
 inputs: [evidence, sentence]
 output: json
 ---

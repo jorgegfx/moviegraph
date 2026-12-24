@@ -19,7 +19,9 @@ from ..settings import CATALOG, DATA, PIPELINE, load_config, load_env
 from .jobs import call_with_validation
 from .jobs import cluster_names as cluster_names_job
 from .jobs import judge_cluster_names as judge_cluster_names_job
+from .jobs import judge_reasons as judge_reasons_job
 from .jobs import premise as premise_job
+from .jobs import reasons as reasons_job
 from .jobs import reception_summary as reception_summary_job
 from .jobs import themes as themes_job
 from .ollama_client import OllamaClient
@@ -34,7 +36,8 @@ QUEUE = DATA / "llm" / "queue.db"
 BENCHMARKS = DATA / "llm" / "benchmarks"
 JOBS: dict[str, ModuleType] = {"themes": themes_job, "reception_summary": reception_summary_job,
                                "premise": premise_job, "cluster_name": cluster_names_job,
-                               "judge_cluster_name": judge_cluster_names_job}  # prompt id -> job
+                               "judge_cluster_name": judge_cluster_names_job, "reason": reasons_job,
+                               "judge_reason": judge_reasons_job}  # prompt id -> job
 
 
 def job_module(job: str) -> ModuleType:
@@ -53,12 +56,17 @@ def model_tag(prompt: Prompt, override: str | None = None) -> str:
 def client_for(prompt: Prompt, tag: str) -> OllamaClient:
     load_env()
     llm = load_config("models")["llm"]
-    return OllamaClient({prompt.model: tag}, tag_options=llm.get("tag_options") or {}, num_ctx=llm.get("num_ctx"))
+    return OllamaClient({prompt.model: tag}, tag_options=llm.get("tag_options") or {}, num_ctx=llm.get("num_ctx"),
+                        prompt_options=llm.get("prompt_options") or {})
 
 
 def queue_fingerprint(prompt: Prompt, tag: str) -> str:
-    """The prompt fingerprint names a model key, not a tag; switching models must re-queue too."""
-    return hashlib.sha256(f"{prompt.fingerprint}:{tag}".encode()).hexdigest()[:16]
+    """The prompt fingerprint names a model key, not a tag; switching models must re-queue too. A per-prompt
+    request option (`llm.prompt_options`, e.g. judge_reason's `think: true`) changes the outputs, so it counts;
+    prompts without one keep their old fingerprint."""
+    extra = (load_config("models")["llm"].get("prompt_options") or {}).get(prompt.id)
+    key = f"{prompt.fingerprint}:{tag}" + (f":{json.dumps(extra, sort_keys=True)}" if extra else "")
+    return hashlib.sha256(key.encode()).hexdigest()[:16]
 
 
 def run_job(job: str, hours: float, model: str | None = None) -> dict[str, float]:
@@ -100,16 +108,30 @@ def run_job(job: str, hours: float, model: str | None = None) -> dict[str, float
     return stats
 
 
-def benchmark(job: str, n: int, model: str | None = None, seed: int = 0, spotcheck: bool = False) -> dict[str, Any]:
+def benchmark(job: str, n: int, model: str | None = None, seed: int = 0, spotcheck: bool = False,
+              source: str | None = None, think: bool | None = None, max_tokens: int | None = None) -> dict[str, Any]:
     """Time N calls on a random sample (no queue, no retries) and save every output for review. With `spotcheck`,
-    the sample is the fixed 50 spot-check films instead, so outputs can be read next to their similar lists."""
+    the sample is the fixed 50 spot-check films instead, so outputs can be read next to their similar lists. With
+    `source`, the job builds its items from that file (judge_reason: a saved reason benchmark). `think` overrides
+    the tag's `think` option (qwen3: reasoning on or off) and `max_tokens` the prompt's budget, for this run only;
+    both are recorded in the summary and the file name."""
+    import dataclasses
+
     mod = job_module(job)
     prompt = load_prompt(mod.PROMPT)
+    if max_tokens:
+        prompt = dataclasses.replace(prompt, max_tokens=max_tokens)
     tag = model_tag(prompt, model)
     client = client_for(prompt, tag)
+    if think is not None:  # overrides models.yaml prompt_options too
+        client.prompt_options = {**client.prompt_options, prompt.id: {**client.prompt_options.get(prompt.id, {}),
+                                                                      "think": think}}
     workers = int(load_config("models")["llm"].get("parallel", 1))
     films = pl.read_parquet(CATALOG / "films.parquet")
-    items = mod.benchmark_items(films) if hasattr(mod, "benchmark_items") else mod.build_items(films)
+    if source:
+        items = mod.benchmark_items(films, source)
+    else:
+        items = mod.benchmark_items(films) if hasattr(mod, "benchmark_items") else mod.build_items(films)
     if spotcheck:
         wanted = set(pl.read_csv(SPOTCHECK)["qid"].drop_nulls().to_list())
         sample = [it for it in items if it[0] in wanted]
@@ -142,8 +164,9 @@ def benchmark(job: str, n: int, model: str | None = None, seed: int = 0, spotche
     summary = {
         "prompt": prompt.id, "version": prompt.version, "fingerprint": prompt.fingerprint, "model": tag,
         "temperature": prompt.temperature, "max_tokens": prompt.max_tokens, "num_ctx": llm.get("num_ctx"),
-        "tag_options": (llm.get("tag_options") or {}).get(tag, {}), "seed": seed,
-        "sample": "spotcheck_50" if spotcheck else f"random {n}",
+        "tag_options": client.tag_options.get(tag, {}), "prompt_options": client.prompt_options.get(prompt.id, {}),
+        "seed": seed,
+        "sample": "spotcheck_50" if spotcheck else f"random {n}", "source": source,
         "started": dt.datetime.fromtimestamp(time.time() - wall).isoformat(timespec="seconds"),
         **client.server_info(tag),
         "items": len(rows), "workers": workers,
@@ -156,7 +179,8 @@ def benchmark(job: str, n: int, model: str | None = None, seed: int = 0, spotche
     if prompt.output == "text" and ok:
         summary["mean_words"] = round(sum(len(r["output"].split()) for r in ok) / len(ok), 1)
     BENCHMARKS.mkdir(parents=True, exist_ok=True)
-    name = f"{prompt.id}{'-spotcheck' if spotcheck else ''}-{re.sub(r'[^A-Za-z0-9.]+', '_', tag)}"
+    name = (f"{prompt.id}{'-spotcheck' if spotcheck else ''}-{re.sub(r'[^A-Za-z0-9.]+', '_', tag)}"
+            f"{'' if think is None else ('-think' if think else '-nothink')}")
     path = BENCHMARKS / f"{name}-{dt.datetime.now():%Y%m%d-%H%M%S}.jsonl"
     with path.open("w", encoding="utf-8") as f:
         f.write(json.dumps({"summary": summary}) + "\n")

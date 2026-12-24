@@ -28,3 +28,35 @@ export interface MovieFile {
   director_cap?: number | null; // at most this many same-director candidates in the main list; null = no cap
   candidates: Candidate[]; // 50, ranked under default weights
 }
+
+// Mirror contracts/json/map.schema.json and graph.schema.json (pipeline: graph/export.py). Keep in sync.
+export interface GraphNode {
+  qid: string;
+  title: string;
+  year: number;
+  x: number; // 2D UMAP position
+  y: number;
+  popularity: number; // pageviews, last 12 months; node size
+  cluster_id: number; // broad cluster; node colour
+  bridge: boolean; // edges into 3+ broad clusters and betweenness in the top 5%
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  score: number;
+  reason_text: string | null; // shown on hover; null until the reason job runs
+  cross_cluster: boolean;
+}
+
+export interface MapFile {
+  nodes: GraphNode[]; // the 2,000 most popular films
+  edges: GraphEdge[]; // top-5 edges among them
+  clusters: { cluster_id: number; name: string; size: number }[]; // broad clusters, for colours and the legend
+}
+
+export interface NeighbourhoodFile {
+  qid: string;
+  nodes: (GraphNode & { hop: 0 | 1 | 2 })[]; // at most 31: the film, its top 5, their top 5
+  edges: GraphEdge[];
+}

@@ -1,4 +1,4 @@
-version: 16                   # bump on any change; recorded in pipeline_runs
+version: 19                   # bump on any change; recorded in pipeline_runs
 active_variant: llm_embedding_style_blend   # B9, picked at the end of step 3 (2026-12-22; eval-runs E17, E18, E20); its blocks are the contracts' block_scores
 
 variants:
@@ -167,14 +167,22 @@ similars:
     Q5433076: Family Classics
     Q104830727: Studio Ghibli Feature Films
 
-reasons:
-  llm_top_n: 5
-  catalog_top_n: 10000
-  evidence_blocks: 2
+reasons:                       # spec "Similars" step 4; similarity/evidence.py, llm/jobs/reasons.py
+  llm_top_n: 5                 # LLM sentences for each film's top 5 (default ranking)
+  catalog_top_n: 10000         # of the most popular films
+  evidence_blocks: 2           # the strongest block kinds given as evidence
+  block_rank: standardized     # spec Decisions 2026-12-24 | weighted (weight x cosine, the old rule); see evidence.py
+  judge_sample: 1000           # faithfulness judge on a random sample of the reasons (spec Decisions 2026-12-24)
+  judge_seed: 0
 
-graph:
-  edges_per_movie: 5
-  map_top_n: 2000
+graph:                         # spec "Graph view"; graph/edges.py, bridges.py, export.py
+  edges_per_movie: 5           # each film's top 5 similars (default ranking) become undirected edges
+  map_top_n: 2000              # map.json: the most popular films and the edges among them
+  bridge:                      # bridge films: edges into >= min_clusters broad clusters and betweenness in the top share
+    min_clusters: 3
+    top_share: 0.05
+    betweenness_k: null        # exact (390 s); sampled 500 sources matched the exact bridge set at Jaccard 0.66, 2000 at 0.84
+    seed: 0                    # used only when betweenness_k is set
 
 clusters:                      # spec "Groups"; clustering/umap_hdbscan.py, map2d.py
   umap: { dims: 10, n_neighbors: 30, min_dist: 0.0, metric: cosine, seed: 0 }

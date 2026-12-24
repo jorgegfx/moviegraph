@@ -8,9 +8,9 @@ ingest:     ; $(MG) ingest
 summaries:  ; $(MG) llm-job reception_summary --hours $(HOURS)
 themes:     ; $(MG) llm-job themes --hours $(HOURS)
 features:   ; $(MG) features
-similars:   ; $(MG) similars
+similars:   ; $(MG) similars && $(MG) evidence
 clusters:   ; $(MG) clusters
-names:      ; $(MG) llm-job cluster_name --hours $(HOURS)
+names:      ; $(MG) llm-job cluster_name --hours $(HOURS) && $(MG) cluster-table
 reasons:    ; $(MG) llm-job reason --hours $(HOURS)
 graph:      ; $(MG) graph
 evals:      ; $(MG) evals

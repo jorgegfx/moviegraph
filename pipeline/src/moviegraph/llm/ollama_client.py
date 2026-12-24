@@ -21,12 +21,15 @@ class Completion:
 
 class OllamaClient:
     """Calls /api/generate. `tag_options` (config/models.yaml `llm.tag_options`) adds per-tag request fields,
-    e.g. `think: false` for Qwen3, which otherwise spends the token budget on hidden reasoning."""
+    e.g. `think: false` for Qwen3, which otherwise spends the token budget on hidden reasoning. `prompt_options`
+    (`llm.prompt_options`) adds per-prompt fields after them, e.g. `think: true` for judge_reason only."""
 
     def __init__(self, model_tags: dict[str, str], host: str | None = None, timeout: float = 180.0,
-                 tag_options: dict[str, dict[str, Any]] | None = None, num_ctx: int | None = None):
+                 tag_options: dict[str, dict[str, Any]] | None = None, num_ctx: int | None = None,
+                 prompt_options: dict[str, dict[str, Any]] | None = None):
         self.model_tags = model_tags  # prompt model key -> Ollama tag, from config/models.yaml
         self.tag_options = tag_options or {}
+        self.prompt_options = prompt_options or {}
         self.num_ctx = num_ctx
         self.host = host or os.environ.get("OLLAMA_HOST", "http://localhost:11434")
         self._http = httpx.Client(base_url=self.host, timeout=timeout)
@@ -40,6 +43,7 @@ class OllamaClient:
         if prompt.output == "json":
             body["format"] = prompt.schema or "json"  # Ollama structured outputs
         body.update(self.tag_options.get(tag, {}))
+        body.update(self.prompt_options.get(prompt.id, {}))
         return body
 
     def generate(self, prompt: Prompt, rendered: str) -> Completion:

@@ -1,0 +1,1113 @@
+item_id,film_a,film_b,evidence,sentence,supported,note
+Q104044312|Q1217573:2206c458:c3f0b472,Tetris (2023),Rising Sun (1993),"Premise of A: Business drama, corporate thriller. A game developer navigates a complex web of licensing rights and Soviet politics. Tone: tense, wry, suspenseful.
+Premise of B: Corporate thriller, crime drama. A murder investigation uncovers corporate corruption and deceit. Tone: tense, bleak, confusing.
+Shared genres: thriller
+Shared themes: betrayal, corruption
+Shared people: none","Both films are corporate thrillers with tense and suspenseful tones, exploring themes of betrayal and corruption.",no,"'suspenseful' is only in A; B is tense, bleak, confusing."
+Q283264|Q28811017:69e0064d:850f016a,Sanju (2018),Heroine (2012),"Style of A: Indian melodrama
+Style of B: Bollywood melodrama
+Shared genres: none
+Shared themes: addiction, trauma
+Shared people: none","Both films are melodramas, with Film A being an Indian melodrama and Film B being a Bollywood melodrama.",yes,
+Q1319155|Q429867:67a8a71a:a7226b83,Meet the Feebles (1989),Keeping Mum (2005),"Style of A: British absurdist comedy
+Style of B: British dark comedy
+Shared genres: black comedy
+Shared themes: social satire, dark humor
+Shared people: none",Both films are black comedies that use social satire and dark humor in their British absurdist and dark comedy styles.,yes,
+Q18199332|Q74229:3b01184b:9c81b2ed,Fantastic Beasts: The Secrets of Dumbledore (2022),The Hobbit (1977),"Premise of A: Fantasy adventure. Magical creatures and wizards clash in a battle for power and loyalty. Tone: tense, emotional, complex.
+Premise of B: Fantasy adventure. A reluctant adventurer joins a quest to reclaim a treasure from a dragon. Tone: whimsical, epic, adventurous.
+Style of A: British fantasy cinema
+Style of B: British fantasy cinema
+Shared genres: fantasy
+Shared themes: none
+Shared people: none",Both films are fantasy adventures with a British style of fantasy cinema.,yes,
+Q117255424|Q2025112:1927d36a:3b5aa079,3096 Days (2013),Small Things Like These (2024),"Premise of A: True crime drama. A young girl is kidnapped and held captive for years by a socially isolated man. Tone: tense, bleak, disturbing.
+Premise of B: Historical drama. A man discovers a teenage girl being held captive in a convent and decides to help her. Tone: somber, unhurried, disquieting.
+Shared genres: drama
+Shared themes: none
+Shared people: none","Both films are dramas with tense and disturbing tones, and both have a somber tone.",no,'tense' is only in A and 'somber' only in B.
+Q23013685|Q592915:995b1945:4e118d2d,Chocolate (2005),Kshanam (2016),"Shared genres: thriller
+Shared themes: deception
+Shared people: none",Both films are thrillers that explore the theme of deception.,yes,
+Q161687|Q509913:67c522fd:747cf28a,Harry Potter and the Half-Blood Prince (2009),Legend (1985),"Style of A: British fantasy cinema
+Style of B: British fantasy cinema
+Shared genres: fantasy
+Shared themes: friendship, coming of age, redemption
+Shared people: none","Both films are British fantasy cinema productions that share the fantasy genre and themes of friendship, coming of age, and redemption.",yes,
+Q141359|Q645752:91d02464:28518b3a,Oliver! (1968),Oliver Twist (1948),"Premise of A: Musical Drama. A young orphan navigates a world of crime and poverty in Victorian London. Tone: whimsical, melancholic, humorous.
+Premise of B: Social Realism Drama. A young orphan navigates a corrupt and violent world in Victorian England. Tone: gritty, melancholic, haunting.
+Shared genres: drama
+Shared themes: exploitation, childhood trauma, corruption, redemption, crime and punishment
+Shared people: none","Both films are dramas that explore exploitation, childhood trauma, corruption, redemption, and crime and punishment in Victorian settings.",yes,
+Q19573620|Q221075:505a519c:40fd940d,Patient Zero (2018),28 Days Later (2002),"Premise of A: Survival horror thriller. A post-apocalyptic pandemic spreads rapidly, turning humans into violent, zombie-like creatures. Tone: tense, bleak, chaotic.
+Premise of B: Survival horror. A small group of survivors navigates a post-apocalyptic world overrun by a deadly virus. Tone: tense, bleak, intense.
+Shared genres: horror, zombie, science fiction
+Shared themes: apocalypse, humanity lost, trust issues
+Shared people: none","Both films are survival horror movies set in a post-apocalyptic world overrun by a deadly virus, with a tense and bleak tone.",yes,
+Q126683577|Q132733657:170f1ef9:28b08221,The Age of Disclosure (2025),Disclosure Day (2026),"Style of A: American new media
+Style of B: American mainstream blockbuster
+Shared genres: none
+Shared themes: alien technology, disclosure
+Shared people: none",Both films are American productions.,yes,
+Q133885811|Q1633106:be241fff:68a8f77a,Wolf Creek (2005),Dangerous Animals (2005),"Premise of A: Survival horror. Stranded tourists are stalked and killed by a serial killer in the Australian outback. Tone: ferocious, bleak, intense.
+Premise of B: Thriller, Survival Horror. Tourists are stalked and killed by a serial killer targeting lone tourists. Tone: tense, unhinged, gory.
+Shared genres: horror
+Shared themes: serial killer, tourist trap
+Shared people: none",Both films are survival horror movies that feature tourists being stalked and killed by a serial killer in a remote location.,no,"'remote location' is only in A (outback); B's evidence gives no location. Evidence issue: Dangerous Animals is a 2025 film, not 2005."
+Q841961|Q919624:d217e648:ecae49fb,Revenge (1990),Death Wish (1974),"Premise of A: Vigilante revenge drama. A retired aviator seeks revenge against a crime boss who wronged him and his lover. Tone: gritty, bleak, intense.
+Premise of B: Vigilante revenge thriller. A middle-aged man seeks revenge for his family's brutal attack. Tone: nasty, demagogic, bleak.
+Style of A: Mexican exploitation cinema
+Style of B: American Exploitation Cinema
+Shared genres: action, drama
+Shared themes: revenge, trauma, redemption
+Shared people: none","Both films are gritty, bleak, and intense vigilante revenge dramas that share the themes of revenge, trauma, and redemption.",no,"'gritty' and 'intense' are only in A; only 'bleak' is shared. Evidence issue: Revenge (1990) is a Hollywood film, not Mexican exploitation cinema."
+Q4780033|Q85771113:e9a3d888:67ebcde6,Jersey (2022),Apne (2007),"Premise of A: Inspirational sports drama. A retired athlete makes a comeback to prove himself and his son. Tone: heartwarming, uplifting, sentimental.
+Premise of B: Sports drama. A father's honor is restored through his sons' boxing achievements. Tone: inspiring, emotional, uplifting.
+Style of A: Hindi melodrama
+Style of B: Bollywood melodrama
+Shared genres: none
+Shared themes: second chance, overcoming adversity
+Shared people: none","Both films are inspirational sports dramas with uplifting tones, exploring the theme of a second chance to overcome adversity.",yes,
+Q136605|Q196936:bb9e0343:918b43bf,Z (1969),The Parallax View (1974),"Premise of A: Political Thriller. Government assassination of a leftist leader sparks a cover-up and investigation. Tone: tense, anger, bleak.
+Premise of B: Paranoid political thriller. A journalist investigates a series of mysterious deaths linked to a shadowy organization. Tone: tense, bleak, unsettling.
+Shared genres: political thriller
+Shared themes: cover up
+Shared people: none","Both films are political thrillers with a tone of being tense and bleak, and both feature a cover-up as a shared theme.",yes,
+Q1544359|Q930887:8ab1582d:73d7e9d3,The Great Outdoors (1988),Vegas Vacation (1997),"Premise of A: Cringe comedy, family satire. A family's summer vacation turns into a disaster with unwanted guests. Tone: crass, bland, uncomfortable.
+Premise of B: Family comedy, cringe comedy. A family's disastrous vacation to Las Vegas. Tone: corny, forced, awkward.
+Style of A: American middle-class comedy
+Style of B: American mainstream comedy
+Shared genres: comedy
+Shared themes: family dynamics, friendship
+Shared people: none",Both films are cringe comedies that satirize family dynamics and are American middle-class comedies with a focus on family vacation disasters.,no,"Satire and 'middle-class comedy' are only in A; B is family/cringe comedy, mainstream style."
+Q1123621|Q740020:2f7ff968:c9bcafe1,What a Girl Wants (2003),The Girl Next Door (2004),"Premise of A: Teen romantic comedy. A young woman discovers her aristocratic father and navigates his world. Tone: syrupy, lighthearted, predictable.
+Premise of B: Teenage coming-of-age comedy. A high school student navigates a romance with a former adult film actress. Tone: wry, irreverent, lighthearted.
+Style of A: British teen comedy
+Style of B: American teen comedy
+Shared genres: romantic comedy, teen
+Shared themes: identity crisis, self discovery, redemption
+Shared people: none",Both films are romantic comedies and teen movies that explore identity crisis and self-discovery with lighthearted tones.,yes,
+Q244333|Q461768:b892d235:fca5ef31,Percy Jackson & the Olympians: The Lightning Thief (2010),The Spiderwick Chronicles (2008),"Style of A: American family-friendly fantasy
+Style of B: American family-friendly fantasy
+Shared genres: fantasy
+Shared themes: coming of age, good vs evil, self discovery, loyalty
+Shared people: none","Both films are American family-friendly fantasies that share the genres of fantasy and themes of coming of age, good vs evil, self discovery, and loyalty.",yes,
+Q3017170|Q748988:04c945cd:c2096f0b,Brassed Off (1996),Promised Land (2012),"Premise of A: Working-class drama. Coal miners face pit closure and personal struggles. Tone: poignant, powerful, honest.
+Premise of B: Small-town drama, environmental thriller. A fracking company's representative faces opposition from a local community. Tone: warm, gentle, nuanced.
+Shared genres: drama
+Shared themes: betrayal
+Shared people: none","Both films are working-class dramas that deal with personal struggles and betrayal, sharing a poignant and powerful tone.",no,"'Working-class drama', 'poignant' and 'powerful' are only in A; B is small-town drama, warm and gentle."
+Q12100227|Q18149766:7ccc6c62:a39bb9af,Eye in the Sky (2015),'71 (2014),"Premise of A: War drama, Thriller. Military personnel debate and execute a drone strike. Tone: tense, thoughtful, bleak.
+Premise of B: War drama, thriller. A soldier is caught in the middle of sectarian violence in Northern Ireland. Tone: tense, gritty, bleak.
+Style of A: British realism
+Style of B: British gritty realism
+Shared genres: drama, thriller, war
+Shared themes: moral ambiguity, collateral damage, human cost
+Shared people: none","Both films are war dramas, thrillers with tense, gritty, bleak tones, exploring moral ambiguity and collateral damage.",no,"'gritty' is only in B; A is tense, thoughtful, bleak."
+Q15040721|Q2564128:dce8bf1a:23b7a6c3,Dark Skies (2013),Poltergeist (2015),"Premise of A: Supernatural horror. A family is terrorized by alien beings in their home. Tone: tense, anxious, disturbing.
+Premise of B: Supernatural horror. Family's home is haunted by malevolent spirits. Tone: tense, eerie, suspenseful.
+Shared genres: horror
+Shared themes: loss of control, fear of the unknown
+Shared people: none","Both films are supernatural horror movies with tense and eerie tones, exploring the themes of loss of control and fear of the unknown.",no,"'eerie' is only in B; A is tense, anxious, disturbing."
+Q124852530|Q22828894:f9d50d0a:66be6351,Iru Mugan (2016),War 2 (2025),"Style of A: Hollywood-style Action Cinema
+Style of B: Hollywood-style action cinema
+Shared genres: none
+Shared themes: revenge, deception, trauma, betrayal, vengeance, redemption
+Shared people: none","Both films are Hollywood-style action cinema and share themes of revenge, deception, trauma, betrayal, vengeance, and redemption.",yes,
+Q111830176|Q22350752:58a85c0e:43d557a3,Finestkind (2023),Good Time (2017),"Premise of A: Crime drama. A young man joins his brother's fishing crew and gets entangled in a web of crime and family secrets. Tone: tense, gritty, emotional.
+Premise of B: Crime drama, Thriller. Two brothers' botched bank heist leads to a chaotic series of events. Tone: tense, bleak, unflinching.
+Style of A: American indie realism
+Style of B: American Independent Cinema, Neo-Realism
+Shared genres: drama, crime
+Shared themes: redemption, rebellion, freedom
+Shared people: none","Both films are crime dramas with tense and gritty tones, and share the themes of redemption, rebellion, and freedom.",no,"'gritty' is only in A; B is tense, bleak, unflinching."
+Q19880557|Q263460:20b3535a:c7545d27,The Dead Pool (1988),I Am Wrath (2016),"Premise of A: Action thriller with dark comedy elements. A detective investigates a series of celebrity murders. Tone: tense, dark, occasionally humorous.
+Premise of B: Vigilante action thriller. A grieving husband seeks revenge for his wife's murder. Tone: tense, dark, vengeful.
+Style of A: American Neo-Noir
+Style of B: American Neo-Noir
+Shared genres: crime, action
+Shared themes: corruption, survival
+Shared people: none","Both films are American Neo-Noir action thrillers with tense, dark tones and crime and action genres.",yes,
+Q74198352|Q80322358:998d7da2:73576e61,John Wick: Chapter 4 (2023),Kate (2021),"Premise of A: Action revenge thriller. A retired assassin seeks revenge against a powerful organization. Tone: gritty, intense, dark.
+Premise of B: Action revenge thriller. A skilled assassin seeks revenge after being poisoned by a charismatic stranger. Tone: bleak, wicked, intense.
+Style of A: Hong Kong action cinema
+Style of B: Hong Kong action cinema
+Shared genres: action
+Shared themes: loyalty, betrayal
+Shared people: none","Both films are action revenge thrillers with a gritty, intense, dark tone and are influenced by Hong Kong action cinema.",no,'gritty' and 'dark' are only in A; only 'intense' is shared.
+Q31271382|Q54021143:ed7f478f:171047eb,Spies in Disguise (2019),The Mitchells vs. The Machines (2021),"Style of A: American animated comedy
+Style of B: American animated comedy
+Shared genres: none
+Shared themes: rebellion, redemption, self discovery
+Shared people: none","Both films are American animated comedies that share themes of rebellion, redemption, and self-discovery.",yes,
+Q174513|Q477782:1bdaa48b:38405030,El Topo (1970),One-Eyed Jacks (1961),"Premise of A: Western, surreal, violent drama. A lone gunslinger's violent quest for redemption. Tone: violent, bleak, surreal.
+Premise of B: Western revenge drama. A former outlaw seeks revenge on his mentor, now a lawman, while navigating a complicated love affair. Tone: tense, bleak, violent.
+Shared genres: Western
+Shared themes: none
+Shared people: none","Both films are violent, bleak Western dramas with a focus on a lone protagonist's quest for redemption or revenge.",no,Changed yes -> no in Claude's review 2026-12-24: 'lone' is only on A's line. Was: Borderline: 'lone' is explicit only for A.
+Q21095448|Q3531049:0ec81b6d:524baaa0,Sarainodu (2016),Vettaikaaran (2009),"Premise of A: Action revenge drama. A former army major takes revenge on corrupt politicians and their henchmen. Tone: intense, gritty, violent.
+Premise of B: Action revenge drama. Young man seeks revenge against corrupt politician. Tone: gritty, intense, emotional.
+Shared genres: action
+Shared themes: corruption, revenge, justice, loyalty, betrayal
+Shared people: none","Both films are action revenge dramas with gritty and intense tones, exploring themes of corruption, revenge, justice, loyalty, and betrayal.",yes,
+Q130979735|Q367244:1a3898d8:58806e12,Felon (2008),Wasteman (2025),"Premise of A: Prison drama, social thriller. A man is wrongly convicted and sent to prison, where he faces corruption and violence. Tone: tense, gritty, bleak.
+Premise of B: Prison drama, thriller. A prisoner is forced to participate in a violent power struggle within the prison. Tone: tense, bleak, suspenseful.
+Shared genres: crime
+Shared themes: corruption, prison life, survival, trauma, redemption
+Shared people: none","Both films are prison dramas, thrillers with tense, bleak, and suspenseful tones, exploring corruption, prison life, survival, trauma, and redemption.",no,"'suspenseful' is only in B; A is tense, gritty, bleak."
+Q17061299|Q1765158:5d1fd2b9:be95941b,Valerie and Her Week of Wonders (1970),A Girl Walks Home Alone at Night (2014),"Style of A: Czech New Wave
+Style of B: Iranian New Wave
+Shared genres: vampire, horror
+Shared themes: revenge
+Shared people: none",Both films are vampire and horror movies that share the theme of revenge.,yes,
+Q701896|Q70373108:292114c4:f1cbf22f,The Little Things (2021),Twisted (2004),"Premise of A: Crime Thriller. Two detectives investigate a series of brutal murders with a taunting suspect. Tone: dark, suspenseful, pulpy.
+Premise of B: Psychological Thriller. A detective's past lovers are murdered, and she must uncover the killer. Tone: tense, dark, unsettling.
+Style of A: Neo-Noir
+Style of B: Neo-Noir
+Shared genres: none
+Shared themes: obsession, trauma, deception, morality, guilt, vengeance
+Shared people: none","Both films are dark, suspenseful, and pulpy crime thrillers that explore themes of obsession, trauma, deception, morality, guilt, and vengeance.",no,"'suspenseful', 'pulpy' and 'crime thriller' are only in A; only 'dark' is shared."
+Q5350251|Q7918167:7c6f40bf:d8ed86dd,Veerana (1988),Ek Thi Daayan (2013),"Style of A: Indian horror cinema
+Style of B: Indian horror cinema
+Shared genres: horror
+Shared themes: family curse, fear of the unknown
+Shared people: none",Both films are classified as Indian horror cinema and share the horror genre and themes of family curse and fear of the unknown.,yes,
+Q196977|Q478209:f57d0b4f:103e002e,Witness for the Prosecution (1957),Double Indemnity (1944),"Shared genres: crime
+Shared themes: deception
+Shared people: Billy Wilder (director), Billy Wilder (writer)","Both films are crime dramas written and directed by Billy Wilder, sharing the theme of deception.",no,Borderline: evidence gives genre 'crime' only; 'drama' is added.
+Q123690382|Q125678238:dbf5cf46:f3de9c60,Presence (2024),The Woman in the Yard (2025),"Premise of A: Psychological horror, Family drama. A family's dark past and present collide in a haunted suburban house. Tone: tense, ominous, bleak.
+Premise of B: Psychological horror drama. A mother's dark past is revealed through a mysterious woman's presence. Tone: spooky, tense, bleak.
+Style of A: American indie horror
+Style of B: American indie horror
+Shared genres: none
+Shared themes: grief, trauma, family dynamics
+Shared people: none","Both films are psychological horror dramas that explore grief, trauma, and family dynamics in a tense, ominous, and bleak tone.",no,Changed yes -> no in Claude's review 2026-12-24: 'ominous' is only A's tone. Was: Borderline: 'ominous' is only in A; accepted as close to B's 'spooky'.
+Q124457266|Q190135:aadeb41c:fca4e9bf,Moana 2 (2024),The Little Mermaid (1989),"Style of A: Disney-style Animated Fantasy
+Style of B: Disney-style Animated Fantasy
+Shared genres: musical, fantasy
+Shared themes: redemption, self discovery, sacrifice
+Shared people: none","Both films are Disney-style Animated Fantasies that share the genres of musical and fantasy, and the themes of redemption, self discovery, and sacrifice.",yes,
+Q1313530|Q1361375:4b496a7c:c791cf81,Riding in Cars with Boys (2001),Mermaids (1990),"Premise of A: Coming-of-age drama. Teenage girl's pregnancy and motherhood lead to complicated relationships and personal growth. Tone: bittersweet, poignant, troubled.
+Premise of B: Coming-of-age comedy-drama. Teenage girl navigates relationships and identity in a small town. Tone: wry, sentimental, quirky.
+Style of A: American indie drama
+Style of B: American indie drama
+Shared genres: teen, drama, comedy
+Shared themes: self discovery
+Shared people: none","Both films are American indie dramas that share the genres of teen, drama, and comedy, and the theme of self-discovery.",yes,
+Q116687153|Q555687:cf5ae43a:59185ace,The Dead Don't Hurt (2023),The Man Who Shot Liberty Valance (1962),"Premise of A: Western drama. A woman's independence is threatened by a violent assault and its aftermath. Tone: old-fashioned, character-driven, satisfying.
+Premise of B: Western drama. A young lawyer confronts a ruthless outlaw in a lawless frontier town. Tone: elegiac, pensive, thoughtful.
+Style of A: American Western classic
+Style of B: American Western classic
+Shared genres: Western
+Shared themes: none
+Shared people: none","Both are Western dramas with an old-fashioned tone and a classic style, sharing the Western genre.",no,"'old-fashioned' is only in A; B is elegiac, pensive, thoughtful."
+Q116479571|Q116730669:349cff5c:0350788b,Play Dead (2022),Holland (2025),"Premise of A: Black comedy thriller. Two siblings resort to desperate measures to escape financial ruin. Tone: dark, tense, bleak.
+Premise of B: Black comedy thriller. A suburban family's dark secret is exposed. Tone: dark, unsettling, wry.
+Style of A: American Neo-Noir
+Style of B: American indie neo-noir
+Shared genres: thriller
+Shared themes: none
+Shared people: none",Both films are black comedy thrillers with a dark tone.,yes,
+Q124656178|Q7044825:e9f3e440:1bf448cc,Crew (2024),No Problem (2010),"Style of A: Bollywood masala
+Style of B: Bollywood masala
+Shared genres: comedy
+Shared themes: revenge
+Shared people: none",Both films are comedies that share the style of Bollywood masala.,yes,
+Q21010845|Q73543906:36c775c8:3cf53a7e,Moxie (2021),20th Century Women (2016),"Style of A: American indie teen drama
+Style of B: American indie drama
+Shared genres: drama, comedy
+Shared themes: feminist awakening, coming of age
+Shared people: none","Both films are American indie dramas that share the genres of drama and comedy, and the themes of feminist awakening and coming of age.",yes,
+Q2030471|Q276392:2f614dc5:042abb9d,The Midnight Meat Train (2008),Saw III (2006),"Style of A: American extreme horror
+Style of B: American extreme horror
+Shared genres: horror
+Shared themes: obsession
+Shared people: none",Both films are American extreme horror movies that share the horror genre and the theme of obsession.,yes,
+Q1077160|Q747936:8f7c26ed:0f9253ff,Gallipoli (1981),Paths of Glory (1957),"Premise of A: Anti-war drama. Soldiers face the horrors of war in a pivotal battle. Tone: emotional, bleak, devastating.
+Premise of B: Anti-war drama. A military officer is ordered to lead a doomed attack, and later tries to save the condemned men. Tone: tense, bleak, somber.
+Style of A: Australian New Wave
+Style of B: French New Wave
+Shared genres: war
+Shared themes: none
+Shared people: none","Both films are anti-war dramas with a bleak tone, sharing the genre of war.",yes,"Evidence issue: Paths of Glory is an American film, not French New Wave."
+Q23999279|Q869993:9552cdc4:d57fab09,A Goofy Movie (1995),Scoob! (2020),"Style of A: American animation
+Style of B: American animated family entertainment
+Shared genres: buddy, adventure, coming-of-age, children's, comedy, family
+Shared themes: self discovery
+Shared people: none","Both films are American animated productions that share the genres of buddy, adventure, coming-of-age, children's, comedy, and family.",yes,
+Q266209|Q63985561:fb06f8f8:bd2dca58,Tenet (2020),Source Code (2011),"Shared genres: thriller, science fiction, action, time-travel
+Shared themes: predestination, free will, self sacrifice
+Shared people: none","Both films are thrillers, science fiction, action, and time-travel movies that explore predestination and free will themes.",yes,
+Q237222|Q663763:4110f4a0:8b695d1c,One False Move (1992),Blood Simple (1984),"Premise of A: Crime thriller. Three fugitives on the run from the law in a small town. Tone: tense, dark, wry.
+Premise of B: Neo-Noir Thriller. A complex web of deceit and betrayal unfolds in a small Texas town. Tone: dark, wry, tense.
+Style of A: American neo-noir
+Style of B: American neo-noir
+Shared genres: neo-noir, crime
+Shared themes: none
+Shared people: none","Both films are American neo-noir crime thrillers with a tense, dark, and wry tone.",yes,
+Q1133772|Q164080:8e5246d0:510977fb,Gentlemen Broncos (2009),Napoleon Dynamite (2004),"Premise of A: Quirky coming-of-age comedy. A young writer's story is plagiarized by his idol, leading to a confrontation. Tone: juvenile, quirky, offbeat.
+Premise of B: Quirky coming-of-age comedy. A socially awkward teenager navigates high school and finds acceptance. Tone: charming, deadpan, offbeat.
+Style of A: American indie comedy
+Style of B: American indie comedy
+Shared genres: teen, coming-of-age, comedy
+Shared themes: none
+Shared people: Jared Hess (director), Jared Hess (writer)","Both films are quirky coming-of-age comedies with an offbeat tone, sharing the genres of teen, coming-of-age, and comedy.",yes,
+Q132264365|Q19865453:a4de1852:31b3e935,13 Hours: The Secret Soldiers of Benghazi (2016),Jack Ryan: Ghost War (2026),"Premise of A: War action thriller. US diplomatic compound under attack by militants. Tone: tense, gritty, bleak.
+Premise of B: Action spy thriller. A rogue agent threatens global security. Tone: tense, gritty, intense.
+Style of A: Hollywood Blockbuster
+Style of B: Hollywood Blockbuster
+Shared genres: action
+Shared themes: betrayal
+Shared people: none","Both films are war action thrillers with tense, gritty, and bleak tones, and are classified as Hollywood Blockbuster style.",no,'war' and 'bleak' are only in A; B is an action spy thriller.
+Q136311776|Q3560878:c2b5f55a:ff491b4a,Tony (2026),"The Way, Way Back (2013)","Premise of A: Coming-of-age comedy-drama. A young man's lies lead to a summer of self-discovery in a seafood restaurant. Tone: exhilarating, sweet, tart.
+Premise of B: Coming-of-age comedy-drama. Teenager navigates difficult family situation at summer vacation. Tone: warm, sweet, relatable.
+Style of A: American indie cinema
+Style of B: American indie comedy
+Shared genres: drama
+Shared themes: coming of age
+Shared people: none","Both films are coming-of-age comedy-dramas with a sweet tone, sharing the genres of drama and the theme of coming of age.",yes,
+Q117696|Q1391659:5dec243e:a7444f7a,Facing the Giants (2006),Remember the Titans (2000),"Premise of A: Inspirational sports drama. Underdog team achieves success with faith and determination. Tone: sentimental, feel-good, clichéd.
+Premise of B: Sports drama, Inspirational film. Racial tensions threaten a high school football team's unity and success. Tone: sentimental, clichéd, uplifting.
+Shared genres: drama, American football
+Shared themes: redemption, perseverance, teamwork, overcoming adversity
+Shared people: none","Both films are inspirational sports dramas with sentimental, feel-good, and clichéd tones, sharing genres of drama and American football.",no,Changed yes -> no in Claude's review 2026-12-24: 'feel-good' is only A's tone. Was: Borderline: 'feel-good' is only in A; accepted as close to B's 'uplifting'.
+Q30692902|Q77892452:b5cb9ada:b2609b14,Pad Man (2018),Thappad (2020),"Style of A: Indian social realism
+Style of B: Indian social realism
+Shared genres: drama
+Shared themes: personal growth
+Shared people: none",Both films are Indian social realism dramas that explore personal growth.,yes,
+Q826815|Q901213:f81e250a:5a864356,Music and Lyrics (2007),Four Weddings and a Funeral (1994),"Premise of A: Romantic Comedy. A washed-up pop star teams up with a talented lyricist to revive his career. Tone: light, pleasant, amusing.
+Premise of B: Romantic comedy. A group of friends navigate love, relationships, and commitment. Tone: light-hearted, witty, sentimental.
+Shared genres: romantic comedy
+Shared themes: friendship, self discovery
+Shared people: Hugh Grant (cast)","Both films are romantic comedies with light-hearted and witty tones, sharing the theme of friendship and featuring Hugh Grant in the cast.",no,"Borderline: 'witty' is only in B; A is light, pleasant, amusing."
+Q2617038|Q51260526:a8139390:c17ed658,Triple Frontier (2019),Players (2012),"Premise of A: Heist Thriller. A team of ex-military operatives plan and execute a heist. Tone: gritty, entertaining, tense.
+Premise of B: Heist thriller. A group of thieves plan and execute a complex heist. Tone: fun, entertaining, tense.
+Shared genres: action
+Shared themes: greed, betrayal, revenge, loyalty, consequences, deception
+Shared people: none","Both films are heist thrillers with gritty and entertaining tones, and share themes of greed, betrayal, revenge, loyalty, consequences, and deception.",no,"'gritty' is only in A; B is fun, entertaining, tense."
+Q260379|Q573743:f10b83bb:d5a55629,Hero (2002),Ip Man (2008),"Premise of A: Martial arts historical drama. A lone assassin's true intentions are questioned by the emperor he's trying to kill. Tone: poetic, contemplative, complex.
+Premise of B: Martial arts drama. A martial artist faces Japanese occupation and trains locals for self-defense. Tone: dignified, intense.
+Style of A: Chinese wuxia
+Style of B: Hong Kong wuxia
+Shared genres: martial arts, action, drama
+Shared themes: loyalty, redemption, honor, self discovery
+Shared people: none","Both films are martial arts dramas with poetic and contemplative tones, exploring themes of loyalty, redemption, honor, and self-discovery.",no,"'poetic' and 'contemplative' are only in A; B is dignified, intense."
+Q28179666|Q7426859:443d73c0:a383bed8,Daddy (2017),Satya (1998),"Premise of A: Crime biopic drama. A gangster's rise to power and politics. Tone: intense, gritty, bleak.
+Premise of B: Gangster crime drama. A young man navigates the underworld of Mumbai's gang wars. Tone: gritty, intense, bleak.
+Style of A: Indian neo-noir
+Style of B: Indian neo-noir
+Shared genres: crime
+Shared themes: power struggle, corruption
+Shared people: none","Both films are crime dramas with intense, gritty, and bleak tones, set in a style of Indian neo-noir.",yes,
+Q126511469|Q39069893:826dc87b:1b961f69,The Long Walk (2025),Fahrenheit 451 (2018),"Style of A: American New Wave
+Style of B: American new wave
+Shared genres: science fiction, dystopian fiction
+Shared themes: none
+Shared people: none",Both films are science fiction and dystopian fiction movies that share the American New Wave style.,yes,Evidence issue: American New Wave is a 1960s-70s movement; neither film belongs to it.
+Q1280565|Q500460:e9c04c25:63c6a2a2,Repo Man (1984),Evolution (2001),"Premise of A: Sci-fi comedy. A young man becomes a repo man and gets caught up in an alien invasion. Tone: humorous, irreverent, offbeat.
+Premise of B: Comedy Action Sci-Fi. Alien organisms rapidly evolve and threaten human life. Tone: absurd, juvenile, over-the-top.
+Shared genres: science fiction, science fiction comedy, comedy
+Shared themes: alien invasion, chaos theory
+Shared people: none",Both films are science fiction comedies that feature an alien invasion as a central theme.,yes,
+Q2056955|Q5467424:cbc6ffb2:b59258be,Force (2011),Khakee (2004),"Premise of A: Action thriller. A police officer's life is threatened by a vengeful drug lord. Tone: intense, gritty, emotional.
+Premise of B: Action thriller. Police escort a captured terrorist to safety. Tone: tense, gritty, intense.
+Style of A: Bollywood Action Cinema
+Style of B: Bollywood Action Cinema
+Shared genres: none
+Shared themes: revenge, corruption, loyalty, betrayal
+Shared people: none","Both films are action thrillers with intense, gritty, and emotional tones, exploring themes of revenge, corruption, loyalty, and betrayal.",no,"'emotional' is only in A; B is tense, gritty, intense."
+Q1367548|Q970089:8d871981:fe82ffc8,"Sex, Lies, and Videotape (1989)",Unfaithful (2002),"Premise of A: Psychological drama. A woman's marriage is exposed through a series of intimate video recordings. Tone: subtle, nuanced, restrained.
+Premise of B: Character-driven drama. A married woman's affair with a younger man leads to a dark and complex situation. Tone: somber, serious, introspective.
+Shared genres: drama
+Shared themes: infidelity, deception, secrets, guilt
+Shared people: none","Both films are dramas that explore themes of infidelity, deception, secrets, and guilt through subtle and nuanced storytelling.",no,"'subtle' and 'nuanced' are only in A; B is somber, serious, introspective."
+Q113361347|Q631103:b3914aa0:9eb068ce,Honor Society (2022),Mean Girls (2004),"Premise of A: Teenage comedy-drama. A high school student manipulates her peers to secure a coveted recommendation. Tone: wry, charming, jaded.
+Premise of B: Teen comedy satire. A new student navigates high school cliques and social hierarchy. Tone: witty, sarcastic, irreverent.
+Style of A: American teen comedy
+Style of B: American teen comedy
+Shared genres: none
+Shared themes: self discovery
+Shared people: none",Both films are American teen comedies with shared themes of self discovery.,yes,
+Q123730791|Q6956598:a5a0351c:4eed6961,Naani (2004),Extra Ordinary Man (2023),"Style of A: Telugu commercial cinema
+Style of B: Telugu cinema
+Shared genres: none
+Shared themes: identity crisis
+Shared people: none",Both are Telugu cinema films.,yes,
+Q1146711|Q18202448:bf035581:22c0ef66,The Legend of 1900 (1998),A Bigger Splash (2015),"Premise of A: Melancholic musical drama. A man discovers a mysterious musician who has been living on a ship for decades. Tone: wistful, poignant, nostalgic.
+Premise of B: Psychological drama, Mystery thriller. A musician's past lover and his daughter arrive, causing tension and a tragic event. Tone: tense, wry, dark.
+Style of A: Italian neorealism
+Style of B: Italian neorealism
+Shared genres: drama
+Shared themes: isolation
+Shared people: none",Both films are dramas that share the theme of isolation and are stylistically influenced by Italian neorealism.,yes,Evidence issue: neither film is Italian neorealism.
+Q135919148|Q30637119:a0cce251:02bce47d,Escape Plan 2: Hades (2018),The Shadow's Edge (2025),"Style of A: Hong Kong action cinema
+Style of B: Hong Kong action cinema
+Shared genres: none
+Shared themes: none
+Shared people: none",Both films are classified under the style of Hong Kong action cinema.,yes,
+Q16076231|Q3534623:d822e9c0:68eab3ce,Aathi (2006),Anjaan (2014),"Premise of A: Action revenge drama. A young man seeks revenge against those who killed his family. Tone: monotonous, gritty, intense.
+Premise of B: Revenge action drama. A man seeks revenge for his brother's death. Tone: tense, intense, melodramatic.
+Shared genres: action
+Shared themes: revenge, family, loyalty, vengeance, justice, honor
+Shared people: none","Both films are action revenge dramas with intense tones, exploring themes of revenge, family, loyalty, vengeance, justice, and honor.",yes,
+Q1493314|Q1518031:eb6bef6a:d03e8a81,Nil by Mouth (1997),The War Zone (1999),"Premise of A: Social drama. A dysfunctional working-class family struggles with addiction and domestic violence. Tone: bleak, intense, gritty.
+Premise of B: Drama, Psychological Thriller. Incestuous family dynamics lead to a violent confrontation. Tone: somber, bleak, unsettling.
+Style of A: British kitchen-sink realism
+Style of B: British Kitchen-Sink Realism
+Shared genres: drama
+Shared themes: none
+Shared people: Ray Winstone (cast)",Both films are British dramas that use the style of British kitchen-sink realism.,yes,
+Q1048846|Q392915:4aca5bd1:0811e22c,The Sum of All Fears (2002),Broken Arrow (1996),"Premise of A: Action Thriller. A nuclear bomb is smuggled and detonated, causing a global crisis. Tone: tense, suspenseful, patriotic.
+Premise of B: Action Thriller. A rogue military officer steals nuclear bombs and a hero must stop him. Tone: tense, dispiriting, disposable.
+Style of A: Hollywood Blockbuster
+Style of B: Hollywood Blockbuster
+Shared genres: thriller, action, spy
+Shared themes: none
+Shared people: none","Both films are action thrillers with a tense tone, suspenseful atmosphere, and a style described as a Hollywood Blockbuster.",no,'suspenseful' is only in A; only 'tense' is shared.
+Q725539|Q72962:61ae4e59:b5dbcd81,The Town (2010),Reservoir Dogs (1992),"Premise of A: Crime drama, heist thriller. A bank robber tries to leave his life behind and start anew. Tone: tense, fatalistic, bleak.
+Premise of B: Crime thriller. A group of thieves plan and execute a heist, but things go horribly wrong. Tone: tense, dark, bleak.
+Shared genres: heist, drama, crime thriller
+Shared themes: loyalty, fate
+Shared people: none","Both films are tense, dark, and bleak crime thrillers that explore themes of loyalty and fate in a heist drama setting.",no,"'dark' is only in B; A is tense, fatalistic, bleak."
+Q126796|Q27121159:83e1737f:54bda0af,Disenchanted (2022),Brave (2012),"Premise of A: Family comedy, Satirical fantasy. A family's life is transformed into a fairy tale, but with a dark twist. Tone: predictable, humorous, sentimental.
+Premise of B: Fantasy adventure comedy. A young princess defies tradition and must repair her relationship with her mother. Tone: heartwarming, humorous, adventurous.
+Shared genres: fantasy
+Shared themes: self discovery
+Shared people: none",Both films are fantasy movies that explore the theme of self-discovery.,yes,
+Q124378349|Q190910:c7c716d9:1d1491a2,The Wild Robot (2024),Ice Age: The Meltdown (2006),"Premise of A: Animated Adventure Drama. A robot forms bonds with island wildlife after being stranded. Tone: heartfelt, delightful, uplifting.
+Premise of B: Animated comedy adventure. Animals must escape a valley before it floods. Tone: light-hearted, frantic, sentimental.
+Style of A: Computer-Generated Imagery, Modern Animation
+Style of B: American Computer-Generated Animation
+Shared genres: adventure
+Shared themes: friendship, self discovery, survival, redemption, second chances
+Shared people: none","Both films are animated adventure dramas with shared genres, themes, and styles, including computer-generated imagery and a focus on friendship and survival.",no,'drama' is only in A; B is an animated comedy adventure.
+Q61696|Q662163:7c4d675a:4768949f,Midnight Cowboy (1969),The Panic in Needle Park (1971),"Premise of A: Urban drama, gritty realism. A young man becomes a male prostitute in New York City. Tone: bleak, poignant, disturbing.
+Premise of B: Urban drama, addiction tragedy. A young woman becomes embroiled in a world of urban drug addiction. Tone: bleak, gritty, revolting.
+Style of A: American New Wave, 1960s gritty realism
+Style of B: American New Wave, gritty realism
+Shared genres: drama
+Shared themes: destitution, desperation
+Shared people: none","Both films are urban dramas with bleak, gritty tones, exploring themes of destitution and desperation through American New Wave, gritty realism styles.",yes,Borderline: 'gritty' is not in A's tone list but is in its premise and style.
+Q44280|Q7852442:f58befb0:322ec368,Jab Tak Hai Jaan (2012),Tum Bin (2001),"Style of A: Indian melodrama
+Style of B: Bollywood melodrama
+Shared genres: drama, romance
+Shared themes: unrequited love, love vs duty
+Shared people: none","Both films are Indian melodramas that share the styles of Bollywood melodrama, and genres of drama and romance.",no,Borderline: 'Bollywood melodrama' is only B's style; A is 'Indian melodrama'.
+Q3536539|Q7639243:0f86d99d:80413093,Sundarapandian (2012),Vaseegara (2003),"Premise of A: Tamil family drama comedy. A young man's love life is complicated by his friends' betrayals and rival suitors. Tone: wholesome, satisfying, confident.
+Premise of B: Tamil romantic comedy. A young man falls in love with his best friend's engaged daughter and must choose between his loyalty and love. Tone: lively, enjoyable, sentimental.
+Shared genres: none
+Shared themes: love triangle
+Shared people: none","Both films are wholesome, satisfying, and confident, with premises that feature a young man's love life complicated by rival suitors.",no,"'wholesome, satisfying, confident' and rival suitors are only in A."
+Q18154528|Q531310:cfe46b51:b127589e,The Stanford Prison Experiment (2015),The Accused (1988),"Premise of A: Psychological drama, Social experiment thriller. Students become abusive in a prison simulation experiment. Tone: tense, chilling, thought-provoking.
+Premise of B: Social drama. A rape victim seeks justice in a corrupt system. Tone: devastating, harrowing, riveting.
+Style of A: American social realism
+Style of B: American social realism
+Shared genres: none
+Shared themes: none
+Shared people: none",Both films are American social realism dramas.,yes,
+Q115625646|Q124117129:8e13feaf:53dde9d2,Air (2023),Unstoppable (2024),"Premise of A: Biographical sports drama. Underdog brand signs talented basketball player. Tone: entertaining, fast-paced, passionate.
+Premise of B: Inspirational sports drama. Underdog athlete overcomes adversity to achieve success. Tone: heartwarming, uplifting, genuine.
+Style of A: American sports film tradition
+Style of B: American sports film tradition
+Shared genres: biographical
+Shared themes: none
+Shared people: none",Both films are biographical sports dramas that follow the American sports film tradition.,yes,
+Q107584214|Q2818330:996e6f4d:04ae3903,7 Khoon Maaf (2011),Darlings (2022),"Premise of A: Psychological drama, Black comedy. A woman marries and murders her husbands due to their flaws. Tone: dark, wry, bleak.
+Premise of B: Dark comedy thriller. A woman seeks revenge on her abusive husband after a miscarriage. Tone: bitter, dark, absurdist.
+Shared genres: black comedy
+Shared themes: revenge
+Shared people: none",Both films are dark comedies that feature a woman seeking revenge against a flawed or abusive male figure in their lives.,yes,
+Q22712210|Q644552:b277655a:dafd4f06,Fifty Shades Freed (2018),9½ Weeks (1986),"Premise of A: Erotic romance thriller. A wealthy couple's relationship is tested by a stalker and a pregnancy. Tone: tense, melodramatic, shallow.
+Premise of B: Erotic drama, BDSM romance. A young woman becomes increasingly dependent on her dominant partner. Tone: intense, dark, sensual.
+Shared genres: erotic, drama, romance
+Shared themes: power dynamics
+Shared people: Kim Basinger (cast)","Both films are erotic dramas that explore power dynamics in relationships, with a focus on the darker aspects of romance.",no,Changed yes -> no in Claude's review 2026-12-24: 'darker aspects of romance' fits only B ('dark').
+Q126391409|Q486822:771ea327:a8d25593,The Bluff (2026),Robin Hood: Prince of Thieves (1991),"Premise of A: Swashbuckler adventure. A retired pirate's past comes back to haunt her. Tone: blood-soaked, pulpish, bleak.
+Premise of B: Action adventure. A heroic outlaw battles a corrupt sheriff in medieval England. Tone: violent, bleak.
+Shared genres: swashbuckler, action, drama
+Shared themes: revenge, redemption, betrayal, honor, deception, loyalty
+Shared people: none","Both films are swashbuckler and action dramas that explore themes of revenge, redemption, betrayal, honor, deception, and loyalty.",yes,
+Q185658|Q608079:6537d7b8:9f499d0a,Indiana Jones and the Last Crusade (1989),The Castle of Cagliostro (1979),"Premise of A: Action-adventure comedy. Father-son duo searches for Holy Grail. Tone: light-hearted, humorous.
+Premise of B: Action-adventure comedy. Thieves uncover a counterfeiting operation and a royal conspiracy. Tone: light-hearted, humorous.
+Shared genres: none
+Shared themes: redemption
+Shared people: none",Both films are action-adventure comedies with a light-hearted and humorous tone.,yes,
+Q391784|Q959853:11446257:8b44cbfd,Scream 3 (2000),Halloween 4: The Return of Michael Myers (1988),"Premise of A: Slasher horror, metafiction. A serial killer targets a film production based on a previous murder case. Tone: genuinely scary, highly amusing.
+Premise of B: Slasher horror. A masked killer returns to his hometown to target a young girl. Tone: tense, suspenseful, bleak.
+Style of A: American metafictional horror
+Style of B: American horror film tradition
+Shared genres: horror, slasher
+Shared themes: none
+Shared people: none",Both films are horror and slasher films.,yes,
+Q108314506|Q124364048:3341e4ed:1bbf636b,The Banshees of Inisherin (2022),Father Mother Sister Brother (2025),"Premise of A: Black comedy drama. A lifelong friendship is abruptly ended, leading to a series of escalating confrontations. Tone: bitter, melancholic, darkly humorous.
+Premise of B: Character study, Family drama, Black comedy. Families hide their true lives from each other, revealing their secrets and insecurities. Tone: wry, bittersweet, subtle.
+Shared genres: none
+Shared themes: none
+Shared people: none","Both films are black comedies with a bitter tone, and both are also dramas with a melancholic tone.",no,'melancholic' is only in A; B is bittersweet rather than bitter.
+Q17893055|Q18324869:1f3182ce:44881011,Magic Mike XXL (2015),Everybody Wants Some!! (2016),"Style of A: American new wave
+Style of B: American new wave
+Shared genres: comedy drama
+Shared themes: friendship, self discovery
+Shared people: none","Both films are American new wave comedies that share the genres of comedy and drama, and the themes of friendship and self discovery.",yes,Evidence issue: American New Wave is a 1960s-70s movement; neither film belongs to it.
+Q56419916|Q72397975:a90d493e:b127589e,The Trial of the Chicago 7 (2020),Just Mercy (2019),"Style of A: American social realism
+Style of B: American Social Realism
+Shared genres: none
+Shared themes: none
+Shared people: none",Both films are American social realism dramas.,no,Borderline: only the social realism style is given; 'drama' is not in the evidence.
+Q780981|Q795042:6a099434:7c0e6164,Bill & Ted's Excellent Adventure (1989),Land of the Lost (2009),"Premise of A: Time-travel comedy. Two friends travel through time to pass a history class. Tone: lighthearted, goofy.
+Premise of B: Adventure comedy. Scientists and adventurers travel through time to a prehistoric world. Tone: goofy, kid-unfriendly.
+Shared genres: science fiction, science fiction comedy
+Shared themes: friendship, time travel, adventure
+Shared people: none",Both films are science fiction comedies that feature time travel as a central element and emphasize the importance of friendship.,yes,
+Q1338994|Q270410:c8174375:dfecdd2b,Hostel: Part III (2011),Saw II (2005),"Premise of A: Torture horror, survival thriller. Group of friends are kidnapped and forced to participate in a twisted game of survival. Tone: gruesome, intense, bleak.
+Premise of B: Torture horror, Survival thriller. Trapped victims must survive gruesome tests to uncover hidden antidotes. Tone: dark, depraved, tense.
+Style of A: American extreme horror
+Style of B: American extreme horror
+Shared genres: slasher, splatter
+Shared themes: deception, obsession
+Shared people: none","Both films are torture horror and survival thrillers with a tone of gruesome and intense, and dark and depraved.",no,'intense' is only in A; 'dark' and 'depraved' only in B.
+Q111962910|Q2698322:d9326ea3:32534f47,The Burial (2023),Arbitrage (2012),"Premise of A: Corporate drama, Legal thriller. A funeral home owner sues a rival company for exploiting minority communities. Tone: tense, wry, outraged.
+Premise of B: Financial thriller, Corporate drama. A wealthy businessman's life unravels after a fatal car crash and a cover-up. Tone: tense, dark, unsettling.
+Shared genres: none
+Shared themes: corporate greed, power dynamics, morality, accountability, deception
+Shared people: none","Both films are corporate dramas, and both films are legal thrillers, and both films feature corporate greed, power dynamics, morality, accountability, and deception.",no,'Legal thriller' is only in A; B is a financial thriller.
+Q279057|Q348534:0b76716f:c97e561e,3000 Miles to Graceland (2001),Payback (1999),"Style of A: American neo-noir
+Style of B: American neo-noir
+Shared genres: heist, action
+Shared themes: betrayal, revenge, deception, chaos, survival, loyalty
+Shared people: none","Both films are American neo-noir heist action movies that explore themes of betrayal, revenge, deception, chaos, survival, and loyalty.",yes,
+Q62568912|Q96380091:5b491d25:5fd10ab1,Mardaani 2 (2019),HIT: The First Case (2020),"Style of A: Indian neo-noir
+Style of B: Indian neo-noir
+Shared genres: none
+Shared themes: trauma, revenge, vengeance
+Shared people: none","Both films are Indian neo-noir, and share the themes of trauma, revenge, and vengeance.",yes,
+Q573823|Q80322358:3f3e33bc:793169ff,John Wick: Chapter 4 (2023),Hard Boiled (1992),"Premise of A: Action, Thriller, Revenge. A retired assassin seeks revenge against a powerful organization. Tone: gritty, intense, vengeful.
+Premise of B: Action Thriller. Undercover cop and assassin team up to take down a Triad boss. Tone: tense, gritty, unpredictable.
+Style of A: Hong Kong action cinema
+Style of B: Hong Kong action cinema
+Shared genres: action, crime
+Shared themes: vengeance, loyalty, redemption, honor, betrayal, code of conduct
+Shared people: none","Both films are action thrillers with a gritty tone, sharing the genres of action and crime, and the themes of vengeance, loyalty, and redemption.",yes,
+Q115858816|Q131466792:ac0704dd:022f6a68,Humint (2026),12.12: The Day (2023),"Premise of A: Spy thriller. Intelligence agents from rival nations vie for control of a valuable human asset. Tone: tense, suspenseful, gritty.
+Premise of B: Political thriller. Military coup and power struggle in a country. Tone: tense, suspenseful, dark.
+Style of A: Korean neorealism
+Style of B: Korean neorealism
+Shared genres: action
+Shared themes: betrayal
+Shared people: Park Hae-joon (cast)","Both films are spy thrillers with tense, suspenseful, and gritty tones, and both feature Korean neorealism style.",no,'Spy thriller' and 'gritty' are only in A; B is a political thriller. Evidence issue: Humint is 'Korean neorealism' here but 'Korean neo-noir' in the Project Y row.
+Q1089283|Q65552638:a5cd8f51:777cf8f7,Child's Play 3 (1991),The Banana Splits Movie (2019),"Style of A: American B-movie horror
+Style of B: American B-movie horror
+Shared genres: horror, slasher
+Shared themes: childhood trauma, violence as entertainment, corporate greed
+Shared people: none",Both films are American B-movie horror movies that share the genres of horror and slasher.,yes,
+Q135319573|Q13897247:8e7db69c:72a8dab6,Mahavatar Narsimha (2025),Baahubali: The Beginning (2015),"Style of A: Indian devotional cinema
+Style of B: Indian epic cinema
+Shared genres: none
+Shared themes: none
+Shared people: none",Both are Indian films.,yes,
+Q47461719|Q919135:ced9fb2b:fbbee159,Cashback (2006),"Juliet, Naked (2018)","Style of A: British indie romantic comedy
+Style of B: British indie comedy
+Shared genres: drama, comedy drama
+Shared themes: obsession
+Shared people: none","Both films are British indie comedies and share the genres of drama and comedy drama, as well as the theme of obsession.",yes,
+Q782465|Q866048:549386a1:fcc3b5e5,Last Vegas (2013),Grumpier Old Men (1995),"Style of A: American mainstream comedy
+Style of B: American mainstream comedy
+Shared genres: buddy, romantic comedy
+Shared themes: friendship, grief, letting go
+Shared people: none",Both films are American mainstream comedies that share buddy and romantic comedy genres and themes of friendship and letting go.,yes,
+Q41493467|Q919624:e4b3a0d3:c5cade0c,Revenge (1990),The Equalizer 2 (2018),"Premise of A: Vigilante revenge drama. A retired aviator seeks revenge against a crime boss who wronged him and his lover. Tone: gritty, bleak, intense.
+Premise of B: Vigilante action thriller. A retired operative seeks revenge for a colleague's murder. Tone: tense, gritty, bleak.
+Shared genres: thriller, action
+Shared themes: none
+Shared people: none","Both films are gritty, bleak, and intense vigilante revenge dramas with thriller and action genres.",no,'intense' and 'drama' are only in A; B is a tense vigilante action thriller.
+Q300552|Q842720:6b6f328d:74d05f18,A Serbian Film (2010),Hostel (2005),"Shared genres: horror, splatter, thriller
+Shared themes: exploitation, desensitization
+Shared people: none","Both films are horror, splatter, and thriller movies that explore themes of exploitation and desensitization.",yes,
+Q137356269|Q42726338:f0eb2f58:e5e7f047,Buddy (2026),It Chapter Two (2019),"Premise of A: Children's horror anthology. Children trapped in a supernatural TV show must escape. Tone: dark, unsettling, eerie.
+Premise of B: Supernatural horror, coming-of-age drama. A group of childhood friends face their fears and defeat a supernatural entity. Tone: tense, bleak, emotional.
+Shared genres: horror, slasher
+Shared themes: childhood trauma
+Shared people: none",Both films are horror movies with a slasher element and explore the theme of childhood trauma.,yes,
+Q1140216|Q1243013:c471329b:92a5b46a,Piranha (1978),Friday the 13th Part III (1982),"Style of A: American exploitation
+Style of B: American Exploitation
+Shared genres: horror
+Shared themes: survival horror
+Shared people: none",Both films are American exploitation horror movies that share the theme of survival horror.,yes,
+Q108392396|Q141539509:6f34e66e:da93c687,Yeh Prem Mol Liya (2026),Rocky Aur Rani Ki Prem Kahani (2023),"Premise of A: Social drama, Family comedy-drama. A family's cultural differences lead to a lawsuit and a reevaluation of traditional marriage norms. Tone: witty, heartwarming, thought-provoking.
+Premise of B: Family drama, Romantic comedy. Cultural differences lead to a romance between two young people from different backgrounds. Tone: loud, melodramatic, sweet.
+Style of A: Bollywood melodrama
+Style of B: Bollywood melodrama
+Shared genres: none
+Shared themes: family dynamics
+Shared people: none","Both films are Bollywood melodramas that explore family dynamics, with a focus on cultural differences and traditional marriage norms.",no,'traditional marriage norms' is only in A.
+Q16980741|Q1820145:e4041e12:5a22e8da,Leprechaun 2 (1994),The Final Girls (2015),"Style of A: American B-movie horror
+Style of B: American indie horror
+Shared genres: horror, slasher
+Shared themes: none
+Shared people: none",Both films are American horror movies that belong to the slasher genre.,yes,
+Q1217234|Q2333710:1b3b1b85:8fcfaf26,The Parent Trap (1961),Jumping the Broom (2011),"Premise of A: Family romantic comedy. Identical twin sisters reunite their estranged parents. Tone: cheerful, lighthearted.
+Premise of B: Romantic comedy with elements of family drama. A wedding brings together two families with secrets and misunderstandings. Tone: heartwarming, lighthearted, sentimental.
+Shared genres: romantic comedy
+Shared themes: none
+Shared people: none","Both films are romantic comedies with lighthearted tones, featuring cheerful and heartwarming storylines.",no,Borderline: 'cheerful' is only in A and 'heartwarming' only in B.
+Q117085614|Q27921157:690dee40:7e350602,One Battle After Another (2025),Sicario: Day of the Soldado (2018),"Premise of A: Action thriller, conspiracy drama. A father-daughter duo evade a vengeful government agent. Tone: tense, intense, emotional.
+Premise of B: Action thriller. US agents spark a cartel war to combat ISIS. Tone: tense, ruthless, grim.
+Style of A: American new wave, neo-noir
+Style of B: neo-noir, American crime cinema
+Shared genres: drama, thriller, action, crime
+Shared themes: none
+Shared people: none","Both films are action thrillers with tense and intense tones, and both are classified under the genres of drama, thriller, action, and crime.",no,"'intense' is only in A; B is tense, ruthless, grim."
+Q1215038|Q513411:addd8fb6:47654d03,Adventures in Babysitting (1987),License to Drive (1988),"Premise of A: Teen comedy adventure. Teenagers get caught up in a car theft operation. Tone: sweet, amiable.
+Premise of B: Teenage coming-of-age comedy. Teenager tries to get driver's license to impress crush. Tone: lighthearted, silly.
+Style of A: American teen comedy
+Style of B: American teen comedy
+Shared genres: none
+Shared themes: chaos, trust issues
+Shared people: none",Both films are American teen comedies with shared themes of chaos and trust issues.,yes,
+Q1427222|Q280928:0628d434:61c1dae5,Candy (2006),Postcards from the Edge (1990),"Style of A: Australian independent cinema
+Style of B: American independent cinema
+Shared genres: drama
+Shared themes: addiction
+Shared people: none","Both films are dramas that share the theme of addiction, which is a common thread in their respective styles of Australian and American independent cinema.",yes,
+Q1008351|Q555687:6c829145:0744dd0b,The Man Who Shot Liberty Valance (1962),Rio Bravo (1959),"Premise of A: Western drama. A young lawyer confronts a ruthless outlaw in a lawless frontier town. Tone: elegiac, pensive, thoughtful.
+Premise of B: Western drama. Small-town sheriff faces off against ruthless land baron and his men. Tone: gritty, tense, heroic.
+Style of A: American Western classic
+Style of B: American classic Western
+Shared genres: Western
+Shared themes: gun culture, honor, redemption
+Shared people: John Wayne (cast)","Both films are Western dramas with shared themes of gun culture, honor, and redemption, and both feature John Wayne in the cast.",yes,
+Q19573620|Q73547318:637e380b:7630e3b9,Awake (2021),Patient Zero (2018),"Shared genres: science fiction, apocalyptic
+Shared themes: apocalypse, human condition
+Shared people: none",Both films are science fiction and apocalyptic movies that explore the human condition.,yes,
+Q111464581|Q56241212:7d4c2030:7db052e1,In the Tall Grass (2019),Wolf Man (2025),"Style of A: American folk horror
+Style of B: American folk horror
+Shared genres: horror, thriller, supernatural horror
+Shared themes: family dynamics
+Shared people: none","Both films are American folk horror movies that share the genres of horror, thriller, and supernatural horror, and the theme of family dynamics.",yes,
+Q180405|Q47296:de5a7fee:4faca944,Family Plot (1976),Fracture (2007),"Style of A: American neo-noir
+Style of B: Contemporary American neo-noir
+Shared genres: crime, thriller
+Shared themes: deception, guilt, revenge
+Shared people: none","Both films are American neo-noir crime thrillers that explore themes of deception, guilt, and revenge.",yes,
+Q2545805|Q26966359:5cd0797b:7a188443,Trust (1990),I Believe in Unicorns (2014),"Premise of A: Coming-of-age drama. Teenage girl's pregnancy and tumultuous relationships lead to chaos and tragedy. Tone: bleak, intense, disturbing.
+Premise of B: Coming-of-age drama. Teenagers escape their troubled lives on a road trip. Tone: emotional, poignant, intense.
+Style of A: American independent cinema
+Style of B: American independent cinema
+Shared genres: drama
+Shared themes: abuse of power
+Shared people: none","Both films are coming-of-age dramas with intense tones, sharing the genre of drama and theme of abuse of power.",yes,
+Q135932|Q875904:5b10c30b:69ce6df6,Bride of Frankenstein (1935),The Invisible Man (1933),"Shared genres: horror, science fiction
+Shared themes: madness, obsession, isolation
+Shared people: James Whale (director)","Both films are horror and science fiction movies directed by James Whale, exploring themes of madness, obsession, and isolation.",yes,
+Q107312025|Q1723681:65a0c430:25b07701,Kandukondain Kandukondain (2000),Raksha Bandhan (2022),"Premise of A: Family drama, Romantic comedy. A family's life is transformed after the death of their patriarch, leading to unexpected relationships and changes. Tone: warm, poignant, humorous.
+Premise of B: Family drama. A family's struggles with dowry and societal expectations. Tone: emotional, sentimental.
+Style of A: Indian family melodrama
+Style of B: Indian melodrama
+Shared genres: none
+Shared themes: redemption, second chances
+Shared people: none",Both films are Indian melodramas that explore themes of redemption and second chances in a family drama setting.,yes,
+Q27590064|Q499935:4031cf11:25f3f3a5,Insidious: The Last Key (2018),Poltergeist II: The Other Side (1986),"Style of A: American horror film tradition
+Style of B: American horror film tradition
+Shared genres: supernatural horror, horror, ghost
+Shared themes: redemption
+Shared people: none","Both are American horror films that follow the supernatural horror and horror genres, sharing the theme of redemption.",yes,
+Q29871|Q52151376:6cfabed8:d8823e4b,Life or Something Like It (2002),After Everything (2018),"Premise of A: Romantic Drama. A woman's impending death prompts her to reevaluate her life and relationships. Tone: bittersweet, reflective, uplifting.
+Premise of B: Romantic drama. A young couple's relationship is tested by the husband's cancer diagnosis and treatment. Tone: bittersweet, poignant, introspective.
+Shared genres: drama
+Shared themes: second chances, letting go
+Shared people: none","Both films are Romantic Dramas with bittersweet, poignant, and introspective tones, exploring themes of second chances and letting go.",no,'poignant' is only in B; only 'bittersweet' is shared.
+Q3595075|Q6402794:9b4c064e:f0ce479d,Khuda Gawah (1992),Tezz (2012),"Premise of A: Action Adventure Epic. A man must bring back the head of a killer to marry his love. Tone: gritty heroic melodramatic.
+Premise of B: Action thriller. A deported man seeks revenge and tries to reunite with his family. Tone: tense, intense, emotional.
+Shared genres: none
+Shared themes: redemption, revenge, justice, vendetta
+Shared people: none","Both films feature a theme of revenge, with a protagonist seeking to avenge a past wrong and restore justice.",yes,"Changed no -> yes in Claude's review 2026-12-24: the sentence restates the shared themes revenge and justice. Was: Borderline: A's protagonist brings back a killer's head in order to marry, not to avenge a wrong done to him."
+Q114314695|Q1254088:704d2855:97a16e8c,Kingdom of the Planet of the Apes (2024),After Earth (2013),"Shared genres: adventure, post-apocalyptic, science fiction, drama
+Shared themes: survival, redemption
+Shared people: none","Both films are adventure, post-apocalyptic, science fiction, and drama movies that share themes of survival and redemption.",yes,
+Q631110|Q743487:82299916:fa3e5715,Baby Boom (1987),One Fine Day (1996),"Premise of A: Screwball romantic comedy. A driven businesswoman becomes a mother and starts a new business. Tone: breezy, witty, sentimental.
+Premise of B: Screwball romantic comedy. Two single parents navigate their children's day and their own romance. Tone: sunny, pleasant.
+Shared genres: romantic comedy
+Shared themes: none
+Shared people: none","Both are screwball romantic comedies with breezy, witty, and sentimental tones.",no,"'breezy, witty, sentimental' are only in A; B is sunny, pleasant."
+Q486417|Q76824:4cd6754e:c9e3ac14,Cat Ballou (1965),Support Your Local Sheriff! (1969),"Premise of A: Western comedy. A young woman becomes an outlaw to avenge her father's murder. Tone: lighthearted, satirical.
+Premise of B: Western comedy. A lone gunfighter takes on a corrupt family in a lawless frontier town. Tone: lighthearted, humorous.
+Shared genres: comedy, Western
+Shared themes: none
+Shared people: none",Both films are Western comedies with lighthearted and humorous tones.,no,Changed yes -> no in Claude's review 2026-12-24: 'humorous' is only B's tone. Was: Borderline: 'humorous' is only in B's tone; A is a satirical comedy.
+Q106311043|Q3266461:20d643a2:357913bd,Where the Crawdads Sing (2022),Mud (2012),"Style of A: American Southern Gothic
+Style of B: American Southern Gothic
+Shared genres: drama, coming-of-age
+Shared themes: none
+Shared people: none",Both films are American Southern Gothic dramas and coming-of-age stories.,yes,
+Q182212|Q23006268:8a83a7b5:042b4493,Venom (2018),Spider-Man 3 (2007),"Style of A: Mainstream Hollywood Blockbuster
+Style of B: Hollywood blockbuster
+Shared genres: superhero, thriller
+Shared themes: vengeance
+Shared people: none","Both films are mainstream Hollywood blockbusters that share the genres of superhero and thriller, and the theme of vengeance.",yes,
+Q131313219|Q660699:061c1de7:d07deaae,Wimbledon (2004),The Dink (2026),"Premise of A: Romantic comedy. A middle-aged tennis player finds love and wins Wimbledon. Tone: light, sentimental, optimistic.
+Premise of B: Sports comedy. A former tennis prodigy learns to play pickleball and finds love. Tone: warm, lighthearted, sentimental.
+Shared genres: sport
+Shared themes: second chance
+Shared people: none","Both films are romantic comedies with a light, sentimental, and optimistic tone, and both feature a second chance theme.",no,'Romantic comedy' and 'optimistic' are only in A; B is a sports comedy.
+Q126405648|Q690892:33af1e1b:87187cbd,The Sheep Detectives (2026),Babe: Pig in the City (1998),"Premise of A: Whodunit Comedy. A group of sheep solve a murder mystery on a farm. Tone: droll, sweet, sentimental.
+Premise of B: Family comedy adventure. A farm animal navigates city life and helps its friends in a series of misadventures. Tone: whimsical, melancholic, offbeat.
+Style of A: British Family-Friendly Cinema
+Style of B: British children's film tradition
+Shared genres: comedy
+Shared themes: none
+Shared people: none",Both films are comedies and are part of the British family-friendly cinema and British children's film tradition styles.,yes,
+Q111530175|Q64576691:34caac1a:96891c7c,Color Out of Space (2019),The Boogeyman (2023),"Premise of A: Lovecraftian cosmic horror. A family is terrorized by an otherworldly force that corrupts their environment and sanity. Tone: uneven, intense, bleak.
+Premise of B: Supernatural horror. Family terrorized by supernatural entity. Tone: tense, suspenseful, eerie.
+Shared genres: horror
+Shared themes: none
+Shared people: none",Both films are horror movies that feature a family being terrorized by a supernatural or otherworldly force.,yes,
+Q108745|Q795040:2f79c428:c3a1c803,Ghostbusters (1984),Bill & Ted's Bogus Journey (1991),"Shared genres: fantasy, science fiction, buddy, ghost
+Shared themes: friendship, good vs evil
+Shared people: none",Both films are buddy movies that feature a ghost as a central element in their fantasy and science fiction genres.,yes,
+Q20650045|Q830324:e975bdb1:f66daeb0,Wiener-Dog (2016),Best in Show (2000),"Premise of A: Black comedy anthology. A series of interconnected vignettes about a wiener dog's journey. Tone: deadpan, absurdist, bleak.
+Premise of B: Absurdist comedy. Competitive dog owners and their eccentricities. Tone: wry, lighthearted, quirky.
+Shared genres: comedy
+Shared themes: none
+Shared people: none","Both films are absurdist comedies with a deadpan tone, featuring eccentric characters in a series of interconnected vignettes.",no,"'deadpan' and interconnected vignettes are only in A; B is wry, lighthearted, quirky."
+Q1121918|Q48495861:710ee2fe:a8235457,Housefull 4 (2019),Duplicate (1998),"Premise of A: Body-swap comedy. Reincarnated souls try to relive past love in a chaotic wedding. Tone: silly, wacky, absurd.
+Premise of B: Body-swap comedy. A man's doppelganger tries to take his place in life, causing chaos and confusion. Tone: light-hearted, absurd.
+Style of A: Bollywood comedy
+Style of B: Bollywood comedy
+Shared genres: none
+Shared themes: love triangle, identity crisis
+Shared people: none","Both films are body-swap comedies with a light-hearted, absurd tone and are classified as Bollywood comedies.",no,"Changed yes -> no in Claude's review 2026-12-24: 'light-hearted' is only B's tone. Was: Borderline: 'light-hearted' is only in B; accepted as close to A's 'silly, wacky'."
+Q41754|Q651196:3cfd554b:618d27ed,Ghost Rider (2007),Hellboy II: The Golden Army (2008),"Style of A: American comic book-inspired
+Style of B: American comic book
+Shared genres: action, fantasy, superhero, horror
+Shared themes: vengeance, redemption, good vs evil
+Shared people: none","Both films are American comic book-inspired and share the genres of action, fantasy, superhero, and horror, with themes of vengeance and redemption.",yes,
+Q134520415|Q5350251:e05e348f:c051edc5,Diés Iraé (2025),Ek Thi Daayan (2013),"Premise of A: Supernatural horror thriller. A man's life is disrupted by a vengeful spirit connected to a deceased woman. Tone: tense, unsettling, eerie.
+Premise of B: Supernatural Thriller. A man's hallucinations of his dead sister lead him to uncover a witch in his family's life. Tone: tense, ominous, suspenseful.
+Shared genres: none
+Shared themes: supernatural revenge
+Shared people: none","Both films are supernatural thrillers with tense and unsettling tones, featuring a supernatural element of revenge.",no,"Borderline: 'unsettling' is only in A; B is tense, ominous, suspenseful."
+Q135458339|Q1540554:41fae5fc:6879e68d,Only You (1994),"You, Me & Tuscany (2026)","Style of A: Italian Neorealist
+Style of B: Italian Neorealist
+Shared genres: romantic comedy
+Shared themes: self discovery, second chances
+Shared people: none",Both films are romantic comedies that share the styles of Italian Neorealist and themes of self discovery and second chances.,yes,Evidence issue: neither film is Italian neorealism.
+Q16386722|Q211222:f68ee895:33798eda,The Young and Prodigious T. S. Spivet (2013),The Little Prince (2015),"Premise of A: Coming-of-age drama. A young inventor runs away to receive a prestigious award. Tone: wistful, poignant, whimsical.
+Premise of B: Fantasy Adventure Drama. A young girl befriends a retired pilot and learns about a boy who lost his rose and his way. Tone: whimsical, poignant, uplifting.
+Shared genres: drama, adventure
+Shared themes: grief, redemption
+Shared people: none","Both films are coming-of-age dramas with a tone that is wistful, poignant, and whimsical, and share the genres of drama and adventure.",no,'Coming-of-age' and 'wistful' are only in A; B is a fantasy adventure drama.
+Q474087|Q813451:c9897616:566d1d87,Beautiful Girls (1996),No Strings Attached (2011),"Premise of A: Male angst comedy-drama. A group of friends navigate relationships and adulthood. Tone: warm, thoughtful, sentimental.
+Premise of B: Romantic Comedy. Friends with benefits turns into romantic relationship. Tone: light, inconsistent, predictable.
+Shared genres: romantic comedy, drama
+Shared themes: unrequited love, heartbreak, self discovery
+Shared people: Natalie Portman (cast)","Both films are romantic comedies and dramas that explore unrequited love, heartbreak, and self-discovery with a shared cast member, Natalie Portman.",yes,
+Q20856802|Q497043:3e5dea7c:6178afe0,La La Land (2016),L.A. Story (1991),"Premise of A: Romantic Comedy with Musical Numbers. A young musician and actress navigate their passion and careers in Los Angeles. Tone: whimsical, bittersweet, heartfelt.
+Premise of B: Romantic comedy. A romantic comedy about a man's search for meaning and love in Los Angeles. Tone: silly, sweetly soulful.
+Style of A: American New Hollywood
+Style of B: American New Wave
+Shared genres: comedy drama
+Shared themes: none
+Shared people: none","Both films are romantic comedies with a comedic tone, and both are classified under the genres of comedy drama.",yes,
+Q174699|Q29406165:ef97d9a6:713e3e4a,Midnight Express (1978),A Prayer Before Dawn (2017),"Premise of A: Prison drama, survival thriller. A young man is imprisoned for smuggling and must survive harsh conditions to escape. Tone: tense, bleak, uncompromising.
+Premise of B: Prison drama, survival thriller. A troubled addict is imprisoned and must survive harsh conditions. Tone: gritty, intense, bleak.
+Shared genres: drama
+Shared themes: corruption, survival, violence, resilience
+Shared people: none","Both films are prison dramas, survival thrillers with a bleak tone, exploring themes of corruption, survival, violence, and resilience.",yes,
+Q185490|Q839434:409ba465:49824601,Hereafter (2010),What Dreams May Come (1998),"Premise of A: Spiritual drama. Exploring the afterlife through interconnected lives. Tone: poignant, sentimental, gentle.
+Premise of B: Romantic Drama. A man's love for his wife transcends death, leading him to rescue her from a nightmarish afterlife. Tone: affecting, poignant, melancholic.
+Shared genres: drama, fantasy
+Shared themes: afterlife, grief, loss, redemption
+Shared people: none","Both films are spiritual dramas that explore the afterlife through interconnected lives, sharing a poignant and sentimental tone.",no,'interconnected lives' and 'sentimental' are only in A.
+Q114740513|Q1336293:a0a9d0a9:0de8e1f3,Dumb Money (2023),Boiler Room (2000),"Premise of A: Financial drama, satire. Underdog investors take on powerful hedge funds in a stock market battle. Tone: witty, irreverent, tense.
+Premise of B: Corporate crime drama. A young stockbroker becomes embroiled in a corrupt brokerage firm's pump and dump schemes. Tone: cynical, dark, satirical.
+Style of A: American indie, 2020s financial cinema
+Style of B: American indie drama
+Shared genres: drama
+Shared themes: systemic failure
+Shared people: none",Both films are financial dramas that critique systemic failure through satirical and cynical tones in the American indie style.,no,"'cynical' is only in B; A is witty, irreverent, tense."
+Q1139072|Q87126244:e08451de:5c40035c,The Northman (2022),The Scorpion King 2: Rise of a Warrior (2008),"Premise of A: Viking revenge epic. A vengeful warrior seeks to avenge his father's murder and reclaim his rightful place. Tone: grisly, nihilistic, intense.
+Premise of B: Fantasy adventure. A hero seeks revenge against a powerful king. Tone: cheap, mind-numbingly simple, ugly.
+Shared genres: none
+Shared themes: revenge, loyalty, deception, redemption, vengeance
+Shared people: none","Both films feature a premise centered around revenge, with a vengeful warrior or hero seeking to avenge a past wrong or injustice.",yes,
+Q7461598|Q7936066:59f7b58b:142ee380,Shahenshah (1988),Vishwatma (1992),"Premise of A: Action thriller. A corrupt cop's son seeks revenge for his father's death by fighting crime as a masked vigilante. Tone: gritty, intense, vengeful.
+Premise of B: Action Thriller. A police officer must capture a notorious crime lord in a foreign country. Tone: intense, patriotic.
+Style of A: Bollywood masala
+Style of B: Bollywood Masala
+Shared genres: none
+Shared themes: corruption
+Shared people: none",Both films are action thrillers with an intense tone and share the theme of corruption.,yes,
+Q209505|Q500403:50115049:328d4bcc,The Fog (1980),The Ward (2010),"Style of A: American New Wave
+Style of B: American New Wave
+Shared genres: horror, supernatural horror, independent, thriller, supernatural
+Shared themes: revenge
+Shared people: John Carpenter (director)","Both films are horror, supernatural horror, independent, thriller, and supernatural movies directed by John Carpenter in the American New Wave style.",yes,"Evidence issue: American New Wave is a poor fit for either film, especially The Ward (2010)."
+Q463313|Q517265:32b68446:a2bc170e,Romeo + Juliet (1996),Romeo and Juliet (1968),"Premise of A: Tragic love drama. Star-crossed lovers from feuding families fall in love and die in tragic circumstances. Tone: bleak, intense, melodramatic.
+Premise of B: Tragic romance. Star-crossed lovers from feuding families fall in love and ultimately die. Tone: melancholic, intense, tragic.
+Shared genres: romance, drama
+Shared themes: star crossed lovers, family feud, fate vs free will, social class
+Shared people: none","Both films are tragic love dramas with star-crossed lovers from feuding families, sharing romance, drama genres, and themes of family feud and fate vs free will.",yes,
+Q10858674|Q17184103:5d4968b5:d04fee1d,The Woman in Gold (2015),Big Eyes (2014),"Style of A: Austrian art house realism
+Style of B: American art house realism
+Shared genres: drama, biographical, trial
+Shared themes: none
+Shared people: none","Both films are dramas and biographical films, and both films are also part of the trial genre.",yes,
+Q114889877|Q122909399:6907169a:41641fd1,Fighter (2024),Sky Force (2024),"Premise of A: Military action drama. Pilots counter terrorist threats and engage in aerial combat. Tone: tense, patriotic, intense.
+Premise of B: Patriotic war drama. A pilot's bravery and sacrifice are revealed years after a war. Tone: emotional, restrained.
+Shared genres: none
+Shared themes: betrayal, sacrifice, loyalty, revenge, redemption, heroism
+Shared people: none","Both films are military action dramas that feature pilots engaging in aerial combat and counter terrorist threats, with a tense and patriotic tone.",no,"Counter-terrorism, aerial combat and 'tense' are only in A. Evidence issue: Sky Force was released in January 2025, not 2024."
+Q1423563|Q1423873:f6d7157d:0878977c,Maine Pyaar Kyun Kiya? (2005),Yes Boss (1997),"Premise of A: Romantic comedy. A man's web of lies leads to a mistaken marriage. Tone: light-hearted, playful, sentimental.
+Premise of B: Romantic comedy. A young man becomes embroiled in his boss's schemes to trap a wealthy woman, but falls in love with her instead. Tone: witty, lighthearted, sentimental.
+Shared genres: comedy drama
+Shared themes: family dynamics, social status
+Shared people: Sanjay Chhel (writer)","Both films are romantic comedies with light-hearted and sentimental tones, and share the genres of comedy drama and themes of family dynamics and social status.",yes,
+Q126930033|Q65057444:1f9cf48f:c5e9bddf,A Boy Called Christmas (2021),The Magic Faraway Tree (2026),"Premise of A: Fantasy Adventure. A young boy embarks on a journey to find his father and discover the magic of Christmas. Tone: whimsical, heartwarming, adventurous.
+Premise of B: Family fantasy adventure. A family discovers a magical tree that transports them to fantastical lands. Tone: whimsical, heartwarming, humorous.
+Style of A: British Family-Friendly Fantasy
+Style of B: British children's fantasy
+Shared genres: family
+Shared themes: self discovery, redemption
+Shared people: none","Both films are fantasy adventures with a whimsical, heartwarming, and adventurous tone, and share the themes of self-discovery and redemption.",yes,"Borderline: 'adventurous' is not in B's tone, but B is a fantasy adventure."
+Q125153299|Q15973073:b6e8b507:e69a1c70,The Lost Bus (2025),San Andreas (2015),"Style of A: American Disaster Movie
+Style of B: Hollywood blockbuster, American disaster film tradition
+Shared genres: disaster
+Shared themes: survival, family, loss
+Shared people: none","Both films are American disaster movies that share the genres of disaster, and themes of survival, family, and loss.",yes,
+Q602094|Q705198:00436ca6:325732b0,The Flintstones (1994),The Adventures of Rocky and Bullwinkle (2000),"Style of A: American animated comedy
+Style of B: American animated comedy tradition
+Shared genres: comedy, buddy, fantasy
+Shared themes: none
+Shared people: none","Both films are American animated comedies that share the genres of comedy, buddy, and fantasy.",yes,Evidence issue: The Flintstones (1994) is live action; Rocky and Bullwinkle is a live-action/animation hybrid.
+Q106261265|Q816772:3798e87e:10ef178d,I'm Not There (2007),Better Man (2024),"Premise of A: Experimental Biographical Drama. Multiple personas of a musician intersect and collide in a non-linear narrative. Tone: baffling, enigmatic, poetic.
+Premise of B: Musical biographical drama. A struggling musician's rise to fame and subsequent downfall. Tone: wry, self-deprecating, melancholic.
+Shared genres: biographical, musical
+Shared themes: identity crisis
+Shared people: none",Both films are biographical musical dramas that explore an identity crisis through non-linear narratives.,no,Non-linear narrative is only in A.
+Q253397|Q279378:9e5d894c:cfdcb9b5,London After Midnight (1927),Dracula (1931),"Premise of A: Vampire mystery thriller. A murder is covered up as a suicide, but the truth is revealed. Tone: sinister, creepy, bleak.
+Premise of B: Supernatural horror. A vampire terrorizes a small town and a group of people must stop him. Tone: tense, eerie, suspenseful.
+Style of A: German Expressionism
+Style of B: German Expressionism
+Shared genres: horror, drama
+Shared themes: none
+Shared people: Tod Browning (director), Tod Browning (writer)","Both films are horror dramas directed by Tod Browning, and both films feature a style of German Expressionism.",yes,
+Q124707042|Q83965418:6552bcd4:6e0c0f85,Novocaine (2025),Nobody (2021),"Premise of A: Black comedy, crime thriller. A man with a rare condition navigates a crime plot. Tone: lighthearted, humorous.
+Premise of B: Action thriller with dark humor. A mild-mannered man unleashes his hidden violent past. Tone: humorous, lighthearted, intense.
+Shared genres: comedy, action, thriller
+Shared themes: none
+Shared people: none","Both films are black comedies, crime thrillers with lighthearted and humorous tones.",no,'Crime thriller' is only in A; B is an action thriller with dark humor.
+Q1125442|Q617942:d60690e1:7d2f8d05,The Scarlet Letter (1995),The Age of Innocence (1993),"Premise of A: Period drama, historical romance. A woman is shunned by her community for an illicit affair. Tone: dodgy, entertaining.
+Premise of B: Period drama, Romance. A man is torn between his duty and his forbidden love in a rigid social hierarchy. Tone: poignant, wistful, melancholic.
+Style of A: American historical drama
+Style of B: period drama, American literary adaptation
+Shared genres: drama, romance
+Shared themes: unrequited love
+Shared people: none","Both films are period dramas, historical romances with shared genres of drama and romance, and themes of unrequited love.",yes,
+Q151903|Q925562:c48e31e0:ee8fc97f,Brokedown Palace (1999),Dirty Pretty Things (2002),"Style of A: Thai neo-realism
+Style of B: British social realism
+Shared genres: drama
+Shared themes: redemption, exploitation, freedom
+Shared people: none","Both films are dramas that share the themes of redemption, exploitation, and freedom.",yes,"Evidence issue: Brokedown Palace is an American film, not Thai neo-realism."
+Q115669537|Q97401953:4a6c34a8:e99553d7,777 Charlie (2021),Ved (2022),"Premise of A: Animal drama, Family drama. A man forms a bond with a rescued puppy and embarks on a life-changing journey. Tone: emotional, heartwarming, poignant.
+Premise of B: Romantic Drama. A man's past love returns through his daughter, forcing him to confront his emotions. Tone: sentimental, emotional, heartwarming.
+Style of A: Indian melodrama
+Style of B: Indian Melodrama
+Shared genres: none
+Shared themes: redemption, forgiveness
+Shared people: none","Both films are Indian melodramas with emotional, heartwarming, and poignant tones, sharing themes of redemption and forgiveness.",no,"'poignant' is only in A; B is sentimental, emotional, heartwarming."
+Q124304410|Q63941454:7b48d6be:79ae2a5f,Bala (2019),Do Aur Do Pyaar (2024),"Premise of A: Cringe comedy, social satire. A man's insecurities about his appearance lead to a series of comedic misunderstandings. Tone: light-hearted, ironic.
+Premise of B: Romantic comedy with satire. A married couple rekindles their romance after discovering each other's infidelities. Tone: lighthearted, sarcastic.
+Shared genres: none
+Shared themes: none
+Shared people: none",Both films are lighthearted and have an ironic or sarcastic tone.,yes,
+Q21451640|Q739498:de66223e:5995691d,Assassins (1995),John Wick: Chapter 2 (2017),"Premise of A: Action Thriller. A retired assassin is pursued by a younger, more skilled hitman. Tone: tense, dark, gritty.
+Premise of B: Action Thriller. A retired assassin is forced back into service by a crime lord's marker. Tone: tense, excessive, violent.
+Style of A: Hong Kong action cinema
+Style of B: Hong Kong action cinema
+Shared genres: action, thriller, crime
+Shared themes: loyalty, vengeance, survival, betrayal
+Shared people: none","Both films are action thrillers with tense tones, dark and gritty styles, and themes of loyalty, vengeance, survival, and betrayal.",no,"'dark' and 'gritty' are only in A; B is tense, excessive, violent."
+Q1427222|Q73534675:6a64cd36:a4be288f,Postcards from the Edge (1990),Four Good Days (2020),"Premise of A: Drama, show-biz satire. A struggling actress overcomes addiction and navigates her complicated relationship with her mother. Tone: humane, absurd.
+Premise of B: Family drama. A mother struggles to support her daughter's recovery from addiction. Tone: heartfelt, realistic, hopeful.
+Shared genres: drama
+Shared themes: addiction, mother daughter, family dynamics
+Shared people: none","Both films are dramas that explore the themes of addiction, mother-daughter relationships, and family dynamics.",yes,
+Q1158528|Q499935:9c8626e9:62f3b475,Damien: Omen II (1978),Poltergeist II: The Other Side (1986),"Shared genres: horror
+Shared themes: good vs evil
+Shared people: none",Both films are horror movies that feature a struggle between good and evil.,yes,
+Q2559102|Q465087:8b01f2d2:2c77a8c9,The Jazz Singer (1927),American Pop (1980),"Premise of A: Coming-of-age drama. A young man must choose between his family's traditional expectations and his own artistic ambitions. Tone: bittersweet, poignant.
+Premise of B: Rock-star drama, coming-of-age story. A family's struggles with music, identity, and addiction span generations. Tone: bittersweet, poignant, irreverent.
+Shared genres: musical, drama
+Shared themes: identity crisis, self discovery, redemption
+Shared people: none","Both films are coming-of-age dramas with a tone of bittersweet, poignant, and in the case of American Pop, also irreverent.",yes,
+Q1114179|Q18636742:050b4518:0a1a4694,Return to the Blue Lagoon (1991),The Light Between Oceans (2016),"Premise of A: Romantic drama. Two children, raised by a widow on a tropical island, fall in love and start a family. Tone: sentimental, naive.
+Premise of B: Melancholic family drama. A couple adopts a baby found on a beach, sparking a moral crisis. Tone: tense, sentimental, bleak.
+Shared genres: romance, drama
+Shared themes: none
+Shared people: none",Both films are romantic dramas with sentimental tones.,yes,
+Q23781129|Q6074:4892755b:8a260056,Captain Marvel (2019),Star Wars: Episode VII – The Force Awakens (2015),"Style of A: Hollywood blockbuster
+Style of B: Hollywood blockbuster
+Shared genres: science fiction, action, adventure
+Shared themes: power struggle, self discovery
+Shared people: none","Both films are Hollywood blockbusters that share the genres of science fiction, action, and adventure, and the themes of power struggle and self discovery.",yes,
+Q20814663|Q48967619:7bbabb1d:3af8a015,Descendants 3 (2019),My Little Pony: The Movie (2017),"Premise of A: Teen fantasy adventure comedy. Villain kids must stop their former friend turned villain from taking over a kingdom. Tone: light, adventurous, sentimental.
+Premise of B: Fantasy adventure comedy. Group of friends embark on a perilous journey to save their leader. Tone: charming, sweet, whimsical.
+Style of A: Disney musical fantasy
+Style of B: American Animated Musical Fantasy
+Shared genres: musical
+Shared themes: redemption, forgiveness, loyalty, self discovery, friendship
+Shared people: none","Both films are musical fantasy adventures with light, adventurous, and sentimental tones, sharing genres of musical and themes of redemption, forgiveness, loyalty, self-discovery, and friendship.",no,"'light, adventurous, sentimental' are only in A; B is charming, sweet, whimsical."
+Q12018|Q752989:7edc6e3b:1812dbb5,Nine (2009),8½ (1963),"Style of A: Italian neorealism
+Style of B: Italian Neorealism
+Shared genres: drama
+Shared themes: midlife crisis, creative block, self discovery, artistic struggle
+Shared people: none","Both films are Italian neorealist dramas that explore midlife crisis, creative block, self discovery, and artistic struggle.",yes,Evidence issue: neither film is Italian neorealism; Nine is a Hollywood musical and 8½ is post-neorealist art cinema.
+Q204374|Q762140:89752b5b:2595348c,The Help (2011),Steel Magnolias (1989),"Premise of A: Social drama, Women's empowerment comedy. Racial tensions in a 1960s Southern town. Tone: earnest, tear-jerking, heartwarming.
+Premise of B: Women's ensemble comedy-drama. Women support each other through life's challenges and losses. Tone: heartwarming, sentimental, melodramatic.
+Style of A: American Southern melodrama
+Style of B: American Southern melodrama
+Shared genres: comedy drama, female buddy, drama
+Shared themes: none
+Shared people: none","Both films are American Southern melodramas, and share the genres of comedy drama, female buddy, and drama.",yes,
+Q108586|Q367610:00a9fd86:9b9ff812,Barefoot in the Park (1967),The Proposal (2009),"Premise of A: Screwball romantic comedy. Young couple navigates marriage and differences. Tone: lighthearted, effervescent.
+Premise of B: Screwball romantic comedy. A woman marries her assistant to stay in the US, but they fall in love. Tone: lighthearted, silly.
+Style of A: Hollywood romantic comedy
+Style of B: Hollywood romantic comedy
+Shared genres: romantic comedy
+Shared themes: family dynamics
+Shared people: none","Both are screwball romantic comedies with lighthearted and effervescent tones, and share the style of Hollywood romantic comedy and the theme of family dynamics.",no,"'effervescent' is only in A; B is lighthearted, silly."
+Q113371337|Q57317060:d94d1669:cc242177,The Suicide Squad (2021),Venom: The Last Dance (2024),"Style of A: American comic book-inspired action
+Style of B: American Comic Book
+Shared genres: science fiction, superhero, action
+Shared themes: government conspiracy
+Shared people: none","Both films are American comic book-inspired action, science fiction, superhero, and action movies that feature government conspiracy themes.",yes,
+Q116178692|Q53911403:81f9711a:7528cff0,Breathe (2024),A Quiet Place: Part II (2020),"Premise of A: Post-apocalyptic survival thriller. Survivors of a catastrophic event must navigate a treacherous new world. Tone: tense, bleak, suspenseful.
+Premise of B: Post-apocalyptic survival thriller. Humanity fights for survival against deadly, sound-sensitive creatures. Tone: tense, suspenseful, bleak.
+Style of A: American Post-Apocalyptic Cinema
+Style of B: American post-apocalyptic cinema
+Shared genres: none
+Shared themes: none
+Shared people: none","Both films are post-apocalyptic survival thrillers with a tense, bleak, and suspenseful tone, set in the style of American Post-Apocalyptic Cinema.",yes,
+Q1659542|Q2036518:5114886f:9364310e,Parineeta (2005),Deewana (1992),"Style of A: Bollywood melodrama
+Style of B: Bollywood melodrama
+Shared genres: romance
+Shared themes: deception, betrayal
+Shared people: none",Both films are Bollywood melodramas that share the genres of romance and the themes of deception and betrayal.,yes,
+Q276523|Q46392313:aef80d78:662206e7,Batman & Robin (1997),Teen Titans Go! To the Movies (2018),"Premise of A: Superhero comedy. Superheroes battle villains with a focus on campy humor and spectacle. Tone: tongue-in-cheek, campy, juvenile.
+Premise of B: Superhero parody comedy. Teen superheroes try to make a movie about themselves to prove their legitimacy. Tone: playful, self-deprecating, juvenile.
+Shared genres: action
+Shared themes: deception
+Shared people: none","Both films are superhero comedies with a focus on campy humor and spectacle, and both have a juvenile tone.",no,Campy humor and spectacle are only in A; only 'juvenile' is shared.
+Q1787875|Q210111:2d3c1c94:5fdf6f93,Roxanne (1987),Ruby Sparks (2012),"Premise of A: Romantic comedy. A man's insecurities lead him to help a friend woo a woman, with unexpected consequences. Tone: witty, charming, bittersweet.
+Premise of B: Romantic Comedy. A writer's imagination brings his idealized love interest to life, with unpredictable consequences. Tone: witty, charming, slightly bittersweet.
+Style of A: American indie romantic comedy
+Style of B: American indie romantic comedy
+Shared genres: romantic comedy
+Shared themes: none
+Shared people: none","Both films are American indie romantic comedies with witty, charming, and slightly bittersweet tones.",yes,
+Q1229857|Q2067539:109adc3f:6cf8d348,Bio-Dome (1996),Old Dogs (2009),"Style of A: American gross-out comedy
+Style of B: American Mainstream Comedic
+Shared genres: buddy, comedy
+Shared themes: none
+Shared people: none",Both films are American comedies that share the buddy and comedy genres.,yes,
+Q100422251|Q815681:226687c0:5a3792b1,The Pink Panther 2 (2009),Diabolik (2021),"Premise of A: International crime comedy. A bumbling detective uncovers a complex heist and solves the case. Tone: lighthearted, absurd.
+Premise of B: Heist romantic comedy. A thief falls for his target and must escape execution. Tone: witty, playful, dark.
+Shared genres: none
+Shared themes: none
+Shared people: none",Both films are international crime comedies with lighthearted and absurd tones.,no,"'International crime comedy', 'lighthearted' and 'absurd' are only in A; B is a heist romantic comedy."
+Q18150326|Q52715693:fd5a797d:f4f2f29e,A Good Marriage (2014),What Keeps You Alive (2018),"Premise of A: Domestic thriller. A wife discovers her husband's dark secret and takes matters into her own hands. Tone: tense, wry, bleak.
+Premise of B: Psychological Thriller, Domestic Horror. A woman discovers her partner's dark secret and must escape to survive. Tone: dark, tense, bleak.
+Style of A: American Neo-Noir
+Style of B: Neo-Noir
+Shared genres: none
+Shared themes: deception
+Shared people: none","Both films are domestic thrillers with a dark and tense tone, featuring a wife discovering her partner's dark secret.",no,'dark' as a tone is only in B; 'wife' is only in A.
+Q17114310|Q7237709:3c05b8b9:032cd69c,Prahaar: The Final Attack (1991),NH10 (2015),"Premise of A: Military drama, revenge thriller. A retired soldier seeks justice for a murdered friend. Tone: tense, gritty, emotional.
+Premise of B: Thriller, revenge drama. A woman witnesses an honour killing and must escape and avenge her husband's death. Tone: tense, bleak, intense.
+Style of A: Indian social realism
+Style of B: Indian social realism
+Shared genres: none
+Shared themes: corruption, revenge
+Shared people: none","Both films are tense, gritty, and emotional, with a tone that is intense and bleak, and share the themes of corruption and revenge.",no,'gritty' and 'emotional' are only in A; 'bleak' and 'intense' only in B.
+Q18669866|Q27959516:f964f8c2:f93a39d0,Diary of a Wimpy Kid: The Long Haul (2017),Dirty Grandpa (2016),"Premise of A: Cringe comedy, family road trip. A family's disastrous road trip to a birthday party. Tone: amiable, juvenile, unfunny.
+Premise of B: Cringe comedy, road trip. A straight-laced man's grandfather disrupts his wedding plans. Tone: crass, sentimental, uneven.
+Shared genres: comedy
+Shared themes: family dynamics, embarrassment, rebellion
+Shared people: none",Both films are cringe comedies that feature a road trip as a central plot element and explore themes of family dynamics and embarrassment.,yes,
+Q2412059|Q2559560:88b22091:fb6b0329,Clockwatchers (1997),Me and You and Everyone We Know (2005),"Style of A: American independent cinema
+Style of B: American independent cinema
+Shared genres: comedy drama
+Shared themes: none
+Shared people: none",Both films are American independent cinema comedies that share the genre of comedy drama.,yes,
+Q1345359|Q325575:d8f0e3e9:e94d2654,Sweet November (2001),Dying Young (1991),"Premise of A: Doomed romance, melodrama. A woman with terminal cancer falls in love with a man and must let him go. Tone: schmaltzy, manipulative, sentimental.
+Premise of B: Melancholic romance drama. A young woman cares for a man with a terminal illness. Tone: sombre, sentimental, lukewarm.
+Style of A: American melodrama
+Style of B: American melodrama
+Shared genres: romance, drama
+Shared themes: terminal illness, letting go
+Shared people: none","Both films are American melodramas that share the genres of romance and drama, and the themes of terminal illness and letting go.",yes,
+Q595595|Q859494:1369c5de:b840359a,Big Trouble in Little China (1986),Shanghai Knights (2003),"Premise of A: Action-comedy, supernatural mayhem. A group of people must stop a supernatural villain from breaking a curse. Tone: playful, satirical.
+Premise of B: Action comedy. Two mismatched friends team up to stop a villainous plot. Tone: fun, lighthearted, silly.
+Style of A: Hong Kong action cinema
+Style of B: Hong Kong action comedy
+Shared genres: action, comedy
+Shared themes: friendship, cultural clash
+Shared people: none","Both films are action comedies with a playful tone, featuring a cultural clash theme and a style influenced by Hong Kong action cinema.",no,"Changed yes -> no in Claude's review 2026-12-24: 'playful' is only A's tone. Was: Borderline: 'playful' is only in A; accepted as close to B's 'fun, silly'."
+Q1122281|Q846209:dab2f5e3:3ba4408e,After Hours (1985),The King of Comedy (1982),"Shared genres: comedy, black comedy
+Shared themes: chaos theory
+Shared people: Martin Scorsese (director)","Both films are comedies and black comedies, and they were directed by Martin Scorsese.",yes,
+Q1454815|Q334169:bb511d1a:811d589e,Leatherface: The Texas Chainsaw Massacre III (1990),Friday the 13th (2009),"Premise of A: Slasher horror. Survivors of a family of cannibals are stalked and killed. Tone: sadistic, off-putting, bleak.
+Premise of B: Slasher horror. Teenagers are stalked and killed by a masked killer at a summer camp. Tone: tense, gruesome, campy.
+Style of A: American exploitation horror
+Style of B: American exploitation horror
+Shared genres: horror, slasher
+Shared themes: survival horror, isolation, bloodlust, vengeance
+Shared people: none","Both films are slasher horror movies with American exploitation horror styles and shared themes of survival horror, isolation, bloodlust, and vengeance.",yes,
+Q1509855|Q980223:45d64dc1:a5b71d17,Daddy Day Care (2003),Are We Done Yet? (2007),"Style of A: American mainstream family comedy
+Style of B: mainstream American comedy
+Shared genres: comedy
+Shared themes: none
+Shared people: Steve Carr (director)",Both films are directed by Steve Carr and share the style of mainstream American comedy.,yes,
+Q1197185|Q31202708:81d89ec5:56d1aca9,The Right Stuff (1983),Top Gun: Maverick (2022),"Premise of A: Historical drama, adventure film. Test pilots push boundaries of speed and space. Tone: thrilling, engaging, epic.
+Premise of B: Aerial action drama. A veteran pilot trains a new team for a high-stakes mission. Tone: thrilling, emotional, intense.
+Style of A: New Hollywood, American epic cinema
+Style of B: Hollywood blockbuster
+Shared genres: adventure, drama
+Shared themes: heroism, sacrifice, honor
+Shared people: none","Both films are thrilling, engaging, and epic, with premises that involve aerial action and test pilots pushing boundaries of speed and space.",no,"'engaging', 'epic' and test pilots are only in A; only 'thrilling' is shared."
+Q1214915|Q2119348:22e616e4:d554eb86,The Muppets Take Manhattan (1984),The Producers (2005),"Premise of A: Musical Comedy. A group of performers try to make it big on Broadway. Tone: delightful, whimsical, sentimental.
+Premise of B: Comedy, Satire, Musical. Two producers scheme to create a Broadway flop, but it becomes a surprise hit. Tone: witty, irreverent, playful.
+Shared genres: musical, comedy
+Shared themes: none
+Shared people: none","Both films are musical comedies, sharing the genres of musical and comedy.",yes,
+Q26720700|Q3572804:4497254b:203dfede,Spyder (2017),Vishwaroopam (2013),"Style of A: Hollywood action cinema
+Style of B: Hollywood-style action cinema
+Shared genres: spy
+Shared themes: surveillance
+Shared people: none",Both films are spy movies that feature Hollywood-style action cinema and share the theme of surveillance.,yes,
+Q42759035|Q51093046:b9d52495:74931b7a,Joker (2019),Capone (2020),"Premise of A: Psychological drama, Social commentary. A mentally unstable man's descent into chaos and violence. Tone: dark, unsettling, bleak.
+Premise of B: Psychological drama, Crime thriller. A former mob boss's declining health sparks a desperate search for hidden treasure. Tone: bleak, unsettling, melancholic.
+Style of A: Neo-noir, American independent cinema
+Style of B: Neo-noir, American independent cinema
+Shared genres: drama
+Shared themes: trauma
+Shared people: none","Both films are psychological dramas with a bleak and unsettling tone, exploring themes of trauma in a neo-noir style.",yes,
+Q39070473|Q427296:3cae6601:4ae55742,The Crazies (2010),A Quiet Place (2018),"Premise of A: Survival horror, doomsday action thriller. Small town infected by a biological agent, chaos ensues. Tone: tense, relentless, bleak.
+Premise of B: Survival horror thriller. Humans must survive in a world where creatures with acute hearing roam. Tone: tense, simple, bleak.
+Shared genres: horror, science fiction
+Shared themes: none
+Shared people: none","Both films are survival horror thrillers with a tense and bleak tone, sharing the genres of horror and science fiction.",yes,
+Q1537562|Q607122:f5741997:db582fd2,Poetic Justice (1993),Baby Boy (2001),"Style of A: American indie realism
+Style of B: American urban realism
+Shared genres: hood, drama, romance
+Shared themes: none
+Shared people: John Singleton (director), John Singleton (writer)",Both films are directed and written by John Singleton.,yes,
+Q659756|Q730555:c47659d7:ee121ff9,Shutter (2008),Ju-On: The Grudge (2002),"Premise of A: Supernatural horror, psychological thriller. A photographer's dark past is revealed through supernatural events. Tone: ominous, unsettling, bleak.
+Premise of B: Supernatural horror anthology. A family's dark past unleashes a vengeful curse on anyone who enters their home. Tone: creepy, unsettling, unnerving.
+Style of A: Japanese horror
+Style of B: Japanese horror
+Shared genres: horror
+Shared themes: haunting
+Shared people: none","Both films are supernatural horror movies with unsettling tones, sharing a Japanese horror style and a haunting theme.",yes,
+Q1195571|Q660894:41cb4871:36e286bd,What's Eating Gilbert Grape (1993),The Man in the Moon (1991),"Shared genres: coming-of-age, drama
+Shared themes: family dynamics, small town life, coming of age
+Shared people: none",Both films are classified as coming-of-age dramas that explore family dynamics and small town life.,yes,
+Q679918|Q934911:7d778a9f:9696b8c9,Two Mules for Sister Sara (1970),Knight and Day (2010),"Premise of A: Action adventure comedy. A soldier and a woman on the run team up for a mission. Tone: lighthearted humorous.
+Premise of B: Action comedy. A woman is caught up in a spy plot and teams up with a rogue agent. Tone: lighthearted, nihilistic.
+Style of A: classic Hollywood
+Style of B: Hollywood mainstream
+Shared genres: comedy
+Shared themes: deception, redemption, betrayal, survival
+Shared people: none","Both films are action comedies with lighthearted tones and share the themes of deception, redemption, betrayal, and survival.",yes,
+Q131699191|Q41940407:deaafb53:62f9c9d7,Kraken (2026),Cold Skin (2017),"Premise of A: Creature feature, eco thriller. A group of people are trapped by a giant sea creature in a fjord. Tone: calm, tense, ominous.
+Premise of B: Creature feature, survival horror. A lone weather observer is stalked by monstrous sea creatures on a remote island. Tone: tense, bleak, atmospheric.
+Shared genres: thriller
+Shared themes: none
+Shared people: none","Both films are creature features and thrillers, sharing a tone that is calm, tense, and ominous.",no,'calm' and 'ominous' are only in A; only 'tense' is shared.
+Q22078078|Q2345:5613e576:514148c5,Marshall (2017),12 Angry Men (1957),"Premise of A: Courtroom drama, Social justice drama. A lawyer defends a wrongly accused black man in a racially charged trial. Tone: tense, inspirational, old-fashioned.
+Premise of B: Courtroom drama. A jury deliberates the guilt of a young man accused of murder. Tone: tense, thought-provoking, intense.
+Shared genres: drama
+Shared themes: prejudice
+Shared people: none","Both films are courtroom dramas with tense tones, exploring themes of prejudice in a social justice context.",no,Borderline: the social justice framing is only in A.
+Q125627194|Q676939:2af0635e:7ebbd548,Icefall (2025),Reindeer Games (2000),"Style of A: American Neo-Noir
+Style of B: American Neo-Noir
+Shared genres: none
+Shared themes: revenge, betrayal, redemption, deception
+Shared people: none","Both films are American Neo-Noir and share themes of revenge, betrayal, redemption, and deception.",yes,
+Q108532414|Q3442609:051a5053:7df1ba2f,Till (2022),Rosewood (1997),"Premise of A: Historical Drama. A mother's grief and activism after her son's brutal murder by white supremacists. Tone: wrenching, emotionally overwhelming, bleak.
+Premise of B: Historical drama. Racial violence erupts in a small black town. Tone: somber, bleak, intense.
+Style of A: American social realism
+Style of B: American social realism
+Shared genres: drama
+Shared themes: racism, lynching
+Shared people: none","Both films are historical dramas with a somber, bleak, and intense tone, and are classified as American social realism dramas.",no,'somber' and 'intense' are only in B; only 'bleak' is shared.
+Q631103|Q798797:eb7f3e8f:84b9153a,Bad Teacher (2011),Mean Girls (2004),"Shared genres: romantic comedy, comedy
+Shared themes: self discovery
+Shared people: none",Both films are romantic comedies and comedies that explore the theme of self-discovery.,yes,
+Q118695775|Q7929598:75ef6bae:aead26b7,Tiger Nageswara Rao (2023),Vikramarkudu (2006),"Style of A: Indian parallel cinema
+Style of B: Indian masala cinema
+Shared genres: action thriller
+Shared themes: none
+Shared people: Ravi Teja (cast)","Both films are action thrillers and share a cast member, Ravi Teja.",yes,
+Q14623727|Q25136225:28e00712:8ef31f83,Short Term 12 (2013),The Glass Castle (2017),"Shared genres: drama
+Shared themes: abuse, self discovery, resilience
+Shared people: Destin Daniel Cretton (director), Destin Daniel Cretton (writer), Brie Larson (cast)","Both films are dramas that share themes of abuse, self discovery, and resilience, and are directed and written by Destin Daniel Cretton.",yes,
+Q116030637|Q56205334:22ba0e84:c1353aef,Nickel Boys (2024),Waves (2019),"Premise of A: Historical drama, Coming-of-age story. A young boy is wrongly convicted and sent to a corrupt reform school. Tone: jarring, immersive, bleak.
+Premise of B: Character-driven drama, family tragedy. A high school student's life unravels after a violent outburst. Tone: tense, bleak, emotional.
+Shared genres: drama
+Shared themes: trauma
+Shared people: none","Both films are dramas that explore the theme of trauma, with a tone that is bleak.",yes,
+Q1194888|Q272036:6afc313a:b22fd867,Twelve O'Clock High (1949),Wings (1927),"Style of A: Hollywood classic realism
+Style of B: Hollywood melodrama
+Shared genres: war, drama
+Shared themes: loss, loyalty, redemption
+Shared people: none","Both films are war dramas that share the themes of loss, loyalty, and redemption, and are classified as Hollywood classics.",no,Borderline: 'classic' is only in A's style; B is 'Hollywood melodrama'.
+Q1754442|Q61117344:a42c908c:ebf380c9,The Batman (2022),The Watcher (2000),"Premise of A: Superhero Neo-Noir Thriller. A masked serial killer targets corrupt officials in a city. Tone: grim, dark, bleak.
+Premise of B: Psychological thriller. A detective is stalked by a serial killer who has followed him to a new city. Tone: tense, dark, unsettling.
+Style of A: Neo-noir American crime cinema
+Style of B: American neo-noir
+Shared genres: crime
+Shared themes: vengeance, morality, trauma, obsession
+Shared people: none","Both films are crime thrillers with dark tones, exploring themes of vengeance, morality, trauma, and obsession in a neo-noir style.",yes,
+Q110617876|Q189600:8e398168:60a0dba6,The Matrix Reloaded (2003),The Creator (2023),"Premise of A: Sci-fi action epic. Humans fight against machines in a simulated reality. Tone: intense, dark, philosophical.
+Premise of B: Sci-fi action thriller. Humanity's conflict with AI escalates into a global war. Tone: tense, thought-provoking, bleak.
+Style of A: Hollywood blockbuster
+Style of B: Hollywood blockbuster
+Shared genres: science fiction, dystopian
+Shared themes: rebellion, existential crisis
+Shared people: none","Both films are science fiction, dystopian movies with intense, dark, and philosophical tones, featuring a rebellion and an existential crisis.",no,"'intense, dark, philosophical' are only in A; B is tense, thought-provoking, bleak."
+Q131466792|Q135437367:a135dfe8:9a3046a9,Humint (2026),Project Y (2025),"Style of A: Korean neo-noir
+Style of B: South Korean neo-noir
+Shared genres: none
+Shared themes: betrayal
+Shared people: none","Both films are South Korean neo-noir, indicating a similar stylistic approach to storytelling.",yes,
+Q117816797|Q120869836:4c16d9b2:3b59123c,Knox Goes Away (2023),"LaRoy, Texas (2023)","Premise of A: Neo-noir thriller. A retired hitman's dementia leads to a complex web of deceit and betrayal. Tone: bleak, dark, absurdist.
+Premise of B: Neo-noir crime thriller. A man mistakenly hired as a hitman navigates a complex web of deceit and crime. Tone: seedy, tense, bleak.
+Shared genres: thriller
+Shared themes: deception, morality
+Shared people: none","Both films are neo-noir thrillers with bleak tones, exploring themes of deception and morality.",yes,
+Q19730988|Q3820025:1cffbc82:d845b47f,The Klansman (1974),Free State of Jones (2016),"Premise of A: Southern drama, racial thriller. Racial tensions escalate in a small Alabama town. Tone: melodramatic, exploitative, bleak.
+Premise of B: Historical Drama. A soldier leads a mixed-race insurgency against the Confederacy. Tone: noble, nuanced, gritty.
+Shared genres: none
+Shared themes: none
+Shared people: none",Both films are set in the Southern United States during the time of racial tensions and conflict.,yes,Borderline: B's Southern setting is inferred from 'Confederacy'.
+Q1140439|Q15890165:072bd620:45df46ec,Life of a King (2013),Finding Forrester (2000),"Premise of A: Urban drama, coming-of-age story. Ex-convict starts chess club for inner-city youths. Tone: heartwarming, uplifting, poignant.
+Premise of B: Coming-of-age drama. A reclusive author mentors a talented teenager. Tone: heartwarming, poignant, sincere.
+Style of A: American independent drama
+Style of B: American independent cinema
+Shared genres: drama
+Shared themes: redemption, second chances, mentorship, forgiveness
+Shared people: none","Both films are urban dramas, coming-of-age stories with a heartwarming, poignant tone, exploring themes of redemption, second chances, mentorship, and forgiveness.",no,'Urban drama' is only in A; B is a coming-of-age drama.
+Q15303700|Q23925035:eacded61:18106e26,When Marnie Was There (2014),A Silent Voice (2016),"Premise of A: Coming-of-age drama. A young girl forms a mysterious bond with a girl who may be her long-lost relative. Tone: melancholic, introspective, poignant.
+Premise of B: Coming-of-age drama. Teenager seeks redemption for past bullying. Tone: emotional, poignant, heartfelt.
+Style of A: Japanese animation, anime
+Style of B: Japanese animation
+Shared genres: drama
+Shared themes: self discovery
+Shared people: none","Both films are coming-of-age dramas with a melancholic, introspective, poignant tone and share the theme of self-discovery.",no,'melancholic' and 'introspective' are only in A; only 'poignant' is shared.
+Q35951|Q752301:62ba61f9:9d60766d,Flushed Away (2006),Ice Age: Continental Drift (2012),"Style of A: British stop-motion animation
+Style of B: Mainstream computer-generated animation
+Shared genres: comedy, adventure, family, teen
+Shared themes: redemption, adventure, self discovery, loyalty, survival
+Shared people: none","Both films are comedies, adventures, family films, and teen movies that feature British animation and computer-generated animation.",no,"Borderline: British animation is only A's style and computer-generated only B's. Evidence issue: Flushed Away is computer-animated, not stop-motion."

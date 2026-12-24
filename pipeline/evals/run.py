@@ -112,6 +112,9 @@ def cluster_scores(variant: str) -> dict:
         from .metrics.name_labels import gate_value
 
         out.update(gate_value(pl.read_parquet(fit_path)))  # calibrated with human labels (spec Decisions 2026-12-24)
+    from moviegraph.llm.jobs.judge_reasons import faithfulness
+
+    out.update(faithfulness() or {})  # judged sample of the reasons, 95% lower bound (spec Decisions 2026-12-24)
     return out
 
 

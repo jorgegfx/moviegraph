@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "graph/{qid}.json",
+  "description": "A film's 2-hop neighbourhood over each film's own top 5 similars (at most 31 films) and every graph edge among them (graph/export.py).",
+  "type": "object",
+  "required": [
+    "qid",
+    "nodes",
+    "edges"
+  ],
+  "properties": {
+    "qid": {
+      "type": "string",
+      "pattern": "^Q[0-9]+$"
+    },
+    "nodes": {
+      "type": "array",
+      "maxItems": 31,
+      "items": {
+        "type": "object",
+        "required": [
+          "qid",
+          "title",
+          "year",
+          "x",
+          "y",
+          "popularity",
+          "cluster_id",
+          "bridge",
+          "hop"
+        ],
+        "properties": {
+          "qid": {
+            "type": "string",
+            "pattern": "^Q[0-9]+$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "x": {
+            "type": "number",
+            "description": "2D UMAP position (map.parquet)"
+          },
+          "y": {
+            "type": "number"
+          },
+          "popularity": {
+            "type": "number",
+            "minimum": 0,
+            "description": "English Wikipedia pageviews, last 12 months; node size"
+          },
+          "cluster_id": {
+            "type": "integer",
+            "description": "Broad cluster; node colour"
+          },
+          "bridge": {
+            "type": "boolean",
+            "description": "Edges into 3+ broad clusters and betweenness in the top 5% (graph/bridges.py)"
+          },
+          "hop": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "description": "0 = the film, 1 = its top 5, 2 = their top 5"
+          }
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "score",
+          "reason_text",
+          "cross_cluster"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^Q[0-9]+$"
+          },
+          "target": {
+            "type": "string",
+            "pattern": "^Q[0-9]+$"
+          },
+          "score": {
+            "type": "number",
+            "description": "Cosine under default weights, the same from both sides"
+          },
+          "reason_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "LLM reason, shown on hover; null until the reason job runs"
+          },
+          "cross_cluster": {
+            "type": "boolean",
+            "description": "The two films are in different broad clusters"
+          }
+        }
+      }
+    }
+  }
+}

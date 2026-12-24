@@ -348,3 +348,31 @@ def test_name_fit_gate_value_uses_labels_only_when_current(tmp_path):
     pl.DataFrame({"item_id": ["i0", "gone"], "fits": ["y", "y"]}).write_csv(path)  # names changed since labelling
     g = gate_value(fit, path)
     assert g["cluster_name_fit_source"] == "judge" and g["cluster_name_labels"]["stale"]
+
+
+def test_reason_label_score():
+    import polars as pl
+
+    from evals.metrics.reason_labels import score
+
+    labels = pl.DataFrame({"item_id": ["a", "b", "c", "d", "e"], "supported": ["y", "Yes", "n", "no", ""]})
+    verdicts = pl.DataFrame({"item_id": ["a", "b", "c", "d", "e"], "judge": [True, False, True, False, True]})
+    s = score(labels, verdicts)
+    assert (s["labelled"], s["judged"], s["human_supported"], s["agreement"]) == (4, 4, 0.5, 0.5)
+    assert (s["false_accepts"], s["false_rejects"], s["unsupported_precision"], s["unsupported_recall"]) == (1, 1, 0.5, 0.5)
+
+
+def test_one_film_tone_words():
+    from evals.metrics.llm_outputs import one_film_tone_words
+
+    ev = "Premise of A: Thriller. A heist. Tone: tense, wry, suspenseful.\nPremise of B: Drama. A trial. Tone: tense, bleak."
+    assert one_film_tone_words(ev, "Both are tense and suspenseful thrillers.") == {"suspenseful"}
+    assert one_film_tone_words(ev, "Both are tense crime stories.") == set()
+
+
+def test_one_film_tone_words_normalizes():
+    from evals.metrics.llm_outputs import tone_words_one_film
+
+    assert tone_words_one_film(["light-hearted", "playful"], ["lighthearted", "witty"], "Both are lighthearted.") == set()
+    assert tone_words_one_film(["bittersweet"], ["slightly bittersweet"], "Both are bittersweet.") == set()
+    assert tone_words_one_film(["lighthearted humorous"], ["lighthearted"], "Both are humorous.") == {"humorous"}

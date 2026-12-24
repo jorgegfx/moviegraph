@@ -245,3 +245,88 @@ def cluster_name_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [{"name": r["output"]["name"], "parent_name": r["inputs"].get("parent_name", ""),
              "group": r["inputs"].get("parent_name") or r["qid"]}
             for r in rows if r.get("ok") and "inputs" in r]
+
+
+SIGNAL_PARROT = re.compile(  # restating the evidence's signal labels instead of saying what is shared
+    r"similar (style|styles|premise|premises|story|stories|themes)|same era|shared (genres|themes)|different premises",
+    re.IGNORECASE)
+_SENTENCE_START = {"Both", "The", "A", "An", "In", "While", "This", "These", "Each", "Like", "With"}
+
+
+def unlisted_names(sentence: str, evidence: str) -> list[str]:
+    """Capitalised word runs in the sentence that the evidence does not contain (a cheap proxy for invented
+    people, places or titles; the judge is the real check)."""
+    runs = re.findall(r"\b[A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*)*", sentence)
+    out = []
+    for run in runs:
+        words = run.split()
+        if words[0] in _SENTENCE_START:
+            words = words[1:]
+        if words and " ".join(words).lower() not in evidence.lower():
+            out.append(" ".join(words))
+    return out
+
+
+def reason_measures(rows: list[dict[str, Any]], tones: dict[str, tuple[list[str], list[str]]] | None = None
+                    ) -> dict[str, Any]:
+    """Benchmark rows of the reason prompt (each with inputs.evidence and output). `tones`: "<qid>|<qid>" -> both
+    films' tone lists (from the evidence JSON), for `one_film_tone`: sentences that give one film's tone word to
+    both (llm-findings F25, F26), comparable across versions whether or not the tone is shown."""
+    ok = [r for r in rows if r.get("ok")]
+    words = [len(r["output"].split()) for r in ok]
+    extra = {}
+    if tones is not None:
+        hits = [tone_words_one_film(*tones[k], r["output"]) for r in ok if (k := r["qid"].split(":")[0]) in tones]
+        extra = {"one_film_tone": sum(bool(h) for h in hits), "tone_checked": len(hits)}
+    return extra | {
+        "valid": len(ok),
+        "mean_words": round(sum(words) / len(words), 1) if words else 0.0,
+        "over_25_words": sum(w > 25 for w in words),
+        "starts_both": sum(r["output"].startswith("Both") for r in ok),
+        "signal_parrot": sum(bool(SIGNAL_PARROT.search(r["output"])) for r in ok),
+        "unlisted_names": sum(bool(unlisted_names(r["output"], r["inputs"]["evidence"])) for r in ok),
+    }
+
+
+def judge_reason_measures(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Benchmark rows of the judge_reason prompt: the supported share is the faithfulness check (spec: >= 95%)."""
+    ok = [r for r in rows if r.get("ok")]
+    sup = sum(r["output"]["supported"] for r in ok)
+    return {"valid": len(ok), "supported": sup, "supported_share": round(sup / len(ok), 3) if ok else 0.0,
+            "claims": sum(len(r["output"]["unsupported_claims"]) for r in ok)}
+
+
+TONE_PART = re.compile(r"Tone: (.+?)\.?\s*$")
+
+
+def _tones(line: str) -> set[str]:
+    m = TONE_PART.search(line)
+    return {t.strip().lower() for t in re.split(r",|\band\b", m.group(1)) if t.strip()} if m else set()
+
+
+def _word(w: str) -> str:
+    return re.sub(r"[^a-z]", "", w.lower())  # "light-hearted," -> "lighthearted"
+
+
+def one_film_tone_words(evidence: str, sentence: str) -> set[str]:
+    """Single-word tone words that only one film's premise line has ("Tone: tense, wry, suspenseful.") and that the
+    sentence uses: the most common unsupported claim in the reason labels (llm-findings F25), checked without an
+    LLM. Multi-word tones and words found elsewhere in a sentence's sense are not handled."""
+    a: set[str] = set()
+    b: set[str] = set()
+    for line in evidence.replace("\r", "").splitlines():
+        if line.startswith("Premise of A:"):
+            a = _tones(line)
+        elif line.startswith("Premise of B:"):
+            b = _tones(line)
+    return tone_words_one_film(a, b, sentence)
+
+
+def tone_words_one_film(a: set[str] | list[str], b: set[str] | list[str], sentence: str) -> set[str]:
+    """The sentence's single-word tone words that are in only one of the two films' tone lists."""
+    # compare normalized single words: "light-hearted" = "lighthearted", and multi-word tones ("slightly
+    # bittersweet", "lighthearted humorous" with a missing comma) count by their words (fixed 2026-12-24: the first
+    # version compared raw strings and skipped multi-word tones)
+    wa = {_word(w) for t in a for w in t.split()} - {""}
+    wb = {_word(w) for t in b for w in t.split()} - {""}
+    return (wa ^ wb) & {_word(w) for w in sentence.split()}
