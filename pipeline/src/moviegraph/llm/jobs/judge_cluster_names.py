@@ -4,7 +4,7 @@ For each named cluster (data/clusters/<variant>/names.parquet, one item per dist
 (`judge_model`, a different model from the namer) sees the name, the description and the 10 representative titles
 and answers whether the name fits most of them. Item id: the name's item id plus a hash of name and description,
 so a renamed cluster is judged again. Results: data/clusters/<variant>/name_fit.parquet (item_id, name, fits,
-reason); `fit_share` is the gate's `cluster_name_fit`.
+reason); `fit_share` is the raw judge share; the gate calibrates it with human labels (evals/metrics/name_labels.py `gate_value`).
 """
 
 from __future__ import annotations

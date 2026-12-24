@@ -319,3 +319,32 @@ def test_cluster_name_measures_count_repeats():
             {"name": "Pixar Anthology", "parent_name": "Romance", "group": 2}]
     m = cluster_name_measures(recs)
     assert (m["same_as_parent"], m["sibling_repeats"], m["anthology"], m["brand_words"]) == (1, 2, 1, 1)
+
+
+def test_name_label_score_is_stratified():
+    import polars as pl
+
+    from evals.metrics.name_labels import score
+
+    fit = pl.DataFrame({"item_id": [f"i{k}" for k in range(10)], "fits": [True] * 8 + [False] * 2})
+    labels = pl.DataFrame({"item_id": ["i0", "i1", "i8", "i9"], "fits": ["y", "n", "y", "n"]})
+    s = score(labels, fit)
+    assert (s["precision"], s["fit_among_rejected"], s["agreement"]) == (0.5, 0.5, 0.5)
+    assert s["est_fit"] == 0.5 and s["est_fit_low"] < 0.5 < s["est_fit_high"]
+
+
+def test_name_fit_gate_value_uses_labels_only_when_current(tmp_path):
+    import polars as pl
+
+    from evals.metrics.name_labels import gate_value
+
+    fit = pl.DataFrame({"item_id": [f"i{k}" for k in range(10)], "fits": [True] * 8 + [False] * 2})
+    path = tmp_path / "labels.csv"
+    assert gate_value(fit, path)["cluster_name_fit_source"] == "judge"  # no labels file
+    pl.DataFrame({"item_id": ["i0", "i1", "i8", "i9"], "fits": ["y", "y", "y", "y"]}).write_csv(path)
+    g = gate_value(fit, path)
+    assert g["cluster_name_fit_source"] == "calibrated_low95" and g["cluster_name_fit_judge"] == 0.8
+    assert g["cluster_name_fit"] == g["cluster_name_labels"]["est_fit_low"]
+    pl.DataFrame({"item_id": ["i0", "gone"], "fits": ["y", "y"]}).write_csv(path)  # names changed since labelling
+    g = gate_value(fit, path)
+    assert g["cluster_name_fit_source"] == "judge" and g["cluster_name_labels"]["stale"]

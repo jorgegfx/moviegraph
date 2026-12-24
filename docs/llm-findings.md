@@ -333,6 +333,18 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 - **Threats:** 41 items, one sampling each; by-eye and regex measures only (no judge on the sample); v3's parent names came from v2; the prompt example "90s neo-noir crime" has a decade in every version, a constant possible prime.
 - **Next (proposed):** v1's text with only the parent name and "do not repeat it", to isolate the one change that helped (same-as-parent 4 → 0).
 
+### F20. Cluster names v4: the parent name alone ends parent repeats without raising era or brand words
+
+- **Status:** provisional. One run on the same 41 clusters as v3 (benchmarks.md, "cluster_name v4"), 2026-12-24.
+- **Question:** is "the parent name plus do not repeat it", with no rule lines, the useful part of v2 and v3?
+- **Evidence:** same as parent 4 (v1) → 0; sibling repeats 7 → 2; era words 9 → 8 (v2 14, v3 17); brand words 2 → 0; "American" 0 (v3 9). "Anthology" 5 → 3: v1's habit, untouched because v4 has no rule against it.
+- **Reading:** supports F19: the extra rules, not the parent context, caused v2's and v3's made-up details. The parent name is enough to stop repeats.
+- **Threats:** 41 items, one sampling; parent names from v2; regex and by-eye measures only, no judge yet.
+- **Next:** full run and judge (v1 0.894).
+- **Full-run update (2026-12-24, eval-runs E26):** v4 in full: name fit 0.871 (v1 0.894), equal within the sampling noise measured on the identical broad-cluster prompts (6 of 66 verdicts flip between v1's and v4's samplings). Names on 2+ different clusters 15 → 5. The judge is the limiting measure now: it reacts to descriptions and makes some visible errors, and is uncalibrated.
+
+- **Calibration update (2026-12-24, eval-runs E27):** the user accepted all 60 sampled v4 names, including all 28 the judge rejected: judge precision 1.0, agreement 0.53, calibrated fit 1.0 (95% low 0.907). By the user's standard the judge, not the namer, is what falls short; the labels are one blanket verdict, not per-row judgements.
+
 ## Threats to validity
 
 - **T1. Small samples:** 100 items per run. A count of 19 in 100 has a 95% interval of about 12–28.
@@ -347,6 +359,7 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 - **T9. Prompt examples overlap the test set:** the `premise` prompt's examples ("a man relives the same day", "first-contact sci-fi", "slow-burn") describe spot-check titles (Groundhog Day, Arrival). Gains on those titles must be read with that in mind; titles the examples don't describe are the fairer test.
 - **T11. Premise lines still carry nationality and war words:** premise v2 forbids them, yet 7 of 50 spot-check and 6 of 100 random answers use one (F13). Some are the premise itself ("Nazi" in Schindler's List, "Black" in Get Out); most are leaks ("Brazilian slum", "Scottish clan leader", "Russian coup"). Places not on the measure's list ("Texas", "U.S. submarine") get through too, so the count understates it. Accepted for now by the user's decision (2026-12-21). A gain for B5 or B6 could partly come from country matching, so check `same_country_share` against B3 before crediting the premise.
 - **T12. Style is mostly a country label, and co-rating may reward country:** 91% of v3 styles name a country or region (F14). B7's co-rating gain comes with a 3.6-point rise in same-country share, and MovieLens users may co-rate films of one country, as they co-rate films of one period (eval-runs E9). No country-matched baseline exists yet to separate the two.
+- **T13. The name judge is calibrated against one blanket human verdict:** the 60 cluster-name labels (eval-runs E27) are one "all fit" decision by the user, not 60 separate judgements; the calibrated fit (1.0, low 0.907) inherits the user's bar for a fitting name.
 - **T10. The LLM knows famous films:** prompts pass the title, so llama can draw on what it learned about the film, not only the given text. That helps product quality but means premise and theme quality on famous films overstates quality on obscure ones.
 
 ## Open questions and planned experiments
@@ -414,7 +427,9 @@ The examples in v1 name Groundhog Day's premise and Arrival's kind, two of the s
 
 | v3 | `8f45f462fc4a58cc` | Inputs `top_themes`, `top_genres`, `titles`, `parent_name` (no siblings). v1's text, plus: after the titles, only when `parent_name` is set: This group is part of a larger group named "{{ parent_name }}". After the name line: The name must fit most of the titles above, not just the first few: name a decade, franchise, studio, country or film industry only if most of the titles share it (their years are given). Then, only when `parent_name` is set: Do not repeat the name "{{ parent_name }}". Benchmarked only (F19). |
 
-**judge_cluster_name** (added 2026-12-23; v1 is the scaffold prompt, unchanged). Header: `model: judge_model` (`qwen3:8b`, `think: false`), temperature 0.0, `max_tokens` 100, inputs `name`, `description`, `titles`; JSON output (`fits` boolean, `reason` up to 200 characters).
+| v4 | `f34ed8ce99dafd23` | Inputs as v3. v1's text unchanged (a broad cluster's prompt is identical to v1's), plus, only when `parent_name` is set: after the titles, This group is part of a larger group named "{{ parent_name }}". and after the name line, Do not repeat the name "{{ parent_name }}". No rule lines. Written 2026-12-24 to isolate the one change that helped in v2 and v3 (same-as-parent 4 → 0, F19). |
+
+ v1 is the scaffold prompt, unchanged). Header: `model: judge_model` (`qwen3:8b`, `think: false`), temperature 0.0, `max_tokens` 100, inputs `name`, `description`, `titles`; JSON output (`fits` boolean, `reason` up to 200 characters).
 
 | Version | Fingerprint | Text |
 | --- | --- | --- |
@@ -450,5 +465,6 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `cluster_name-llama3.1_latest-20261223-091244.jsonl` | cluster_name v1 | llama3.1 | F17 |
 | `cluster_name-llama3.1_latest-20261223-093715.jsonl` | cluster_name v2 | llama3.1 | F18 |
 | `cluster_name-llama3.1_latest-20261223-104805.jsonl` | cluster_name v3 | llama3.1 | F19 |
+| `cluster_name-llama3.1_latest-20261224-074111.jsonl` | cluster_name v4 | llama3.1 | F20 |
 
 Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; `data/llm/premise.parquet` (F13, Q8), from queue fingerprint `f66a066dd094dccf`, log `data/logs/llm-premise-20261221-142530.log`, kept as `data/llm/premise-v2.parquet`; premise v3 (F14, E12) from queue fingerprint `d0c713d20f86c1df`, log `data/logs/llm-premise-20261221-173446.log`, kept as `data/llm/premise-v3.parquet`; premise v5 (F16, E15) in `data/llm/premise.parquet`, from queue fingerprint `1e96d81130e2e027`, log `data/logs/llm-premise-20261222-081844.log`, kept as `data/llm/premise-v5.parquet`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md); F11 rests on eval-runs E5, E8 and E9.

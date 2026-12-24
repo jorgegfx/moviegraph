@@ -23,3 +23,7 @@ Hand-made eval sets (small, committed):
 - search_queries_60.csv: query, relevant QIDs with grades 1-3
 - human_labels_200.csv: reason, evidence, supported (your own labels, used to calibrate the judge)
 MovieLens data is NOT committed; it stays in data/.
+
+## cluster_name_labels.csv
+
+Human labels that calibrate the cluster-name judge (`judge_cluster_name`; eval-runs E26). Written blind by `uv run moviegraph name-labels --write` (2026-12-24, cluster_name v4 on B9): every name the judge rejected (28) plus 32 random accepted ones (seed 0), shuffled, without the judge's verdict. Columns: `item_id` (the judge's item: cluster item id + hash of name and description), `level`, `name`, `description`, `titles` (the 10 representative titles the judge saw), `fits` (the labeller: `y` if the name fits most of the titles, else `n`), `note` (optional). `uv run moviegraph name-labels` scores it (`evals/metrics/name_labels.py`): agreement with the judge, and the labeller-corrected fit share with a 95% interval. `--write` refuses to overwrite a file that has labels.

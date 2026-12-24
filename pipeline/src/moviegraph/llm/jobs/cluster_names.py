@@ -14,8 +14,9 @@ Cache (spec: regenerate only when membership changes by more than 20%): each clu
 with Jaccard >= 0.8 to a new cluster, the new cluster keeps the cached item id, whose queue row is already done,
 so it is not named again.
 
-Sub-clusters of a split broad cluster also get the parent's name (prompt v3; v2 also sent each sibling's 3 most
-popular titles and asked what sets the group apart, which made names worse: eval-runs E25); they are built only once the parent has a name from the current prompt (names.parquet
+Sub-clusters of a split broad cluster also get the parent's name, not to be repeated (prompt v4; v2 also sent each
+sibling's 3 most popular titles and asked what sets the group apart, which made names worse: eval-runs E25; v3's
+rule listing decades and countries primed them: llm-findings F19); they are built only once the parent has a name from the current prompt (names.parquet
 `fingerprint`), so a session names broad clusters first and sub-clusters in a second round (runner: a job is
 re-enqueued while new items appear). `benchmark_items` gives the sub-clusters of `BENCH_PARENTS` plus
 `BENCH_RANDOM` other clusters (seed 0), with whatever parent names are cached. The only sub-cluster of an unsplit broad cluster has the same members and shares the

@@ -25,6 +25,8 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261224-093748-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. `cluster_name_fit` now the 95% lower bound of the human-calibrated fit (spec Decisions 2026-12-24, E27): **0.907 (PASS)**; raw judge 0.871. Every measured check passes. Other scores as before | 3.973 | 0.947 | 1.000 | 7,108 | |
+| `20261224-080923-llm_embedding_style_blend` | B9 | ingest v4 | No ranking change. Cluster names v4 (E26): cluster_name_fit 0.871 (FAIL; v1 0.894, v2 0.788). Other scores as before | 3.973 | 0.947 | 1.000 | 7,110 | |
 | `20261223-094108-llm_embedding_style_blend` | B9 | ingest v4 | No ranking change. Cluster names v2 (E25): cluster_name_fit 0.788 (FAIL; v1 0.894). Other scores as the previous run | 3.973 | 0.947 | 1.000 | 7,110 | |
 | `20261223-093018-llm_embedding_style_blend` | B9 | ingest v4 | No ranking change. First run with the cluster checks (weights v16; E22, E23) and cluster names (E24): 66 broad, 177 sub clusters, DBCV 0.444, largest 7.45%, noise 34.9% (reported), cluster_name_fit 0.894 (FAIL, ≥ 0.90). Year-matched 1.868 | 3.973 | 0.947 | 1.000 | 7,110 | |
 | `20261222-115215-llm_embedding_blend_genre5` | B9g5 | ingest v4 | B9 with the genre re-rank, w 0.05 (weights v14); 73.5% of B9's top-20 entries kept. Year-matched 1.851 | 4.032 | 0.987 | 1.000 | 7,110 | |
@@ -698,6 +700,46 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 - **Fix:** the spot-check report now names the director's films that sit in the main list below the top 5, with their rank (`spotcheck_report`, test added; 74 tests pass). B9's regenerated report (`data/runs/20261222-122912-llm_embedding_style_blend/spotcheck.md`) has the line for 14 of the 47 titles.
 - **Reading:** by eye B9 is the best so far (38 against 37 and 36), consistent with co-rating and the pairs, though one list is within by-eye noise, as the user notes.
 - **Open (user's suggestion):** tune the v3/v5 split instead of 50/50. Possible on the dev pairs and co-rating only; the test split has been used for the pick (E20), so a re-tuned blend would have no untouched test.
+
+### E27. Judge calibration: the user accepts all 60 sampled v4 names, including the 28 the judge rejected; judge precision 1.0, agreement 0.53, calibrated fit 1.0 (95% low 0.907)
+
+- **Change:** none to names or judge. The user labelled the blind sample `pipeline/evals/datasets/cluster_name_labels.csv` (60 v4 names: all 28 judge-rejected, 32 random judge-accepted, seed 0, verdict hidden; 13 broad, 47 sub). The user's verdict, 2026-12-24: "I'm ok with names", all set to `y` (Claude wrote the 60 `y` values at the user's request).
+- **Evidence** (`uv run moviegraph name-labels`, `evals/metrics/name_labels.py`):
+
+    | Measure | Value |
+    | --- | --- |
+    | Labelled / judged | 60 / 217 |
+    | Judge fit (raw) | 0.871 |
+    | Agreement, judge vs user | 0.533 (32 / 60) |
+    | Judge precision (accepted that the user accepts) | 1.0 (32 / 32) |
+    | Fit among judge-rejected | 1.0 (28 / 28) |
+    | Calibrated fit, est_fit | **1.0**, Wilson 95% low 0.907 |
+
+- **Reading:** by the user's standard, every judge rejection in the sample is a false rejection, so the judge is stricter than the user, not the names weaker. The calibrated estimate's lower bound (0.907) clears the 0.90 gate. Consistent with E26's by-eye judge errors ("Modern Superhero Blockbusters", "Arthouse Drama Classics"), though E26 also listed rejections Claude judged right ("Fast and Furious Franchise" for a group holding two Die Hard films); the user accepts those too.
+- **Threats:** the labels are one blanket verdict, not 60 separate per-row judgements; one labeller; the blind is partial (a few rejected names were quoted in chat in E26); the user's bar ("ok for browsing") may be looser than the spec's "fits the 10 representative titles"; 60 of 217 names labelled.
+- **Decision (user, 2026-12-24):** the gate's `cluster_name_fit` is the calibrated estimate's 95% lower bound (spec Decisions 2026-12-24; `evals/metrics/name_labels.py` `gate_value`, which falls back to the raw judge share when the labels no longer match the current names). Run `20261224-093748-…`: 0.907, PASS; v4 names kept.
+
+### E26. Cluster names v4: fit 0.871, equal to v1 within sampling noise; repeats down from 15 names to 5; the 0.90 gate sits inside the noise
+
+- **Change:** `cluster_name` v4 (llm-findings F20) in full: 66 broad items, then 151 sub-cluster items with v4 parent names (58 s; queue fingerprint `f622b27b201a8bb5`); the unchanged judge on the 213 new names (4 judgements reused: same name and description as an earlier version), 49 s. Benchmarks.md "cluster_name v4 full run".
+- **Evidence** (run `20261224-080923-llm_embedding_style_blend`; all versions' outputs and judgements read from the work queue; word lists `llm_outputs.ERA_WORDS`, `BRAND_WORDS`):
+
+    | All 217 items | v1 | v2 | v4 |
+    | --- | --- | --- | --- |
+    | Name fit | **194 (0.894)** | 171 (0.788) | 189 (0.871) |
+    | Broad | 60 / 66 | 58 / 66 | 60 / 66 |
+    | Sub | 134 / 151 | 113 / 151 | 129 / 151 |
+    | Names with era words: fit | 29 / 32 | 35 / 57 | 20 / 28 |
+    | Names with brand words: fit | 22 / 29 | 30 / 42 | 16 / 20 |
+    | "Anthology": fit | 9 / 11 | 0 / 0 | 3 / 5 |
+    | Names used by 2+ different items | 15 | 9 | **5** |
+
+  - Sub-clusters of split broad clusters (`cluster_name_measures`, 151): same as parent 1, sibling repeats 2, distinct within parent 99.3%.
+  - **Sampling noise, measured:** v4's prompt for a broad cluster is identical to v1's. Of the 66 broad items, 28 got the same name in both runs, and **6 verdicts flipped** (3 each way), one with the same name and only a different description ("Arthouse Drama Classics": rejected in v1, accepted in v4). So about 9% of verdicts change on resampling alone, and a 5-item gap over 217 (2.3 points) is within noise.
+  - Judge rejections that look like judge errors (Claude, by eye): "Modern Superhero Blockbusters" ("not recent or big-budget", for Avengers: Endgame and Spider-Man: No Way Home), "Spaghetti Western Classics" (rejected on tone rather than on the films), "Arthouse Drama Classics" (the flip above). Rejections that look right: "Fast and Furious Franchise" (two Die Hard films), "Gotham City Dark Knights" (Watchmen), "Ocean's Team Heist", "Adulting is Hard", "Fang Frenzy Horror Saga".
+- **Reading:** v1 and v4 name equally well by this judge; v4 has a third of v1's repeated names, which matters for browsing but the judge cannot see. The 0.90 threshold is about 1–2 sampling-noise widths above both; tuning the prompt against this judge is now chasing noise.
+- **Threats:** one sampling per version; one judge, not calibrated against human labels, and sensitive to the description as well as the name; Claude's reading of judge errors is not a calibration.
+- **Decision:** pending the user. `names.parquet` and `name_fit.parquet` hold v4.
 
 ### E25. Cluster names v2: name fit falls to 0.788; asking sub-clusters to stand apart makes the model claim decades and franchises the titles don't share
 

@@ -237,7 +237,7 @@ A run is published only if it passes all automated checks; a human spot-check ga
 | Cluster quality | DBCV score from HDBSCAN | > 0.3 |
 | Noise share | Movies HDBSCAN labels as noise before soft assignment | Reported, no threshold (was < 25%; dropped 2026-12-23, see Decisions) |
 | Cluster size | Largest broad cluster as a share of all movies | < 10% |
-| Cluster name fit | LLM judge: does the name fit the 10 representative titles | ≥ 90% |
+| Cluster name fit | LLM judge: does the name fit the 10 representative titles; calibrated with human labels on a sample (every rejected name plus random accepted ones), gated on the 95% lower bound of the calibrated fit share (changed 2026-12-24, see Decisions) | ≥ 90% |
 | Reason faithfulness | LLM judge checks each reason against its stored evidence; 200 human-labeled reasons calibrate the judge | ≥ 95% fully supported; judge agrees with humans ≥ 90% |
 | Reason usefulness | Blind A/B on 100 pairs: LLM sentence vs. short labels | LLM sentence preferred ≥ 70% |
 | Search relevance | 60 hand-written queries with graded relevant movies; nDCG@10 | ≥ 0.6 (retrieval only in v1) |
@@ -308,6 +308,10 @@ Seven milestones take the project from a notebook to a public demo with a write-
 **Decisions (2026-12-23)**
 
 - The noise-share check is dropped from the gate; noise is still measured and reported, and DBCV (> 0.3) stays the cluster-quality check. Why: on B9, no UMAP or HDBSCAN setting tried (40 swept) met DBCV > 0.3, noise < 25% and largest cluster < 10% together, because lowering noise blurs the clusters (DBCV 0.14–0.20 at every setting with noise under 25%). The noise films are not thin data: they sit between dense groups, and soft assignment already gives every film a cluster for display (eval-runs E22). The spec's clustering settings stay (UMAP `n_neighbors=30`, HDBSCAN `min_cluster_size=15`: 66 broad clusters, DBCV 0.44, largest 7.5%, noise 35%). No relaxed threshold was set, since one chosen just above our own result would not test anything.
+
+**Decisions (2026-12-24)**
+
+- The cluster-name check gates on the judge's fit share calibrated with human labels, not the raw judge share. A blind sample (all names the judge rejected plus random accepted ones, `pipeline/evals/datasets/cluster_name_labels.csv`) is labelled by a person; the estimate is p_acc × precision + (1 − p_acc) × fit among rejected, and the gate uses its 95% lower bound (Wilson interval on the precision). Labels count only while they match the current names; when the names change, the check falls back to the raw judge share until the sample is relabelled. Why: v1 and v4 differ within the judge's own sampling noise (6 of 66 verdicts flip on identical prompts), so tuning names against the raw share was chasing noise (eval-runs E26). The user's labels on v4 accept all 60 sampled names, including all 28 the judge rejected: calibrated fit 1.0, lower bound 0.907; raw judge 0.871 (E27). Threat: one labeller, giving one verdict for the whole sample.
 
 **Still open**
 

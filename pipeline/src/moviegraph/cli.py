@@ -207,6 +207,32 @@ def cluster_sweep(variant: Variant = None) -> None:
     umap_hdbscan.sweep(variant)
 
 
+@app.command("name-labels")
+def name_labels(variant: Variant = None,
+                write: Annotated[bool, typer.Option(help="Write the blind sample CSV (overwrites labels!).")] = False,
+                n_accepted: int = 32) -> None:
+    """Calibrate the cluster-name judge with human labels (evals/datasets/cluster_name_labels.csv): --write makes
+    the blind sample (every rejected name + N random accepted ones); without it, scores the filled labels."""
+    import json
+
+    import polars as pl
+
+    from evals.metrics import name_labels as nl
+
+    from .settings import CATALOG, DATA, load_config
+
+    d = DATA / "clusters" / (variant or load_config("weights")["active_variant"])
+    fit = pl.read_parquet(d / "name_fit.parquet")
+    if write:
+        if nl.LABELS.exists() and pl.read_csv(nl.LABELS, infer_schema=False)["fits"].fill_null("").str.strip_chars().ne("").any():
+            raise typer.BadParameter(f"{nl.LABELS} already has labels; move it away first")
+        df = nl.write_sample(fit, pl.read_parquet(d / "names.parquet"), pl.read_parquet(CATALOG / "films.parquet"),
+                             n_accepted)
+        typer.echo(f"wrote {df.height} names to {nl.LABELS}")
+    else:
+        typer.echo(json.dumps(nl.score(pl.read_csv(nl.LABELS, infer_schema=False), fit), indent=2))
+
+
 for name in ["graph", "publish"]:
     def _cmd(name: str = name) -> None:
         raise NotImplementedError(f"'{name}' is not implemented yet; see docs/spec.md milestones")

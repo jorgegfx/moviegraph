@@ -5,7 +5,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 ## Status
 
 **Current:** Step 3 done (2026-12-22): B9 (`llm_embedding_style_blend`) is `active_variant` and the spec's step 3 winner. Co-rating 3.973 (E17); test recall@20 0.554 against 0.330 for the hand-built A (E20). Comedy is the known weak spot (E19).
-**Next:** cluster names: v1 0.894, v2 0.788 against 0.90 (eval-runs E24, E25); v3 benchmark worse (F19); proposed v4 = v1 + parent name only; then the user's review, then the graph. Open: co-rating gate on the year-matched score; the browser re-rank gap and one slider per premise/style pair.
+**Next:** step 4's cluster checks all pass (name fit gated on the human-calibrated value since 2026-12-24: 0.907, E27); then the `clusters` table export, then the graph. Open: co-rating gate on the year-matched score; the browser re-rank gap and one slider per premise/style pair.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
 | 3. LLM embeddings | 3 | Done (2026-12-22) | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
-| 4. Groups | 4 | In progress | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 fit 0.894, v2 0.788, v3 benchmark worse (E24, E25, F19); v4 next |
+| 4. Groups | 4 | In progress | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27); next the `clusters` table export, then the graph |
 | 5. Reasons and eval gate | 5 | Not started | 200 human labels needed; build the labeling tool early |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | Not started | Offline search eval; first gated run in Neon and R2 |
 | 7. Web, write-up | 7 | Not started | Includes the Python vs transformers.js embedding parity test |
@@ -80,6 +80,38 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Spot-check of the winner reviewed by eye: about 38 of 47 (user, E21)
 
 ## Log
+
+### 2026-12-24 (cluster-name check passes: gated on the calibrated fit)
+
+- The user approved gating the name-fit check on the human-calibrated estimate. Spec edited with approval (check row; Decisions 2026-12-24; read-only flag set back). `evals/metrics/name_labels.py` `gate_value` (the 95% lower bound; falls back to the raw judge share when labels no longer match the current names), used by `evals/run.py`; test added; 80 tests, ruff pass.
+- Evals run `20261224-093748-…`: `cluster_name_fit` **0.907 PASS** (raw judge 0.871). Every check measured so far passes. v4 names are kept. Eval-runs E27 decision, pipeline.md tables.
+- Next: the `clusters` table export (name, description, size, top keywords, representative QIDs), then the graph.
+
+### 2026-12-24 (judge calibration scored: the user accepts every sampled name)
+
+- The user's verdict on the 60-name blind sample: all names fit (set to `y` at the user's request). `moviegraph name-labels`: agreement 0.53, judge precision 1.0, fit among judge-rejected 1.0, calibrated fit **1.0** (95% low 0.907, above the 0.90 gate). Eval-runs E27, F20 update, threat T13 (one blanket verdict, not per-row labels).
+- Waiting on the user: gate the check on the calibrated estimate (spec change, needs approval) or keep the raw judge share (0.871, FAIL).
+
+### 2026-12-24 (judge calibration: blind label file written)
+
+- The user agreed to calibrate the name judge. New `evals/metrics/name_labels.py` and `moviegraph name-labels` (`--write` makes the blind sample; without it, scores agreement and a stratified, labeller-corrected fit share with a 95% interval); test added; 79 tests, ruff pass.
+- Wrote `pipeline/evals/datasets/cluster_name_labels.csv`: 60 v4 names (all 28 rejected + 32 random accepted, seed 0, shuffled, verdict hidden; 13 broad, 47 sub). Threat: a few rejected names were already named in chat (E26), so the blind is partial for those.
+- Waiting on the user: fill `fits` (y/n) for the 60 rows, then `moviegraph name-labels` scores it.
+
+### 2026-12-24 (cluster_name v4 run in full: 0.871, equal to v1 within noise)
+
+- v4 full run, judge and evals (run `20261224-080923-…`; eval-runs E26, benchmarks.md, F20 update): name fit **0.871** (v1 0.894, gate 0.90); repeated names 15 → 5. Identical broad prompts in v1 and v4 flip 6 of 66 verdicts on resampling: the v1–v4 gap is noise, and 0.90 sits within about two noise widths. Prompt tuning against this judge is now chasing noise.
+- Waiting on the user: how to settle the name-fit check (calibrate the judge with the user's labels; or less noisy names/judging).
+
+### 2026-12-24 (cluster_name v4 benchmarked: best on every proxy but "anthology")
+
+- On the same 41 items (benchmarks.md "cluster_name v4", llm-findings F20): era words 8 (v1 9, v2 14, v3 17), brand words 0, same-as-parent 0, sibling repeats 2, "anthology" 3 (v1 5). The parent name alone ends repeats; the rule lines were the harm.
+- Waiting on the user: full run and judge (about 2 min).
+
+### 2026-12-24 (cluster_name v4 written)
+
+- The user committed (`435654b`) and asked for v4: v1's text plus, for sub-clusters only, the parent name and "Do not repeat the name …"; no rule lines (fingerprint `f34ed8ce99dafd23`; llm-findings Appendix A). A broad cluster's prompt renders identical to v1's. 78 tests pass.
+- Next: benchmark on the same 41 items, with the user's approval; then full run and judge if the era and brand counts stay near v1's.
 
 ### 2026-12-23 (end of session 6: where to resume)
 

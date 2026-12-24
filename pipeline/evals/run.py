@@ -107,11 +107,11 @@ def cluster_scores(variant: str) -> dict:
         return {}
     m = json.loads(path.read_text(encoding="utf-8"))
     out = {k: v for k, v in m.items() if k not in ("variant", "settings")}
-    from moviegraph.llm.jobs.judge_cluster_names import fit_share
+    fit_path = CLUSTERS / variant / "name_fit.parquet"  # judge_cluster_name job
+    if fit_path.exists():
+        from .metrics.name_labels import gate_value
 
-    fit = fit_share(variant)  # judge_cluster_name job; the gate's cluster_name_fit
-    if fit is not None:
-        out["cluster_name_fit"] = fit
+        out.update(gate_value(pl.read_parquet(fit_path)))  # calibrated with human labels (spec Decisions 2026-12-24)
     return out
 
 

@@ -8,6 +8,8 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-24 08:07–08:09 | Production | cluster_name v4; judge_cluster_name v1 | llama3.1; qwen3 (judge) | 217 + 213 | [cluster_name v4 full run](#2026-12-24-cluster_name-v4-full-run-and-name-fit-judge-production-queue) |
+| 2026-12-24 07:41 | Sample | cluster_name v4 | llama3.1 | 41 (same as v3) | [cluster_name v4](#2026-12-24-cluster_name-v4-41-clusters) |
 | 2026-12-23 10:48 | Sample | cluster_name v3 | llama3.1 | 41 (21 sibling sub-clusters + 20 random) | [cluster_name v3](#2026-12-23-cluster_name-v3-41-clusters) |
 | 2026-12-23 09:38–09:41 | Production | cluster_name v2; judge_cluster_name v1 | llama3.1; qwen3 (judge) | 217 + 217 | [cluster_name v2 full run](#2026-12-23-cluster_name-v2-full-run-and-name-fit-judge-production-queue) |
 | 2026-12-23 09:37 | Sample | cluster_name v2 | llama3.1 | 21 sub-clusters of 4 broad clusters | [cluster_name v2](#2026-12-23-cluster_name-v2-sibling-sub-clusters) |
@@ -27,6 +29,48 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-24: cluster_name v4 full run and name-fit judge (production queue)
+
+**Question:** does v4 pass the name-fit check?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph llm-job cluster_name --hours 0.1`, `uv run moviegraph llm-job judge_cluster_name --hours 0.1`, `uv run moviegraph evals`, from `pipeline/`, run by Claude with the user's approval |
+| Prompts | `cluster_name` v4 (`f34ed8ce99dafd23`, queue `f622b27b201a8bb5`); judge unchanged (queue `7d2173e757dc3eda`) |
+| Output | `data/clusters/llm_embedding_style_blend/names.parquet` (now v4), `name_fit.parquet` |
+
+**Results:** 66 + 151 items, 0 failed, 58 s; judge 213 new, 0 failed, 49 s. **Name fit 0.871** (v1 0.894, v2 0.788). On broad clusters, where v1 and v4 send identical prompts, 6 of 66 verdicts flip between the two samplings. Breakdown: eval-runs E26.
+
+**Decision:** pending the user.
+
+## 2026-12-24: cluster_name v4, 41 clusters
+
+**Question:** does v4 (v1's text; sub-clusters get only the parent name and "Do not repeat the name …"; no rule lines) keep v1's low era and brand counts while ending the parent repeats?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph benchmark --prompt cluster_name --n 100`, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | `cluster_name` v4, fingerprint `f34ed8ce99dafd23` (text: llm-findings Appendix A) |
+| Sample | the same 41 items as v3 (`benchmark_items`); parent names are the cached v2 broad names |
+| Output | `data/llm/benchmarks/cluster_name-llama3.1_latest-20261224-074111.jsonl` |
+
+**Results** (`cluster_name_measures`; v1, v2 from the queue, v3 from its benchmark file, same items):
+
+| | v1 | v2 | v3 | v4 |
+| --- | --- | --- | --- | --- |
+| Valid | 41 | 41 | 41 | 41 (16.3 s) |
+| Era words | 9 | 14 | 17 | **8** |
+| Brand words | 2 | 3 | 3 | **0** |
+| "American" anywhere in the name | 0 | 0 | 9 | **0** |
+| Same as parent | 4 | 0 | 0 | **0** |
+| Sibling repeats | 7 | 2 | 4 | **2** |
+| "Anthology" | 5 | 0 | 0 | 3 |
+
+- (The v3 section counted 7 "American" names by hand; the substring count here also catches "American Pie Generation" and "Contemporary American Horror" twice.)
+- By eye, v4 mostly keeps v1's names or makes them plainer: "Modern Superhero Blockbusters" (v1 "Marvel Cinematic Universe", with Superman and The Batman among the titles), "Demonic Possession Horror", "Prison System Dramas", "Indian Sports Biopics", "Family Animal Comedies". Still wrong: "Psychological Horror Anthology" twice and "Found Footage Horror Anthology" (the "anthology" habit of v1), "Vietnam War Trauma Films" (Saving Private Ryan), "Retro Horror Revival" (mostly 2017–2025). Two vaguer names: "Adulting is Hard", "Love in the Modern Age".
+
+**Decision:** pending the user. Proposed: full run and judge.
 
 ## 2026-12-23: cluster_name v3, 41 clusters
 
