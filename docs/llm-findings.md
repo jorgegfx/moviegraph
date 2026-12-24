@@ -466,6 +466,25 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
   - whether the gate judges a random sample of the production reasons (a spec change: the spec says each reason);
   - a token budget large enough that no item goes unanswered.
 
+### F29. The full reason v5 run: 40,303 sentences in about 2 h; automatic checks find about 0.8% one-film tone claims
+
+- **Status:** measured, 2026-12-24. The faithfulness judge on its 1,000-reason sample is still to run.
+- **Run:** `make reasons HOURS=3`, in the user's terminal. Prompt reason v5 (`e4dad275b93e006c`), llama3.1, queue fingerprint `9ecd85395220ef57`. 40,303 done, 0 failed. Updates ran from 1798140561 to 1798147898, so 2 h 2 min, about 19,800 an hour. Output `data/llm/reasons.parquet`.
+- **Evidence** (`reason_measures` from `evals/metrics/llm_outputs.py` on all 40,303):
+  - Valid 40,303. Mean 16.8 words; 768 over 25 words (1.9%). 40,248 start with "Both".
+  - Signal parrot 2,192 (5.4%).
+  - 37,065 distinct sentences. The most repeated are generic: "Both films are dramas." (216), "Both films are comedies." (103).
+  - One-film tone words: `one_film_tone` 561 (1.4%). The new `one_film_tone_unlisted` gives 304 (0.75%). It drops words the evidence lists for both films another way. Among the 561, "dark" is a shared genre in "dark fantasy", and "Dark comedy thriller" appears in both premises. Most of the 304 are one film's premise kind given to both: "satirical" (All About Eve / The Women), "melancholic" (Biutiful / Pain and Glory), "gritty" (The Big Red One / Platoon). Some are still false, such as "satirical" against B's "satire".
+  - `unlisted_names` 1,250 (3.1%). Nearly all are capitalised genre words ("Westerns" 196, "Romantic Comedies" 155, "Romantic Dramas" 120), not invented names. The measure is a weak signal at this scale.
+- **Reading:**
+  - The writer is cheap and stable at scale.
+  - The remaining failure is the one F25 named: one film's premise kind given to both. The tone fix (F27) does not reach it, because it is in the premise line, not the tone list.
+  - At about 0.75% this alone would not fail a 95% gate. The judge also catches claims these word checks cannot see.
+- **Threats:**
+  - The word checks are proxies, with false hits both ways.
+  - The gate number is the judge's.
+- **Next:** the judge on its 1,000 sample (`llm-job judge_reason`, about 1 h).
+
 ## Threats to validity
 
 - **T1. Small samples:** 100 items per run. A count of 19 in 100 has a 95% interval of about 12–28.
@@ -620,5 +639,6 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `judge_reason-qwen3_8b-20261224-121624.jsonl` | judge_reason v1 on reason v5, seed 1 | qwen3 | F27 |
 | `judge_reason-qwen3_8b-think-20261224-123650.jsonl` | judge_reason v1, reasoning on, on reason v4 seed 0 | qwen3 (`think: true`) | F28 |
 | `judge_reason-qwen3_8b-think-20261224-130343.jsonl` | judge_reason v1, reasoning on, on reason v4 seed 1 | qwen3 (`think: true`) | F28 |
+| `data/llm/reasons.parquet` (production, queue fingerprint `9ecd85395220ef57`) | reason v5, all 40,303 pairs | llama3.1 | F29 |
 
 Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; `data/llm/premise.parquet` (F13, Q8), from queue fingerprint `f66a066dd094dccf`, log `data/logs/llm-premise-20261221-142530.log`, kept as `data/llm/premise-v2.parquet`; premise v3 (F14, E12) from queue fingerprint `d0c713d20f86c1df`, log `data/logs/llm-premise-20261221-173446.log`, kept as `data/llm/premise-v3.parquet`; premise v5 (F16, E15) in `data/llm/premise.parquet`, from queue fingerprint `1e96d81130e2e027`, log `data/logs/llm-premise-20261222-081844.log`, kept as `data/llm/premise-v5.parquet`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md); F11 rests on eval-runs E5, E8 and E9.

@@ -276,8 +276,11 @@ def reason_measures(rows: list[dict[str, Any]], tones: dict[str, tuple[list[str]
     words = [len(r["output"].split()) for r in ok]
     extra = {}
     if tones is not None:
-        hits = [tone_words_one_film(*tones[k], r["output"]) for r in ok if (k := r["qid"].split(":")[0]) in tones]
-        extra = {"one_film_tone": sum(bool(h) for h in hits), "tone_checked": len(hits)}
+        keyed = [(r, tones[k]) for r in ok if (k := r["qid"].split(":")[0]) in tones]
+        hits = [tone_words_one_film(*t, r["output"]) for r, t in keyed]
+        unlisted = [tone_words_unlisted(r["inputs"]["evidence"], *t, r["output"]) for r, t in keyed]
+        extra = {"one_film_tone": sum(bool(h) for h in hits), "one_film_tone_unlisted": sum(bool(h) for h in unlisted),
+                 "tone_checked": len(hits)}
     return extra | {
         "valid": len(ok),
         "mean_words": round(sum(words) / len(words), 1) if words else 0.0,
@@ -322,11 +325,34 @@ def one_film_tone_words(evidence: str, sentence: str) -> set[str]:
     return tone_words_one_film(a, b, sentence)
 
 
+TONE_STOP = {"", "a", "an", "and", "of", "the", "with", "in", "at", "times", "but", "yet", "very", "slightly"}
+
+
+def tone_words_unlisted(evidence: str, a: set[str] | list[str], b: set[str] | list[str], sentence: str) -> set[str]:
+    """`tone_words_one_film`, less the words the evidence lists for both films in another way: in a shared line
+    (genres, themes, tone) or in both films' premise or style lines outside their tone parts ("Dark comedy
+    thriller" in both premises, "dark fantasy" as a shared genre). The labels' rule (journal 2026-12-24); added
+    after the full v5 run showed many of `one_film_tone`'s hits were such words."""
+    hits = tone_words_one_film(a, b, sentence)
+    if not hits:
+        return hits
+    shared: set[str] = set()
+    side: dict[str, set[str]] = {"A": set(), "B": set()}
+    for line in evidence.replace("\r", "").splitlines():
+        text = TONE_PART.sub("", line)
+        words = {_word(w) for w in text.split(":", 1)[-1].split()}
+        if line.startswith("Shared") and not line.startswith("Shared people"):
+            shared |= words
+        elif m := re.match(r"(?:Premise|Style) of ([AB]):", line):
+            side[m.group(1)] |= words
+    return hits - shared - (side["A"] & side["B"])
+
+
 def tone_words_one_film(a: set[str] | list[str], b: set[str] | list[str], sentence: str) -> set[str]:
     """The sentence's single-word tone words that are in only one of the two films' tone lists."""
     # compare normalized single words: "light-hearted" = "lighthearted", and multi-word tones ("slightly
     # bittersweet", "lighthearted humorous" with a missing comma) count by their words (fixed 2026-12-24: the first
     # version compared raw strings and skipped multi-word tones)
-    wa = {_word(w) for t in a for w in t.split()} - {""}
-    wb = {_word(w) for t in b for w in t.split()} - {""}
+    wa = {_word(w) for t in a for w in t.split()} - TONE_STOP
+    wb = {_word(w) for t in b for w in t.split()} - TONE_STOP
     return (wa ^ wb) & {_word(w) for w in sentence.split()}

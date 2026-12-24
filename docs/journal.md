@@ -81,6 +81,20 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Log
 
+### 2026-12-24 (full reason v5 run done: 40,303 sentences)
+
+- `make reasons HOURS=3`, run by the user, finished: 40,303 done, 0 failed, in 2 h 2 min (about 19,800 an hour); output `data/llm/reasons.parquet`.
+- Measures (llm-findings F29):
+  - mean 16.8 words; 1.9% over 25 words;
+  - one-film tone words 0.75% under the new stricter `one_film_tone_unlisted`, 1.4% under the old measure;
+  - the remaining failure is one film's premise kind given to both.
+- Measure code:
+  - added `tone_words_unlisted` and `one_film_tone_unlisted`;
+  - added a stopword list to the tone words ("of" had come in from multi-word tones);
+  - test added; 93 tests pass.
+- `judge_reasons.build_items` checked: 1,000 distinct items from the production reasons.
+- Next: `uv run moviegraph llm-job judge_reason --hours 1.5` in the user's terminal (about 1 h), then evals.
+
 ### 2026-12-24 (Claude's review of the AI-assisted reason labels)
 
 - At the user's request, Claude reviewed the 200 rows of `movie_similarity_validated.csv`. It read all 47 rows where the labels disagree with the judge (reasoning on) or the tone check, or where the labeller wrote "Borderline", against their evidence.

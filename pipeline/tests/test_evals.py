@@ -376,3 +376,12 @@ def test_one_film_tone_words_normalizes():
     assert tone_words_one_film(["light-hearted", "playful"], ["lighthearted", "witty"], "Both are lighthearted.") == set()
     assert tone_words_one_film(["bittersweet"], ["slightly bittersweet"], "Both are bittersweet.") == set()
     assert tone_words_one_film(["lighthearted humorous"], ["lighthearted"], "Both are humorous.") == {"humorous"}
+
+
+def test_tone_words_unlisted_drops_words_listed_for_both():
+    from evals.metrics.llm_outputs import tone_words_unlisted
+
+    ev = ("Premise of A: Dark comedy thriller. A plot. Tone: wry, tense.\n"
+          "Premise of B: Dark comedy thriller. A plot. Tone: bleak, tense.\nShared genres: thriller\n"
+          "Shared themes: none\nShared people: none")
+    assert tone_words_unlisted(ev, ["wry", "tense"], ["bleak", "dark", "tense"], "Both are dark, wry thrillers.") == {"wry"}
