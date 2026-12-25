@@ -16,7 +16,15 @@ For each (qid, similar_qid) of the 50 candidates:
   both titles and years, the top blocks, shared genres, shared themes, shared people with their role, the block
   content behind the top blocks (both premise lines, without their tone, for a premise block; both styles for a
   style block), and the tone words both premise lines have (`shared_tone`; each film's full list is kept in
-  `tones` for checks, not shown to the LLM). The movie document's own content is the shared fields; its plot text is never evidence.
+  `tones` for checks, not shown to the LLM). Since reason v6 the premise lines also lose their kind ("Sci-fi
+  survival drama."): only the kind words both films have are shown (`shared_kind`; each film's kind is kept in
+  `kinds`), because one film's kind given to both was most of the judge's rejections (eval-runs E28). The movie
+  document's own content is the shared fields; its plot text is never evidence. Since reason v7 the style lines go
+  the same way: one "Shared style" line with the words both films' styles have (`shared_style`; each film's style
+  is kept in `styles`), because per-film styles were then given to both, and near-identical names ("Korean" and
+  "South Korean neo-noir") read as different (llm-findings F30).
+- has_shared: false when a pair shares no kind, tone, genre, theme or person; such pairs get no LLM sentence (their
+  reason labels stand in), since the writer then refused or invented (E28).
 """
 
 from __future__ import annotations
@@ -88,6 +96,38 @@ def split_tone(text: str) -> tuple[str, list[str]]:
     return text[: m.start()].rstrip(), [t.strip().lower() for t in re.split(r",|\band\b", m.group(1)) if t.strip()]
 
 
+KIND_STOP = {"a", "an", "and", "of", "the", "with", "in", "on", "film", "story", "elements", "about", "for"}
+
+
+def split_kind(text: str) -> tuple[str | None, str]:
+    """("<Kind>", "<Premise>.") from a premise without its tone; (None, text) when there is no "<Kind>. " prefix."""
+    head, sep, rest = text.partition(". ")
+    if not sep or len(head.split()) > 8:
+        return None, text
+    return head.strip(), rest.strip()
+
+
+def _kw(w: str) -> str:
+    return re.sub(r"[^a-z]", "", w.lower())
+
+
+def shared_kind(a: str, b: str) -> str:
+    """The words of A's kind that B's kind also has, in A's order, comma parts kept: "Psychological thriller,
+    Mystery drama" and "Psychological thriller, slow-burning mystery" -> "psychological thriller, mystery"."""
+    wb = {_kw(w) for w in re.split(r"[\s,/]+", b)} - {""}
+    parts = []
+    for part in a.split(","):
+        words = [w.lower() for w in part.split() if _kw(w) in wb and _kw(w) not in KIND_STOP]
+        if words:
+            parts.append(" ".join(words))
+    return ", ".join(dict.fromkeys(parts))
+
+
+def has_shared(ev: dict[str, Any]) -> bool:
+    return bool(ev.get("shared_kind") or ev.get("shared_style") or ev.get("shared_tone") or ev.get("shared_genres") or ev.get("shared_themes")
+                or ev.get("shared_people"))
+
+
 def _premise_parts(line: str | None) -> tuple[str | None, str | None]:
     if not line:
         return None, None
@@ -135,10 +175,15 @@ def pair(fa: dict[str, Any], fb: dict[str, Any], blocks: list[str], ctx: dict[st
             file = ctx["block_files"].get(b)
             pa, sa = _premise_parts(ctx["premises"].get(file, {}).get(fa["qid"]))
             pb, sb = _premise_parts(ctx["premises"].get(file, {}).get(fb["qid"]))
-            if k == "premise" and pa and pb:
-                ev.setdefault("premises", {"film_a": split_tone(pa)[0], "film_b": split_tone(pb)[0]})
-            if k == "style" and sa and sb:
-                ev.setdefault("styles", {"film_a": sa, "film_b": sb})
+            if k == "premise" and pa and pb and "premises" not in ev:
+                (ka, ra), (kb, rb) = split_kind(split_tone(pa)[0]), split_kind(split_tone(pb)[0])
+                ev["premises"] = {"film_a": ra, "film_b": rb}
+                if ka and kb:
+                    ev["kinds"] = {"film_a": ka, "film_b": kb}
+                    ev["shared_kind"] = shared_kind(ka, kb)
+            if k == "style" and sa and sb and "styles" not in ev:
+                ev["styles"] = {"film_a": sa, "film_b": sb}
+                ev["shared_style"] = shared_kind(sa, sb)
     lab = list(dict.fromkeys(PERSON_LABELS[p["role"]] for p in people))
     close = fa.get("year") is not None and fb.get("year") is not None and abs(fa["year"] - fb["year"]) <= ERA_LABEL_YEARS
     lab += [BLOCK_LABELS.get(b, b) for b in blocks if b != "era" or close]
@@ -155,8 +200,10 @@ def render(ev: dict[str, Any]) -> str:
     # the top blocks still choose which premise and style lines appear
     if ev.get("premises"):
         lines += [f"Premise of A: {ev['premises']['film_a']}", f"Premise of B: {ev['premises']['film_b']}"]
-    if ev.get("styles"):
-        lines += [f"Style of A: {ev['styles']['film_a']}", f"Style of B: {ev['styles']['film_b']}"]
+    if "shared_style" in ev:  # reason v7: the overlap only; per-film styles stay in `styles` for checks
+        lines.append("Shared style: " + (ev["shared_style"] or "none"))
+    if "shared_kind" in ev:
+        lines.append("Shared kind: " + (ev["shared_kind"] or "none"))
     if "shared_tone" in ev:
         lines.append("Shared tone: " + (", ".join(ev["shared_tone"]) or "none"))
     lines.append("Shared genres: " + (", ".join(ev["shared_genres"]) or "none"))

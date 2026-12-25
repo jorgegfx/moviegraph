@@ -485,6 +485,24 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
   - The gate number is the judge's.
 - **Next:** the judge on its 1,000 sample (`llm-job judge_reason`, about 1 h).
 
+### F30. Showing only the shared premise kind raises judged support from 0.78 to 0.87 on the same 200 pairs; style lines are the next source of failure
+
+- **Status:** provisional. One run per version (benchmarks.md, "reason v6"), 2026-12-24.
+- **Question:** is one film's premise kind given to both (E28) fixed the way the tone was (F27): by showing only what both films share?
+- **Evidence:**
+  - Judge v3, reasoning on: v5 0.78 (0.718–0.832), v6 0.87 (0.816–0.910).
+  - Paired: 31 sentences pass only under v6, 13 only under v5; exact McNemar p = 0.0096.
+  - The word measures do not see the change, because they check tone words, not kinds.
+- **Reading:**
+  - The same lesson as F27: the writer cannot keep per-film labels apart. Showing only the overlap works, and instruction text alone did not (v4–v5 already said "a kind … that only one film's premise has is not shared").
+  - The remaining failures repeat the pattern on style lines. Per-film styles are given to both films, or near-identical style names ("Korean" against "South Korean neo-noir") are rejected by a strict judge.
+  - Some failures add framing ("with a focus on …").
+  - 0.87 with an upper bound of 0.91 cannot pass a 0.95 lower bound. The next step is the style line in the same form, a shared style.
+- **Threats:**
+  - One sample of 200, and an AI judge that is stricter than the labels (F28): about 5 of 20 rejections read are judge errors.
+  - The v5 figure here (0.78) and the full-run figure (0.72, E28) come from different samples. Their intervals overlap.
+- **Next:** reason v7 with a "Shared style" line (the words both films' styles have), the same 200-pair benchmark, then the full runs.
+
 ## Threats to validity
 
 - **T1. Small samples:** 100 items per run. A count of 19 in 100 has a 95% interval of about 12–28.
@@ -581,6 +599,8 @@ The examples in v1 name Groundhog Day's premise and Arrival's kind, two of the s
 | --- | --- | --- |
 | v1 | (never run) | Scaffold. Inputs `title_a`, `title_b`, `top_blocks`, `shared_themes`, `shared_people`. You explain why two films are similar, using ONLY the facts below. / Film A: {{ title_a }} / Film B: {{ title_b }} / Strongest shared signals: {{ top_blocks }} / Shared themes: {{ shared_themes }} / Shared people: {{ shared_people }} / Write one sentence of at most 25 words. Do not mention anything not listed above. |
 | v2 | `b2458fc5d89d8aa5` | Inputs `evidence` (the rendered lines). You explain why two films are similar, using ONLY the facts below. / {{ evidence }} / Write one sentence of at most 25 words about what the two films share, for example "Both are patient heist dramas built on a cat-and-mouse game between a cop and a thief." / Use only facts listed above. Do not add plot details, people, places, awards or praise that are not listed. Do not repeat the words "strongest signals". / Answer with the sentence only. The example is the spec's and describes Heat, a spot-check title (threat T9). The evidence had a line "Strongest signals: <label>; <label>". Benchmarked (F21). |
+| v7 | `4f85084ef3ae178a` | Instruction lines now read: 'Use only facts listed above. Do not add plot details, people, places, awards, praise, or a focus, purpose or effect that is not listed.' and 'Say "both" only about what both films' lines state or a "Shared" line lists; describe what kind of films they are only with the words in "Shared kind", "Shared style" and "Shared genres".' The evidence changed: the per-film "Style of A/B" lines are replaced by one line "Shared style: <A's style words that B's style has>" (or "none") (`evidence.shared_kind` reused; each film's style kept in `styles`). With a shared style counted, 125 of 40,303 pairs share nothing (v6: 599) (F30). Benchmark judged: pending. |
+| v6 | `0d1a9a931836acc5` | Last instruction line now reads: 'Say "both" only about what both films' lines state or a "Shared" line lists; describe what kind of films they are only with the words in "Shared kind" and "Shared genres".' (v4–v5: 'Say "both" only about what both films' lines state; a kind or tone that only one film's premise has is not shared.') The evidence changed: premise lines lose their kind ("Sci-fi survival drama."), and a line "Shared kind: <A's kind words that B's kind has>" (or "none") comes before the shared tone (`evidence.split_kind`, `shared_kind`). Pairs that share no kind, tone, genre, theme or person get no item (`has_shared`; 599 of 40,303). Other lines as v5 (eval-runs E28). |
 | v5 | `e4dad275b93e006c` | Text as v4. The evidence changed: premise lines lose their "Tone:" part, and a line "Shared tone: <words both premise lines have>" (or "none") comes before the shared genres (`evidence.split_tone`). Benchmarked (F27). |
 | v4 | `42096af50268e874` | As v3, plus a line after "Use only facts…": Say "both" only about what both films' lines state; a kind or tone that only one film's premise has is not shared. Benchmarked (F24). |
 | v3 | `d9223860ea76f6ee` | As v2 without "Do not repeat the words \"strongest signals\"." The evidence no longer has the "Strongest signals" line (`evidence.render`); the top blocks still choose which premise and style lines appear. |
@@ -640,5 +660,13 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `judge_reason-qwen3_8b-think-20261224-123650.jsonl` | judge_reason v1, reasoning on, on reason v4 seed 0 | qwen3 (`think: true`) | F28 |
 | `judge_reason-qwen3_8b-think-20261224-130343.jsonl` | judge_reason v1, reasoning on, on reason v4 seed 1 | qwen3 (`think: true`) | F28 |
 | `data/llm/reasons.parquet` (production, queue fingerprint `9ecd85395220ef57`) | reason v5, all 40,303 pairs | llama3.1 | F29 |
+| `reason-llama3.1_latest-20261224-185841.jsonl` | reason v6, seed 0 | llama3.1 | F30 |
+| `reason-llama3.1_latest-20261224-185901.jsonl` | reason v6, seed 1 | llama3.1 | F30 |
+| `judge_reason-qwen3_8b-20261224-190313.jsonl` | judge_reason v3 (reasoning on) on reason v6, seed 0 | qwen3 (`think: true`) | F30 |
+| `judge_reason-qwen3_8b-20261224-190704.jsonl` | judge_reason v3 (reasoning on) on reason v6, seed 1 | qwen3 (`think: true`) | F30 |
+| `judge_reason-qwen3_8b-20261224-191154.jsonl` | judge_reason v3 (reasoning on) on reason v5, seed 0 | qwen3 (`think: true`) | F30 |
+| `judge_reason-qwen3_8b-20261224-191630.jsonl` | judge_reason v3 (reasoning on) on reason v5, seed 1 | qwen3 (`think: true`) | F30 |
+| `reason-llama3.1_latest-20261224-194237.jsonl` | reason v7, seed 0 | llama3.1 | pending (v7 benchmark) |
+| `reason-llama3.1_latest-20261224-194259.jsonl` | reason v7, seed 1 | llama3.1 | pending (v7 benchmark) |
 
 Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; `data/llm/premise.parquet` (F13, Q8), from queue fingerprint `f66a066dd094dccf`, log `data/logs/llm-premise-20261221-142530.log`, kept as `data/llm/premise-v2.parquet`; premise v3 (F14, E12) from queue fingerprint `d0c713d20f86c1df`, log `data/logs/llm-premise-20261221-173446.log`, kept as `data/llm/premise-v3.parquet`; premise v5 (F16, E15) in `data/llm/premise.parquet`, from queue fingerprint `1e96d81130e2e027`, log `data/logs/llm-premise-20261222-081844.log`, kept as `data/llm/premise-v5.parquet`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md); F11 rests on eval-runs E5, E8 and E9.

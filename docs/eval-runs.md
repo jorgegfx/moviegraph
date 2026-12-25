@@ -25,6 +25,7 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261224-185545-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. First `reason_faithfulness`: reason v5 on all 40,303 pairs, judge v3 (qwen3, reasoning on) on a random 1,000. Supported 720 of 1,000, 95% low **0.691 (FAIL**, needs 0.95) (E28). Every other measured check passes as before | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261224-093748-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. `cluster_name_fit` now the 95% lower bound of the human-calibrated fit (spec Decisions 2026-12-24, E27): **0.907 (PASS)**; raw judge 0.871. Every measured check passes. Other scores as before | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261224-080923-llm_embedding_style_blend` | B9 | ingest v4 | No ranking change. Cluster names v4 (E26): cluster_name_fit 0.871 (FAIL; v1 0.894, v2 0.788). Other scores as before | 3.973 | 0.947 | 1.000 | 7,110 | |
 | `20261223-094108-llm_embedding_style_blend` | B9 | ingest v4 | No ranking change. Cluster names v2 (E25): cluster_name_fit 0.788 (FAIL; v1 0.894). Other scores as the previous run | 3.973 | 0.947 | 1.000 | 7,110 | |
@@ -700,6 +701,29 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 - **Fix:** the spot-check report now names the director's films that sit in the main list below the top 5, with their rank (`spotcheck_report`, test added; 74 tests pass). B9's regenerated report (`data/runs/20261222-122912-llm_embedding_style_blend/spotcheck.md`) has the line for 14 of the 47 titles.
 - **Reading:** by eye B9 is the best so far (38 against 37 and 36), consistent with co-rating and the pairs, though one list is within by-eye noise, as the user notes.
 - **Open (user's suggestion):** tune the v3/v5 split instead of 50/50. Possible on the dev pairs and co-rating only; the test split has been used for the pick (E20), so a re-tuned blend would have no untouched test.
+
+### E28. Reason faithfulness fails: the judge supports 720 of 1,000 production reasons (95% low 0.691 against 0.95); most failures give one film's premise kind to both
+
+- **Run:** `20261224-185545-…`.
+  - Reasons: reason v5 on all 40,303 pairs (llm-findings F29).
+  - Judge: judge_reason v3 with reasoning on, queue fingerprint `bd9d9dc34b78f37b`, on the fixed 1,000 sample (`reasons.judge_sample`, seed 0); 1,000 done, 0 unparsed; it ran from 1798154776 to 1798158132, 56 min.
+- **Result:** 720 supported. Wilson 95% interval low 0.691. FAIL.
+- **What the judge rejects:**
+  - A reading of 25 rejections at random: most are right. The writer gives one film's premise kind to both, for example "Both films are sci-fi survival dramas" (After Earth / Skyline) and "Both are black comedy satires" (The Death of Stalin / Ali G Indahouse). It also adds framing such as "in a small coastal town" for both.
+  - About 4 or 5 of the 25 look too strict. "Sharing styles of American indie realism" was rejected against "American independent realism" and "American indie realism". "Hindi" against "Bollywood" action cinema is a closer call.
+  - That fits the judge's 14 false rejects on the 131 labelled-supported sentences (F28).
+- **How much the premise kind explains:**
+  - Scratch count, not yet in repo code: a word of only one film's premise kind (the text before the premise's first full stop), not in a shared or style line, appears in 115 of the 280 rejected sentences (41%) and in 27 of the 720 accepted (3.8%).
+- **Pairs with nothing shared:**
+  - 32 of the 1,000 pairs have no shared tone, genre, theme or person; 15 of them are rejected.
+  - The writer then says so instead of writing a reason: "Neither film's premise states any shared characteristics, so there is no sentence to write." (The Whole Nine Yards / American Reunion).
+- **Reading:**
+  - The true supported share is likely near 0.75–0.78: 0.72, plus the judge's strict false rejects. That is far from 0.95 either way.
+  - v5 removed one-film tone words by showing only the shared tone. The same failure now comes from the premise kind, which v5 still shows per film.
+- **Next (user decision):** see the journal. In outline:
+  - evidence and prompt v6: the premise kind shown only where it overlaps, like the tone;
+  - no LLM sentence for pairs with nothing shared;
+  - a benchmark on the same 200 pairs with the judge before any new full run.
 
 ### E27. Judge calibration: the user accepts all 60 sampled v4 names, including the 28 the judge rejected; judge precision 1.0, agreement 0.53, calibrated fit 1.0 (95% low 0.907)
 

@@ -14,7 +14,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
 | 3. LLM embeddings | 3 | Done (2026-12-22) | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
 | 4. Groups | 4 | Done (2026-12-24) | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27); `clusters` table export built |
-| 5. Reasons and eval gate | 5 | In progress | Evidence, short labels and the reason job built (2026-12-24); blocks ranked by standardized similarity (spec 2026-12-24); reason v2 and v3 benchmarked (F21, F22); reason judge built; v3 0.91, v4 0.93, within judge noise (F23, F24); 200 human labels needed; build the labeling tool early |
+| 5. Reasons and eval gate | 5 | In progress | Reason v5 run in full (40,303) and judged on a 1,000 sample with reasoning on: faithfulness 0.691, FAIL (E28). Gate on a 1,000 sample (spec 2026-12-24). v6 (shared kind) 0.87 on the same 200 pairs (F30); v7 (shared style) benchmark running. Labels: AI-assisted, Claude-reviewed, reasoning judge agrees 0.906; awaiting the user's review |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | In progress | Graph built early (2026-12-24): edges, bridges, `map.json`, 2-hop files, with contracts. Still to do: the offline search eval; the first gated run in Neon and R2 |
 | 7. Web, write-up | 7 | Not started | Includes the Python vs transformers.js embedding parity test |
 
@@ -80,6 +80,53 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Spot-check of the winner reviewed by eye: about 38 of 47 (user, E21)
 
 ## Log
+
+### 2026-12-24 (end of session: reason v7 written, its judge benchmark running; resume here)
+
+- The user approved reason v7.
+- **v7:**
+  - A "Shared style" line replaces the per-film style lines (`evidence.pair`, `render`); `has_shared` counts a shared style.
+  - The prompt forbids an added "focus, purpose or effect" (Appendix A).
+  - Tests added; 95 tests, ruff and prompts pass.
+  - `moviegraph evidence` was rerun, so the evidence parquet is v7. 125 of 40,303 pairs share nothing (v6: 599). The seeded benchmark sample is checked to be the same 200 pairs.
+- **Writer v7 on the 200 pairs:** done, 200 / 200 valid (`reason-llama3.1_latest-20261224-194237.jsonl`, `…-194259.jsonl`).
+- **Judge v3 (reasoning on) on them:** started in the background at 19:43. If it finished, the two newest `judge_reason-qwen3_8b-20261224-19*.jsonl` after 19:43 hold it.
+- **Next session:**
+  1. Score v7 against v5 (0.78) and v6 (0.87) on the same pairs, paired as in F30. If the judge files are missing, rerun `uv run moviegraph benchmark --prompt judge_reason --n 100 --source ../data/llm/benchmarks/<each v7 file>`.
+  2. Record it: a benchmarks.md section and index row, finding F31, and the Appendix B rows (now marked pending).
+  3. If v7 nears 0.95: the full runs in the user's terminal, `make reasons HOURS=3` (39,000-odd items, about 2 h) and then `uv run moviegraph llm-job judge_reason --hours 1.5` (about 1 h). Then `moviegraph evals`.
+- **State on disk:** `data/llm/reasons.parquet` and `reason_faithfulness.parquet` are still v5 (E28, 0.691). The evidence is v7.
+- **Still open for the user:**
+  - their own review of the reason labels;
+  - wiring `judge_human_agreement` into the gate;
+  - whether the label CSVs are committed (spec: model outputs stay out of git);
+  - catalog years (P577: Dangerous Animals, Sky Force);
+  - the eval harness in CI (part of step 5).
+
+### 2026-12-24 (reason v6: judged support 0.78 → 0.87 on the same 200 pairs)
+
+- The user approved reason v6.
+- **Evidence:**
+  - Premise lines lose their kind; a "Shared kind" line shows the words both films' kinds have (`evidence.split_kind`, `shared_kind`).
+  - Pairs that share nothing get no LLM item (`has_shared`; 599 of 40,303), and their reason labels stand in.
+  - `reasons.benchmark_items` keeps every pair, so the seeded benchmark sample stays the same.
+- **Prompt:** the last instruction line is reworded (Appendix A); `moviegraph evidence` was rerun. The v5 evidence is backed up in the scratchpad only, since it can be rebuilt from git.
+- **Tests:** 94 pass.
+- **Benchmark** (benchmarks.md, llm-findings F30): judge v3 with reasoning on: v5 0.78, v6 **0.87** (0.816–0.910); paired 31 against 13, p = 0.0096.
+- **Remaining:** per-film style lines given to both, near-identical style names the judge rejects, and added framing.
+- **Proposed next:**
+  - reason v7 with a "Shared style" line, and the same benchmark;
+  - only then the full runs.
+
+### 2026-12-24 (first reason faithfulness: 0.691, FAIL)
+
+- The user ran `llm-job judge_reason` (1,000 done, 56 min). `moviegraph evals` run `20261224-185545-…`: reason_faithfulness **0.691** (720 / 1,000 supported, 95% low), FAIL against 0.95; every other measured check passes (eval-runs E28).
+- Most failures: one film's premise kind given to both (41% of the rejected sentences contain such a word, 3.8% of the accepted). Pairs with nothing shared (3.2%) get a refusal instead of a sentence.
+- Step 5 stays In progress. Proposed next, pending the user:
+  - Reason v6: evidence shows the premise kind only where the two films' kinds overlap ("Shared kind"), as v5 did for the tone.
+  - No LLM sentence for pairs with nothing shared (a template or no reason).
+  - Writer and judge benchmark on the same 200 pairs (about 15 min).
+  - Then the full runs again (about 2 h + 1 h).
 
 ### 2026-12-24 (full reason v5 run done: 40,303 sentences)
 

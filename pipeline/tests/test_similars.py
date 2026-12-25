@@ -271,11 +271,44 @@ def test_reason_evidence_labels_and_render():
     assert lab == ["same director", "similar story and themes", "similar premise"]
     assert ev["shared_genres"] == ["heist"] and ev["shared_themes"] == ["obsession"]
     assert ev["shared_people"] == [{"name": "Michael Mann", "role": "director"}]
-    assert ev["premises"]["film_a"] == "Crime drama. A thief and a cop."  # style and tone cut off
+    assert ev["premises"]["film_a"] == "A thief and a cop."  # kind, style and tone cut off (reason v6)
+    assert ev["kinds"] == {"film_a": "Crime drama", "film_b": "Crime drama"} and ev["shared_kind"] == "crime drama"
     assert ev["shared_tone"] == ["tense"] and ev["tones"]["film_b"] == ["cool", "tense"]
     text = render(ev)
     assert "Shared people: Michael Mann (director)" in text and "Al Pacino" not in text
     assert "Shared tone: tense" in text and "cool" not in text
+    assert "Shared kind: crime drama" in text and "Premise of A: A thief and a cop." in text
+
+
+def test_shared_kind_and_has_shared():
+    from moviegraph.similarity.evidence import has_shared, shared_kind, split_kind
+
+    assert split_kind("Sci-fi survival drama. A father and son crash-land.") == ("Sci-fi survival drama",
+                                                                                 "A father and son crash-land.")
+    assert shared_kind("Sci-fi survival drama", "Sci-fi disaster") == "sci-fi"
+    assert shared_kind("Psychological thriller, Mystery drama",
+                       "Psychological thriller, slow-burning mystery") == "psychological thriller, mystery"
+    assert not has_shared({"shared_kind": "", "shared_tone": [], "shared_genres": [], "shared_themes": [],
+                           "shared_people": []})
+    assert has_shared({"shared_kind": "sci-fi", "shared_genres": []})
+    assert shared_kind("Korean neo-noir", "South Korean neo-noir") == "korean neo-noir"
+    assert shared_kind("Indian melodrama", "Bollywood melodrama") == "melodrama"
+    assert shared_kind("Thai neo-realism", "British social realism") == ""
+
+
+def test_reason_v7_shared_style_line():
+    from moviegraph.similarity.evidence import pair, render
+
+    fa = {"qid": "Q1", "title": "A", "year": 2000, "genre_qids": [], "director_qids": [], "writer_qids": [],
+          "cast_qids": []}
+    fb = fa | {"qid": "Q2", "title": "B"}
+    ctx = {"labels": {}, "themes": {}, "block_files": {"style_v3": "v3.parquet"},
+           "premises": {"v3.parquet": {"Q1": "Crime drama. X. Tone: tense. Style: Korean neo-noir.",
+                                       "Q2": "Crime drama. Y. Tone: bleak. Style: South Korean neo-noir."}}}
+    _, ev = pair(fa, fb, ["style_v3"], ctx)
+    text = render(ev)
+    assert "Shared style: korean neo-noir" in text and "Style of A" not in text
+    assert ev["styles"]["film_b"] == "South Korean neo-noir"
 
 
 def test_reason_postprocess():

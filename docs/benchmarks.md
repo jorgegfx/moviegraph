@@ -8,6 +8,7 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-24 18:58–19:16 | Sample | reason v6; judge_reason v3 on v6 and v5 | llama3.1 (writer), qwen3 (judge, `think: true`) | the same 200 pairs | [reason v6](#2026-12-24-reason-v6-shared-premise-kind-only-against-v5-the-same-200-pairs-judged-with-reasoning-on) |
 | 2026-12-24 12:31–13:03 | Sample | judge_reason v1, reasoning on | qwen3 (judge, `think: true`) | the 200 labelled v4 sentences | [judge with reasoning](#2026-12-24-judge_reason-v1-with-qwen3-reasoning-on-the-200-labelled-v4-sentences) |
 | 2026-12-24 12:15–12:16 | Sample | reason v5; judge_reason v1 | llama3.1; qwen3 (judge) | the same 200 pairs | [reason v5](#2026-12-24-reason-v5-shared-tone-only-the-same-200-pairs-judged) |
 | 2026-12-24 12:09 | Sample | judge_reason v2 | qwen3 (judge) | the 200 reason v4 sentences | [judge_reason v2](#2026-12-24-judge_reason-v2-on-the-200-reason-v4-sentences) |
@@ -37,6 +38,36 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-24: reason v6 (shared premise kind only) against v5, the same 200 pairs, judged with reasoning on
+
+**Question:** does showing only the shared premise kind stop the writer from giving one film's kind to both, which was most of the full run's rejections (eval-runs E28)?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt reason --n 100 --seed 0`, the same with `--seed 1`; then `benchmark --prompt judge_reason --n 100 --source <file>` on the two v6 files and on the two v5 files (`…-121507`, `…-121559`), from `pipeline/`, run by Claude with the user's approval |
+| Prompts | reason v6 `0d1a9a931836acc5` (llama3.1); judge_reason v3 `ed877fab034006da`, qwen3:8b with `think: true` from `llm.prompt_options` |
+| Sample | the same 200 pairs as reason v4 and v5 (`reasons.benchmark_items` keeps the pairs with nothing shared so the seeded sample is unchanged; checked 100 + 100) |
+| Output | writer `reason-llama3.1_latest-20261224-185841.jsonl`, `…-185901.jsonl`; judge on v6 `judge_reason-qwen3_8b-20261224-190313.jsonl`, `…-190704.jsonl`; judge on v5 `…-191154.jsonl`, `…-191630.jsonl` |
+
+**Results:**
+
+| | Judged supported | 95% interval |
+| --- | --- | --- |
+| v5 | 156 / 200 = 0.78 | 0.718–0.832 |
+| v6 | 174 / 200 = **0.87** | 0.816–0.910 |
+
+- Paired on the same 200 pairs: 31 pass only under v6, 13 only under v5 (exact McNemar p = 0.0096).
+- 2 of the 200 pairs share nothing; v6 gives them no sentence in production. Without them, v6 is 172 / 198 = 0.869.
+- Automatic measures barely change (v6: mean 17.1 and 16.2 words; 0 and 1 over 25 words; one_film_tone_unlisted 0).
+- The writer ran at about 15,000–19,000 an hour; the judge took about 4.5 min per 100, with no item at the token limit.
+- **Remaining rejections** (20 of 26 read):
+  - **Style lines:** one film's style given to both ("Indian melodramas and Bollywood melodramas", "Thai neo-realism style and British social realism style").
+  - **Near-identical styles the judge treats as different:** "Korean" against "South Korean" neo-noir; "comic book-inspired" against "comic book"; "Mainstream Hollywood Blockbuster" against "Hollywood blockbuster".
+  - **Added framing:** "with a focus on the consequences of these actions", "with a focus on pushing boundaries and high-stakes missions".
+  - **Judge errors**, about 5 of the 20: "unrequited love" is a shared theme (The Scarlet Letter); "Australian New Wave" and "French New Wave" are both New Wave (Gallipoli / Paths of Glory).
+
+**Decision:** pending the user. v6 is a clear gain but its interval stays well under the 0.95 gate.
 
 ## 2026-12-24: judge_reason v1 with qwen3 reasoning on, the 200 labelled v4 sentences
 
