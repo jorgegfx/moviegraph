@@ -25,6 +25,8 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261225-131657-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. Reasons: v7 plus the mixed-line retry, 39,559 pairs (llm-findings F34). Judge sample now chosen by a hash of the pair, a new random 1,000 (not paired with E29). Supported 963 of 1,000, 95% low **0.9494 (FAIL**, needs 0.95, one sentence short) (E30). Every other measured check passes as before | 3.973 | 0.947 | 1.000 | 7,108 | |
+| `20261225-121919-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. Reasons now reason v7 on 39,850 pairs (llm-findings F33); judge v3 (qwen3, reasoning on) on the same seeded 1,000 sample of the new file. Supported 941 of 1,000, 95% low **0.925 (FAIL**, needs 0.95) (E29). Every other measured check passes as before | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261224-185545-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. First `reason_faithfulness`: reason v5 on all 40,303 pairs, judge v3 (qwen3, reasoning on) on a random 1,000. Supported 720 of 1,000, 95% low **0.691 (FAIL**, needs 0.95) (E28). Every other measured check passes as before | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261224-093748-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. `cluster_name_fit` now the 95% lower bound of the human-calibrated fit (spec Decisions 2026-12-24, E27): **0.907 (PASS)**; raw judge 0.871. Every measured check passes. Other scores as before | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261224-080923-llm_embedding_style_blend` | B9 | ingest v4 | No ranking change. Cluster names v4 (E26): cluster_name_fit 0.871 (FAIL; v1 0.894, v2 0.788). Other scores as before | 3.973 | 0.947 | 1.000 | 7,110 | |
@@ -701,6 +703,42 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 - **Fix:** the spot-check report now names the director's films that sit in the main list below the top 5, with their rank (`spotcheck_report`, test added; 74 tests pass). B9's regenerated report (`data/runs/20261222-122912-llm_embedding_style_blend/spotcheck.md`) has the line for 14 of the 47 titles.
 - **Reading:** by eye B9 is the best so far (38 against 37 and 36), consistent with co-rating and the pairs, though one list is within by-eye noise, as the user notes.
 - **Open (user's suggestion):** tune the v3/v5 split instead of 50/50. Possible on the dev pairs and co-rating only; the test split has been used for the pick (E20), so a re-tuned blend would have no untouched test.
+
+### E30. Reason faithfulness with the mixed-line retry: 963 of 1,000 supported (95% low 0.9494 against 0.95), one sentence short; premise text given to both is now the largest failure group
+
+- **Run:** `20261225-131657-…`.
+  - Reasons: reason v7 after `llm-job reason --recheck`, 39,559 pairs (llm-findings F34).
+  - Judge: judge_reason v3, reasoning on, fingerprint `bd9d9dc34b78f37b`, on the new hash-chosen 1,000 sample (`judge_reasons.sample`, seed 0); 979 judged in the session, 21 reused; 0 unparsed; 34 min; log `data/logs/llm-judge_reason-20261225-123655.log`.
+- **Result:** 963 supported (0.963). Wilson 95% low 0.9494. FAIL by one sentence: 964 would give 0.9506.
+- **Not paired with E29:** this is a different random 1,000. The change from 941 mixes the retry's effect with sampling noise (standard error of a share near 0.95 on 1,000 is about 0.007). F34 expected about 957, so 963 is in line with it, slightly above.
+- **What the judge rejects** (Claude read all 37; a manual sort, roughly):
+  - Premise text or setting given to both, or a "similar premise" claim, about 16: "survival on a tropical island", "a forbidden romance between a good girl and a bad boy", "sharing a similar premise of a rebellion against oppressive systems".
+  - A kind word or nationality not listed as such, about 12, many of them doubtful judge calls: "Both films are French", "Soviet films", "British films" from a style; "Western dramas", "disaster dramas", "dramas".
+  - Mixed-up lines with words the evidence does not list, which the check cannot see, about 6: "comedic tone", "sentimental themes", "romantic comedy genres", "the 1980s action style".
+  - Other, about 3: people ("same director and writer, Lee Cronin"), framing ("similar in style").
+- **Reading:**
+  - The retry worked as F34 expected. The gap is now one sentence on this sample, but the gate is a lower bound, and this result is not a pass.
+  - Choosing another seed or sample to get over the line would be sample shopping. The sample stays as it is: the next change must pass on this same 1,000.
+  - The per-film premise lines are now the main source of failures. That is option 2 of E29.
+- **Next (user decision):** see the journal.
+
+### E29. Reason faithfulness with reason v7: 941 of 1,000 supported (95% low 0.925 against 0.95), up from 720; still FAIL, and the largest failure group is lines mixed up
+
+- **Run:** `20261225-121919-…`.
+  - Reasons: reason v7 on 39,850 pairs (llm-findings F33).
+  - Judge: judge_reason v3 with reasoning on, queue fingerprint `bd9d9dc34b78f37b`, on the fixed 1,000 sample (seed 0) of the new `reasons.parquet`; 999 judged in the session (one sentence matched a v5 sentence and reused its verdict), 0 unparsed, 38 min. Log `data/logs/llm-judge_reason-20261225-113559.log`.
+- **Result:** 941 supported (0.941). Wilson 95% interval low 0.925. FAIL. The 200-pair benchmark had 0.935 (F31), so it held at scale.
+- **What the judge rejects** (Claude read all 59 with their evidence; a manual sort, not repo code):
+  - Lines mixed up, 24: a genre called a style or theme ("comedy style", "LGBTQ themes", "family themes"), a style called a genre ("the Hong Kong wuxia genre", "the neo-noir genres"), a kind called a style or genre.
+  - Plot or setting from a per-film premise line given to both, or invented, 14: "set in a school setting", "in a male-dominated setting", "documenting significant events … through multiple perspectives".
+  - Framing added, 9: "common to American indie films", "characteristic of the Bollywood masala style", "despite being from different genres", "critique feminism" (for "feminist critique").
+  - A kind word that no line lists, 6: "dramas" with no drama kind or genre (Taste of Cherry / Pyre, Masaan / October), "comic adaptations".
+  - Doubtful judge calls, 6: "epic historical dramas" with kind "epic historical" and genre drama (Lawrence of Arabia / Spartacus); "a shared genre of drama and prison" with exactly those genres (Scum / Dog Pound); Polanski and Brach as writers of both, which the people line lists (Repulsion / The Tenant); "British films" from style "british" (Pillion / 9 Songs, Stardust / Krull), "Indian films" from "indian art house realism".
+- **Reading:**
+  - With the 6 doubtful calls counted as supported, the share is about 0.947. Its 95% low would still be 0.931. The gap is real writer error, not only judge strictness.
+  - The lower bound needs about 964. That means removing about 23 of the 53 real failures.
+  - Per-film tone and kind slips are gone (F33). What remains is the writer joining a value to the wrong line's category word, and per-film premise text spread to both.
+- **Next (user decision):** see the journal.
 
 ### E28. Reason faithfulness fails: the judge supports 720 of 1,000 production reasons (95% low 0.691 against 0.95); most failures give one film's premise kind to both
 

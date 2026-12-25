@@ -38,11 +38,19 @@ def build_items(films: pl.DataFrame) -> list[tuple[str, float, dict[str, Any]]]:
     if not REASONS.exists():
         raise FileNotFoundError(f"{REASONS} not found: run `moviegraph llm-job reason` first")
     cfg = load_config("weights")["reasons"]
-    reasons = pl.read_parquet(REASONS).sort("item_id")
-    if cfg.get("judge_sample") and reasons.height > cfg["judge_sample"]:
-        reasons = reasons.sample(cfg["judge_sample"], seed=cfg.get("judge_seed", 0))
+    reasons = pl.read_parquet(REASONS)
+    if cfg.get("judge_sample"):
+        reasons = sample(reasons, cfg["judge_sample"], cfg.get("judge_seed", 0))
     return [item(r["item_id"], render(json.loads(r["evidence"])), r["reason_text"])
             for r in reasons.iter_rows(named=True)]
+
+
+def sample(reasons: pl.DataFrame, n: int, seed: int = 0) -> pl.DataFrame:
+    """The n pairs with the smallest hash of "<seed>:<pair>" (the pair: the item id without its evidence hash), a
+    random sample that stays put when pairs leave or join the file. A pair whose retry fails twice drops out and
+    only its place is refilled, so runs stay paired (llm-findings F34). A row-based seeded sample reshuffles."""
+    key = [hashlib.sha256(f"{seed}:{i.split(':')[0]}".encode()).hexdigest() for i in reasons["item_id"]]
+    return reasons.with_columns(pl.Series("_key", key)).sort("_key").head(n).drop("_key")
 
 
 def benchmark_items(films: pl.DataFrame, source: str | Path | None = None) -> list[tuple[str, float, dict[str, Any]]]:

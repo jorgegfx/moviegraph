@@ -277,7 +277,7 @@ def test_reason_evidence_labels_and_render():
     text = render(ev)
     assert "Shared people: Michael Mann (director)" in text and "Al Pacino" not in text
     assert "Shared tone: tense" in text and "cool" not in text
-    assert "Shared kind: crime drama" in text and "Premise of A: A thief and a cop." in text
+    assert "Shared kind: crime drama" in text and "Premise of" not in text  # E30: premises stay in the JSON only
 
 
 def test_shared_kind_and_has_shared():
@@ -356,3 +356,52 @@ def test_judge_reason_prompt_option_in_request_and_fingerprint(monkeypatch):
     real = runner.load_config
     monkeypatch.setattr(runner, "load_config", lambda n: {"llm": {}} if n == "models" else real(n))
     assert runner.queue_fingerprint(judge, "qwen3:8b") != with_opt
+
+
+def test_reason_postprocess_rejects_copied_line_names():
+    import pytest
+
+    from moviegraph.llm.jobs.reasons import postprocess
+
+    with pytest.raises(ValueError):
+        postprocess("Both are irreverent romantic comedies with a Shared style and Shared genres of comedy.")
+    assert postprocess("Both are horror films that share themes of grief.") == "Both are horror films that share themes of grief."
+
+
+def test_reason_check_rejects_mixed_up_lines():
+    import pytest
+
+    from moviegraph.llm.jobs.reasons import check, mixed_lines
+
+    evidence = ("Film A: X (2000)\nFilm B: Y (2001)\nShared style: hong kong wuxia\n"
+                "Shared kind: martial arts, adventure\nShared tone: tense, dark\nShared genres: action, comedy\n"
+                "Shared themes: redemption\nShared people: none")
+    assert mixed_lines("Both are martial arts films with an action style.", evidence) == [("action", "style")]
+    assert mixed_lines("Both are set in the Hong Kong wuxia genre.", evidence) == [("hong kong wuxia", "genre")]
+    assert mixed_lines("Both share a tense, dark style.", evidence) == [("tense", "style"), ("dark", "style")]
+    assert mixed_lines("Both share the genres of action and redemption.", evidence) == [("redemption", "genres")]
+    # each value under its own line's word, and words the evidence does not list, pass
+    assert mixed_lines("Both are action comedies in the Hong Kong wuxia style with a tense, dark tone, "
+                       "sharing the theme of redemption and the action and comedy genres.", evidence) == []
+    assert mixed_lines("Both have a similar style.", evidence) == []
+    assert mixed_lines("Both have an action style.", "Shared style: none\nShared genres: none") == []
+    with pytest.raises(ValueError):
+        check("Both share a comedy style.", {"evidence": evidence})
+    check("Both are comedies.", {"evidence": evidence})
+
+
+def test_judge_sample_is_stable_when_pairs_leave():
+    import polars as pl
+
+    from moviegraph.llm.jobs.judge_reasons import sample
+
+    df = pl.DataFrame({"item_id": [f"Q{i}|Q{i + 1}:abcd" for i in range(100)]})
+    s = sample(df, 10)["item_id"].to_list()
+    assert len(s) == 10 and sample(df, 10)["item_id"].to_list() == s
+    gone = s[0]
+    s2 = sample(df.filter(pl.col("item_id") != gone), 10)["item_id"].to_list()
+    assert len(set(s) & set(s2)) == 9 and gone not in s2
+    # a new evidence hash keeps the pair in the sample
+    renamed = df.with_columns(pl.col("item_id").str.replace(":abcd", ":ffff"))
+    assert [i.split(":")[0] for i in sample(renamed, 10)["item_id"]] == [i.split(":")[0] for i in s]
+    assert sample(df, 10, seed=1)["item_id"].to_list() != s

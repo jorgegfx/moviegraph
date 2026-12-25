@@ -503,6 +503,99 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
   - The v5 figure here (0.78) and the full-run figure (0.72, E28) come from different samples. Their intervals overlap.
 - **Next:** reason v7 with a "Shared style" line (the words both films' styles have), the same 200-pair benchmark, then the full runs.
 
+### F31. Showing only the shared style raises judged support to 0.935 (v6 0.87, v5 0.78) on the same 200 pairs; still short of what a 0.95 lower bound needs
+
+- **Status:** provisional. One run (benchmarks.md, "reason v7"), 2026-12-25.
+- **Evidence:**
+  - Judge v3 with reasoning on: 187 / 200 (0.892–0.962). Paired against v6: 20 pass only under v7, 7 only under v6 (p = 0.019).
+  - The 13 rejections: 3 copy the evidence's line names ("Shared style"), 3 add "dramas", 3 add framing or plot, 2 mix up labels, 2 are strict or doubtful judge calls.
+- **Reading:**
+  - The third application of one rule. Show the writer only what both films share, and it stops giving one film's attribute to both: tone (F27), kind (F30), style (here).
+  - The failures that remain are of a different kind: wording slips such as copying line names, adding a default genre word ("dramas") or adding framing.
+  - A 1,000 sample passes the gate's 0.95 lower bound only at about 96.4% supported. v7 would land near 0.918, a fail.
+- **Threats:**
+  - 200 pairs. The judge is stricter than the reviewed labels (F28), with about 2 of 13 doubtful here.
+  - The gate counts the judge's share as the truth.
+- **Next (user decision):**
+  - (a) reason v8 for the wording slips: name the lines without the word "Shared", say "films" rather than a genre word that is not listed, and reject sentences that contain "Shared" in `postprocess` so they are retried;
+  - (b) a spec decision to gate on a judge-calibrated estimate, as for cluster names;
+  - or both.
+
+### F32. Renaming the shared lines "Both films' …" and adding rules makes reasons worse (0.854 against v7's 0.935): a negative result
+
+- **Status:** provisional (one run), 2026-12-25 (benchmarks.md, "reason v8").
+- **Evidence:**
+  - Judged support 0.854 against 0.935 on the same pairs; paired 9 against 25 (p = 0.009).
+  - Sentences got longer (18.3 against 16.9 words).
+  - Copied line names went to zero. But merged per-film premises rose (about 9 against 3), and so did lines mixed up ("a thriller tone").
+- **Reading:**
+  - Fixing one slip with more instruction text and label wording cost more than it saved. The longer rule list and the "Both films'" names seem to invite the writer to say "both" about more things, including the per-film premise lines.
+  - This matches F21–F27: changes to what the evidence shows have worked, while extra rules have not, or have backfired.
+  - The judge's input changed too ("Both films' style: american"). Some rejections are judge slips on the new names, so the result mixes a writer change with a judge change.
+- **Threats:**
+  - One run.
+  - Writer and judge both changed.
+- **Next:** go back to v7's lines and text. Copied line names can be caught after the fact: `reasons.postprocess` now rejects a sentence that copies "Shared <line>", and the queue retries it once.
+- **Done (2026-12-25):** restored v7 with that retry. On v7's 200 sentences it catches 10, and the judge had accepted 8 of them. So the retry is mainly for readability, not faithfulness.
+
+### F33. The full reason v7 run: 39,850 sentences in about 2 h; one-film tone claims fall from 0.75% to 0.08%, and 328 pairs keep their labels after the copied-name retry
+
+- **Status:** measured, 2026-12-25. Judged on its 1,000 sample the same day: 941 supported, 95% low 0.925, FAIL (eval-runs E29).
+- **Run:** `make reasons HOURS=3`, in the user's terminal. Prompt reason v7 (`4f85084ef3ae178a`), llama3.1, queue fingerprint `3a34bfaf2d19c5f1`. 40,178 items (125 pairs that share nothing get none): 39,850 done, 328 failed. Updates ran from 1798212211 to 1798219551, so 2 h 2 min, the same rate as v5 (F29). 22,539 prompts had a "Shared style" line and 25,363 a "Shared kind" line. Output `data/llm/reasons.parquet` (39,850 rows; it replaces the v5 file); log `data/logs/llm-reason-20261225-092316.log`.
+- **Failures:** all 328 are `reason copies an evidence line name` on both attempts (0.82% of items). Those pairs keep their reason labels. On the 200 benchmark pairs the check caught 10 first attempts (5%), so the retry fixes most of them.
+- **Evidence** (`reason_measures` from `evals/metrics/llm_outputs.py` on all 39,850; v5's full run, F29, in brackets):
+  - Mean 16.3 words [16.8]; 316 over 25 words, 0.8% [1.9%]. 39,808 start with "Both".
+  - One-film tone: `one_film_tone` 32 (0.08%) [561, 1.4%]; `one_film_tone_unlisted` 31 (0.08%) [304, 0.75%].
+  - Signal parrot 1,927 (4.8%) [5.4%].
+  - `unlisted_names` 429 (1.1%) [1,250, 3.1%]. Still mostly capitalised genre words.
+  - 37,156 distinct sentences. The most repeated are generic: "Both are dramas." (164), "Both are romantic comedies." (96).
+- **Reading:**
+  - Showing only shared tone, kind and style removes almost all of the word-level slips the checks can see, at full scale and at the same cost.
+  - These checks cannot see added framing or plot, the largest group of v7's benchmark failures (F31). The gate number is the judge's.
+- **Threats:**
+  - The word checks are proxies.
+  - The judge samples only pairs with a sentence. The 453 pairs on labels (125 share nothing, 328 failed) are left out; labels repeat the evidence, so the published share is at least the measured one.
+- **Done (2026-12-25):** the judge on its 1,000 sample: 0.941, close to the 200-pair benchmark's 0.935 (F31). Of the 59 rejections, 24 mix up lines, 14 spread premise text to both, 9 add framing, 6 add a kind word and 6 are doubtful judge calls (E29).
+
+### F34. A code check for mixed-up evidence lines catches 18 of the 59 judge rejections, and flags 21 of the 941 accepted sentences, most of them real mix-ups
+
+- **Status:** measured offline, 2026-12-25. No LLM call. The retry's effect is not measured yet.
+- **Question:** the largest group of v7's production failures (24 of 59, eval-runs E29) puts a listed value under another line's word: "comedy style" when comedy is a genre, "the Hong Kong wuxia genre" when that is the style. Can code catch it, as `LINE_NAME` catches copied line names?
+- **Check:** `reasons.mixed_lines(sentence, evidence_text)`. It finds a list of listed values right before "style", "genre(s)", "tone(s)" or "theme(s)", or right after "<category> of". It flags each value whose own line is not the one that word names. Words the evidence does not list are not checked, so it finds mixed-up lines, not invented ones. `reasons.check` raises on a hit, so the queue retries the sentence once (the runner calls a job's optional `check(output, inputs)`). `llm-job --recheck` puts done items that fail the check back in the queue.
+- **Evidence** (scratch scripts over repo code):
+  - Production sample, the 1,000 judged in E29: 18 of 59 rejected flagged (31%); 21 of 941 accepted flagged (2.2%).
+  - v7 benchmark, 200 pairs, two seeds (F31): 3 of 13 rejected flagged; 3 of 187 accepted.
+  - The whole production file: 1,182 of 39,850 flagged (3.0%), the retry load.
+  - Of the 24 mix-ups in E29 it misses 6. Their words are not listed values: "through a dramatic tone", "a melodramatic tone" against style "melodrama", "classified as dark thrillers".
+  - The 21 flagged accepted ones are mostly real mix-ups the judge let through: "comedies of the lighthearted style" (lighthearted is the tone), "an action style" (action is a genre). Some are a kind called a genre ("the cringe comedy genre"). A variant that allows a kind under "genre" or "theme" flags 14 rejected and 17 accepted. It loses 4 real catches to avoid 4 retries, so the strict rule stays.
+- **Expected effect:** if a retried sentence passes as often as an average one (0.94), the 1,000 sample goes from 941 to about 957 supported. Its lower bound would be about 0.94, still short of 0.95. Retried pairs are likely harder than average, so this is an upper estimate.
+- **Threats:**
+  - The 59 rejections were sorted by hand (E29).
+  - The retry's pass rate is assumed, not measured.
+  - The judge sample is drawn from `reasons.parquet`. A pair whose retry also fails leaves the file, and that reshuffles the seeded sample (see Next).
+- **Next:** measure the retry on the production file; the premise-line change (E29, option 2) for the rest.
+- **Retry run (2026-12-25, Claude, user-approved):** `uv run moviegraph llm-job reason --recheck --hours 0.5`, 5 min, log `data/logs/llm-reason-20261225-122840.log`. Of the 1,182 put back, 891 were rewritten and pass the check, and 291 (25%) failed twice: 270 mixed up lines again, and 21 copied a line name instead. Those pairs keep their labels. `reasons.parquet` now has 39,559 sentences, none flagged. Failed items: 619 of 40,178 (1.5%).
+- **Sample change:** the judge sample is now the 1,000 pairs with the smallest hash of "<seed>:<pair>" (`judge_reasons.sample`). It stays put when pairs leave the file or a sentence is rewritten. It is a different random 1,000 from E29's: 21 of its sentences already had a verdict. So the next judge run is a fresh sample, not paired with E29. Runs after it are paired.
+- **Judged (2026-12-25):** 963 of 1,000 supported on the new sample, 95% low 0.9494, FAIL by one sentence (eval-runs E30). It is not paired with E29, but it is in line with the expected 957. About 16 of the 37 rejections now give premise text to both.
+
+### F35. Without the per-film premise lines, judged support is 0.973 against v7's 0.957 on the same 200 pairs (paired 7 against 4, not significant); no rejection uses premise text
+
+- **Status:** provisional, one run per seed, 2026-12-25 (benchmarks.md, "reason v7 without the per-film premise lines").
+- **Change:** evidence only. `evidence.render` no longer writes "Premise of A/B". The premises stay in the evidence JSON, and their kind and tone reach the prompt as the shared kind and tone. Prompt reason v7 is unchanged, so its version stays.
+- **Evidence:**
+  - Among sentences that pass the line checks: 180 / 185 = 0.973 (0.938–0.988) against v7's 176 / 184 = 0.957 (0.917–0.978).
+  - Paired: 7 against 4, exact McNemar p = 0.55.
+  - None of the 5 rejections uses premise text. In E30 that was about 16 of 37.
+  - Length unchanged (17.0 words). On the 131 pairs that lost premise lines, the sentences are mostly alike.
+- **Reading:**
+  - This is the same lesson as F27, F30 and F31: what the writer cannot keep apart, it should not see.
+  - Too few failures on 200 pairs to show a gain of this size. E30's fixed 1,000 sample can, paired.
+  - What is left is mostly kind or nationality words from a style line. Several are doubtful judge calls (E29, E30).
+- **Threats:**
+  - One run per seed.
+  - The checks drop flagged sentences in the benchmark, while production retries them.
+- **Next:** the full run (every pair queued again, since the evidence hash changes), then the judge on the same 1,000 sample.
+
 ## Threats to validity
 
 - **T1. Small samples:** 100 items per run. A count of 19 in 100 has a 95% interval of about 12–28.
@@ -599,7 +692,8 @@ The examples in v1 name Groundhog Day's premise and Arrival's kind, two of the s
 | --- | --- | --- |
 | v1 | (never run) | Scaffold. Inputs `title_a`, `title_b`, `top_blocks`, `shared_themes`, `shared_people`. You explain why two films are similar, using ONLY the facts below. / Film A: {{ title_a }} / Film B: {{ title_b }} / Strongest shared signals: {{ top_blocks }} / Shared themes: {{ shared_themes }} / Shared people: {{ shared_people }} / Write one sentence of at most 25 words. Do not mention anything not listed above. |
 | v2 | `b2458fc5d89d8aa5` | Inputs `evidence` (the rendered lines). You explain why two films are similar, using ONLY the facts below. / {{ evidence }} / Write one sentence of at most 25 words about what the two films share, for example "Both are patient heist dramas built on a cat-and-mouse game between a cop and a thief." / Use only facts listed above. Do not add plot details, people, places, awards or praise that are not listed. Do not repeat the words "strongest signals". / Answer with the sentence only. The example is the spec's and describes Heat, a spot-check title (threat T9). The evidence had a line "Strongest signals: <label>; <label>". Benchmarked (F21). |
-| v7 | `4f85084ef3ae178a` | Instruction lines now read: 'Use only facts listed above. Do not add plot details, people, places, awards, praise, or a focus, purpose or effect that is not listed.' and 'Say "both" only about what both films' lines state or a "Shared" line lists; describe what kind of films they are only with the words in "Shared kind", "Shared style" and "Shared genres".' The evidence changed: the per-film "Style of A/B" lines are replaced by one line "Shared style: <A's style words that B's style has>" (or "none") (`evidence.shared_kind` reused; each film's style kept in `styles`). With a shared style counted, 125 of 40,303 pairs share nothing (v6: 599) (F30). Benchmark judged: pending. |
+| v8 | `84e601908ca49765` | Benchmark only, not used (F32). Evidence lines renamed: "Shared kind/style/tone/genres/themes" became "Both films' kind/…", and "Shared people" became "People in both films". The last instruction line was replaced by two: 'Say "both" only about what both films' lines state or a "Both films'" line lists. Describe what kind of films they are only with the words in "Both films' kind", "Both films' style" and "Both films' genres"; otherwise call them films. Keep genres, themes and tone apart: do not call a theme a genre.' and 'Do not repeat the line names; say what is shared in plain words.' |
+| v7 | `4f85084ef3ae178a` | Instruction lines now read: 'Use only facts listed above. Do not add plot details, people, places, awards, praise, or a focus, purpose or effect that is not listed.' and 'Say "both" only about what both films' lines state or a "Shared" line lists; describe what kind of films they are only with the words in "Shared kind", "Shared style" and "Shared genres".' The evidence changed: the per-film "Style of A/B" lines are replaced by one line "Shared style: <A's style words that B's style has>" (or "none") (`evidence.shared_kind` reused; each film's style kept in `styles`). With a shared style counted, 125 of 40,303 pairs share nothing (v6: 599) (F30). Benchmarked: judged support 0.935 (F31). |
 | v6 | `0d1a9a931836acc5` | Last instruction line now reads: 'Say "both" only about what both films' lines state or a "Shared" line lists; describe what kind of films they are only with the words in "Shared kind" and "Shared genres".' (v4–v5: 'Say "both" only about what both films' lines state; a kind or tone that only one film's premise has is not shared.') The evidence changed: premise lines lose their kind ("Sci-fi survival drama."), and a line "Shared kind: <A's kind words that B's kind has>" (or "none") comes before the shared tone (`evidence.split_kind`, `shared_kind`). Pairs that share no kind, tone, genre, theme or person get no item (`has_shared`; 599 of 40,303). Other lines as v5 (eval-runs E28). |
 | v5 | `e4dad275b93e006c` | Text as v4. The evidence changed: premise lines lose their "Tone:" part, and a line "Shared tone: <words both premise lines have>" (or "none") comes before the shared genres (`evidence.split_tone`). Benchmarked (F27). |
 | v4 | `42096af50268e874` | As v3, plus a line after "Use only facts…": Say "both" only about what both films' lines state; a kind or tone that only one film's premise has is not shared. Benchmarked (F24). |
@@ -659,14 +753,26 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `judge_reason-qwen3_8b-20261224-121624.jsonl` | judge_reason v1 on reason v5, seed 1 | qwen3 | F27 |
 | `judge_reason-qwen3_8b-think-20261224-123650.jsonl` | judge_reason v1, reasoning on, on reason v4 seed 0 | qwen3 (`think: true`) | F28 |
 | `judge_reason-qwen3_8b-think-20261224-130343.jsonl` | judge_reason v1, reasoning on, on reason v4 seed 1 | qwen3 (`think: true`) | F28 |
-| `data/llm/reasons.parquet` (production, queue fingerprint `9ecd85395220ef57`) | reason v5, all 40,303 pairs | llama3.1 | F29 |
+| `data/llm/reasons.parquet` (production, queue fingerprint `9ecd85395220ef57`; replaced by the v7 run, F33; the v5 sentences stay in `data/llm/queue.db`) | reason v5, all 40,303 pairs | llama3.1 | F29 |
 | `reason-llama3.1_latest-20261224-185841.jsonl` | reason v6, seed 0 | llama3.1 | F30 |
 | `reason-llama3.1_latest-20261224-185901.jsonl` | reason v6, seed 1 | llama3.1 | F30 |
 | `judge_reason-qwen3_8b-20261224-190313.jsonl` | judge_reason v3 (reasoning on) on reason v6, seed 0 | qwen3 (`think: true`) | F30 |
 | `judge_reason-qwen3_8b-20261224-190704.jsonl` | judge_reason v3 (reasoning on) on reason v6, seed 1 | qwen3 (`think: true`) | F30 |
 | `judge_reason-qwen3_8b-20261224-191154.jsonl` | judge_reason v3 (reasoning on) on reason v5, seed 0 | qwen3 (`think: true`) | F30 |
 | `judge_reason-qwen3_8b-20261224-191630.jsonl` | judge_reason v3 (reasoning on) on reason v5, seed 1 | qwen3 (`think: true`) | F30 |
-| `reason-llama3.1_latest-20261224-194237.jsonl` | reason v7, seed 0 | llama3.1 | pending (v7 benchmark) |
-| `reason-llama3.1_latest-20261224-194259.jsonl` | reason v7, seed 1 | llama3.1 | pending (v7 benchmark) |
+| `reason-llama3.1_latest-20261224-194237.jsonl` | reason v7, seed 0 | llama3.1 | F31 |
+| `reason-llama3.1_latest-20261224-194259.jsonl` | reason v7, seed 1 | llama3.1 | F31 |
+| `judge_reason-qwen3_8b-20261225-082650.jsonl` | judge_reason v3 (reasoning on) on reason v7, seed 0 | qwen3 (`think: true`) | F31 |
+| `judge_reason-qwen3_8b-20261225-083036.jsonl` | judge_reason v3 (reasoning on) on reason v7, seed 1 | qwen3 (`think: true`) | F31 |
+| `reason-llama3.1_latest-20261225-090331.jsonl` | reason v8, seed 0 | llama3.1 | F32 |
+| `reason-llama3.1_latest-20261225-090355.jsonl` | reason v8, seed 1 | llama3.1 | F32 |
+| `judge_reason-qwen3_8b-20261225-090840.jsonl` | judge_reason v3 (reasoning on) on reason v8, seed 0 | qwen3 (`think: true`) | F32 |
+| `judge_reason-qwen3_8b-20261225-091306.jsonl` | judge_reason v3 (reasoning on) on reason v8, seed 1 | qwen3 (`think: true`) | F32 |
+| `data/llm/reasons.parquet` (production, queue fingerprint `3a34bfaf2d19c5f1`) | reason v7, 39,850 of 40,178 pairs (328 failed the copied-name check twice) | llama3.1 | F33 |
+| `data/llm/reasons.parquet` after `--recheck` (same fingerprint; log `data/logs/llm-reason-20261225-122840.log`) | reason v7 with the mixed-line check: 39,559 pairs (1,182 rechecked, 891 rewritten, 291 to labels) | llama3.1 | F34 |
+| `reason-llama3.1_latest-20261225-132116.jsonl` | reason v7, evidence without premise lines, seed 0 | llama3.1 | F35 |
+| `reason-llama3.1_latest-20261225-132137.jsonl` | reason v7, evidence without premise lines, seed 1 | llama3.1 | F35 |
+| `judge_reason-qwen3_8b-20261225-132435.jsonl` | judge_reason v3 (reasoning on) on the no-premise run, seed 0 | qwen3 (`think: true`) | F35 |
+| `judge_reason-qwen3_8b-20261225-132725.jsonl` | judge_reason v3 (reasoning on) on the no-premise run, seed 1 | qwen3 (`think: true`) | F35 |
 
 Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; `data/llm/premise.parquet` (F13, Q8), from queue fingerprint `f66a066dd094dccf`, log `data/logs/llm-premise-20261221-142530.log`, kept as `data/llm/premise-v2.parquet`; premise v3 (F14, E12) from queue fingerprint `d0c713d20f86c1df`, log `data/logs/llm-premise-20261221-173446.log`, kept as `data/llm/premise-v3.parquet`; premise v5 (F16, E15) in `data/llm/premise.parquet`, from queue fingerprint `1e96d81130e2e027`, log `data/logs/llm-premise-20261222-081844.log`, kept as `data/llm/premise-v5.parquet`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md); F11 rests on eval-runs E5, E8 and E9.

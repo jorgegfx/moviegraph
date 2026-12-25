@@ -126,6 +126,26 @@ class WorkQueue:
         ).fetchall()
         return [(item_id, json.loads(out)) for item_id, out in rows]
 
+    def recheck(self, job: str, fingerprint: str, check: Callable[[Any, dict[str, Any]], None]) -> int:
+        """Puts back as pending (attempts reset) every done row whose output fails `check(output, inputs)`, a rule
+        added after the row was done. Returns how many were put back."""
+        rows = self.db.execute(
+            "SELECT item_id, inputs, output FROM jobs WHERE job=? AND fingerprint=? AND status='done'",
+            (job, fingerprint),
+        ).fetchall()
+        bad = []
+        for item_id, inputs, out in rows:
+            try:
+                check(json.loads(out), json.loads(inputs))
+            except ValueError as exc:
+                bad.append((f"recheck: {exc}", time.time(), job, item_id, fingerprint))
+        self.db.executemany(
+            "UPDATE jobs SET status='pending', attempts=0, error=?, updated_at=? WHERE job=? AND item_id=? AND fingerprint=?",
+            bad,
+        )
+        self.db.commit()
+        return len(bad)
+
     def counts(self, job: str, fingerprint: str) -> dict[str, int]:
         rows = self.db.execute(
             "SELECT status, COUNT(*) FROM jobs WHERE job=? AND fingerprint=? GROUP BY status", (job, fingerprint)

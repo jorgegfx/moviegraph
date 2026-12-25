@@ -8,6 +8,9 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 13:19–13:27 | Sample | reason v7 without premise lines; judge_reason v3 | llama3.1 (writer), qwen3 (judge, `think: true`) | the same 200 pairs | [no premise lines](#2026-12-25-reason-v7-without-the-per-film-premise-lines-the-same-200-pairs-with-the-line-checks) |
+| 2026-12-25 09:03–09:13 | Sample | reason v8; judge_reason v3 | llama3.1 (writer), qwen3 (judge, `think: true`) | the same 200 pairs | [reason v8](#2026-12-25-reason-v8-line-names-both-films--plainer-rules-worse-than-v7-on-the-same-200-pairs) |
+| 2026-12-24 19:42 – 12-25 08:30 | Sample | reason v7; judge_reason v3 | llama3.1 (writer), qwen3 (judge, `think: true`) | the same 200 pairs | [reason v7](#2026-12-25-reason-v7-shared-style-only-against-v5-and-v6-the-same-200-pairs-judged-with-reasoning-on) |
 | 2026-12-24 18:58–19:16 | Sample | reason v6; judge_reason v3 on v6 and v5 | llama3.1 (writer), qwen3 (judge, `think: true`) | the same 200 pairs | [reason v6](#2026-12-24-reason-v6-shared-premise-kind-only-against-v5-the-same-200-pairs-judged-with-reasoning-on) |
 | 2026-12-24 12:31–13:03 | Sample | judge_reason v1, reasoning on | qwen3 (judge, `think: true`) | the 200 labelled v4 sentences | [judge with reasoning](#2026-12-24-judge_reason-v1-with-qwen3-reasoning-on-the-200-labelled-v4-sentences) |
 | 2026-12-24 12:15–12:16 | Sample | reason v5; judge_reason v1 | llama3.1; qwen3 (judge) | the same 200 pairs | [reason v5](#2026-12-24-reason-v5-shared-tone-only-the-same-200-pairs-judged) |
@@ -38,6 +41,82 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-25: reason v7 without the per-film premise lines, the same 200 pairs, with the line checks
+
+**Question:** does removing the "Premise of A/B" lines from the evidence remove the largest remaining failure, premise text given to both (eval-runs E30)?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph evidence`, then `uv run moviegraph benchmark --prompt reason --n 100 --seed 0`, the same with `--seed 1`, then `benchmark --prompt judge_reason --n 100 --source <each file>`, 2026-12-25 13:19–13:27, from `pipeline/`, run by Claude with the user's approval |
+| Prompts | reason v7 `4f85084ef3ae178a`, unchanged (it does not mention premises); evidence without premise lines (`evidence.render`); llama3.1. judge_reason v3, reasoning on |
+| Checks | the copied-name and mixed-line checks (`reasons.postprocess`, `reasons.check`) apply in benchmarks too. A benchmark does not retry, so a flagged sentence is dropped. For the comparison the same checks are applied to v7's saved sentences |
+| Sample | the same 200 pairs (checked 100 + 100); 131 of them had premise lines under v7 |
+| Output | writer `reason-llama3.1_latest-20261225-132116.jsonl`, `…-132137.jsonl`; judge `judge_reason-qwen3_8b-20261225-132435.jsonl`, `…-132725.jsonl` |
+
+**Results:**
+- Judged supported, among sentences that pass the checks: **180 / 185 = 0.973** (0.938–0.988), against v7's 176 / 184 = 0.957 (0.917–0.978).
+- Paired on the 174 pairs judged under both: 7 pass only without premises, 4 only under v7 (exact McNemar p = 0.55). Not significant.
+- Checked out by the line checks: 15 (7 copied names, 8 mixed lines), against 16 for v7.
+- Writer: mean 17.0 words (v7 16.9); signal parrot 5 (v7 14).
+- The 5 rejections (all read): none uses premise text. They are kinds or nationalities from a style ("American social realist dramas", "are both American films"), a style word called a genre ("American New Wave horror"), and a mixed list ("teen and drama comedies").
+- What readers lose: on the 131 pairs that had premise lines, the v7 and new sentences are mostly alike or the same. v7 rarely used the premise when it was right.
+
+**Decision:** pending the user. The direction holds, but 200 pairs cannot show a 1.6-point gain. The full run on the fixed 1,000 sample is the paired test.
+
+## 2026-12-25: reason v8 (line names "Both films' …", plainer rules): worse than v7 on the same 200 pairs
+
+**Question:** do renamed evidence lines and plainer rules remove v7's wording slips (llm-findings F31)?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt reason --n 100 --seed 0`, the same with `--seed 1`, then `benchmark --prompt judge_reason --n 100 --source <each v8 file>`, 2026-12-25 09:03–09:13, from `pipeline/`, run by Claude with the user's approval |
+| Prompts | reason v8 `84e601908ca49765` (llama3.1); judge_reason v3, reasoning on |
+| Sample | the same 200 pairs (checked 100 + 100) |
+| Output | writer `reason-llama3.1_latest-20261225-090331.jsonl`, `…-090355.jsonl`; judge `judge_reason-qwen3_8b-20261225-090840.jsonl`, `…-091306.jsonl` |
+
+**Results:**
+- Judged supported: **170 / 199 = 0.854** (0.799–0.897). One item used the whole token budget.
+- That is lower than v7 (0.935) and level with v6 (0.87). Paired with v7: 9 pass only under v8, 25 only under v7 (exact McNemar p = 0.009).
+- Writer: 200 valid, mean 18.3 words (v7: 16.9), 5 over 25 words (v7: 0). No sentence copied a line name.
+- The 29 rejections (all read):
+  - **Per-film premises merged into "both", 9 cases:** "sharing similar premises about stock market battles and corrupt brokerage schemes", "feature a wiener dog and competitive dog owners", "feature campy humor and spectacle". v7 had about 3.
+  - **Lines mixed up, 7 cases:** "a thriller tone", "a fantasy and science fiction style", "family dynamics as part of their … genres".
+  - **"Dramas" still added, 3 cases.**
+  - **Doubtful judge calls, about 5:** "Both films are American" against "Both films' style: american"; "Both films are Indian cinema"; the Oliver! themes, listed word for word.
+- The judge read the renamed lines too. So part of the drop may be the judge, not the writer (threats).
+
+**Decision:** pending the user. v8 is not used.
+
+## 2026-12-25: reason v7 (shared style only) against v5 and v6, the same 200 pairs, judged with reasoning on
+
+**Question:** does replacing the per-film style lines with one "Shared style" line, plus a ban on an added "focus, purpose or effect", remove the failures left by v6 (llm-findings F30)?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt reason --n 100 --seed 0`, then the same with `--seed 1` (2026-12-24, 19:42); `benchmark --prompt judge_reason --n 100 --source <each v7 file>` (2026-12-25, 08:23–08:30; the first attempt on 12-24 was cut off when the session ended and saved nothing), from `pipeline/`, run by Claude with the user's approval |
+| Prompts | reason v7 `4f85084ef3ae178a` (llama3.1); judge_reason v3 `ed877fab034006da`, qwen3:8b, `think: true` |
+| Sample | the same 200 pairs as v4–v6 (checked 100 + 100) |
+| Output | writer `reason-llama3.1_latest-20261224-194237.jsonl`, `…-194259.jsonl`; judge `judge_reason-qwen3_8b-20261225-082650.jsonl`, `…-083036.jsonl` |
+
+**Results:**
+
+| | Judged supported | 95% interval | Paired against v7 (only v7 passes / only the other) |
+| --- | --- | --- | --- |
+| v5 | 156 / 200 = 0.78 | 0.718–0.832 | 41 / 10 (p < 0.001) |
+| v6 | 174 / 200 = 0.87 | 0.816–0.910 | 20 / 7 (exact McNemar p = 0.019) |
+| v7 | 187 / 200 = **0.935** | 0.892–0.962 | |
+
+- Writer: 200 / 200 valid, mean 16.9 words, 0 over 25 words. None of the 200 pairs shares nothing.
+- The 13 rejections, all read:
+  - **The writer copies line names**, 3 cases: "with a Shared style and Shared genres of comedy", "fall under … the Shared genres of horror and ghost", "through shared genres of drama". 10 of the 200 sentences contain the word "Shared".
+  - **"Dramas" added where no line says drama**, 3 cases: "Indian neo-noir dramas", "American neo-noir dramas", "Korean neo-noir dramas".
+  - **Framing or plot added**, 3 cases: "through complex situations", "through a musical narrative", "a family's disastrous journey" (only A's premise).
+  - **Labels mixed up**, 2 cases: "the genres of spy and surveillance" (surveillance is a theme); "tense themes".
+  - **Strict or doubtful judge calls**, 2 cases: "American New Wave horror … movies" (both the style and the genre are shared); "a comedic style" with shared kind comedy.
+- **What a 1,000 sample needs:** the Wilson 95% low bound reaches 0.95 only at about 964 supported. At v7's 0.935 the bound would be about 0.918, a fail.
+
+**Decision:** pending the user.
 
 ## 2026-12-24: reason v6 (shared premise kind only) against v5, the same 200 pairs, judged with reasoning on
 

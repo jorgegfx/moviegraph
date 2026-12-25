@@ -14,7 +14,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
 | 3. LLM embeddings | 3 | Done (2026-12-22) | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
 | 4. Groups | 4 | Done (2026-12-24) | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27); `clusters` table export built |
-| 5. Reasons and eval gate | 5 | In progress | Reason v5 run in full (40,303) and judged on a 1,000 sample with reasoning on: faithfulness 0.691, FAIL (E28). Gate on a 1,000 sample (spec 2026-12-24). v6 (shared kind) 0.87 on the same 200 pairs (F30); v7 (shared style) benchmark running. Labels: AI-assisted, Claude-reviewed, reasoning judge agrees 0.906; awaiting the user's review |
+| 5. Reasons and eval gate | 5 | In progress | Reason v5 run in full (40,303) and judged on a 1,000 sample with reasoning on: faithfulness 0.691, FAIL (E28). Gate on a 1,000 sample (spec 2026-12-24). v6 (shared kind) 0.87 on the same 200 pairs (F30); v7 (shared style) 0.935 on the same pairs (F31), v8 worse 0.854 (F32), back on v7 with a retry on copied line names; full v7 run (F33) 0.941, low 0.925 (E29); with the mixed-line retry (F34) 0.963, low 0.9494 on a fixed hash-chosen sample, FAIL by one sentence (E30); per-film premise text is the main failure left. Labels: AI-assisted, Claude-reviewed, reasoning judge agrees 0.906; awaiting the user's review |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | In progress | Graph built early (2026-12-24): edges, bridges, `map.json`, 2-hop files, with contracts. Still to do: the offline search eval; the first gated run in Neon and R2 |
 | 7. Web, write-up | 7 | Not started | Includes the Python vs transformers.js embedding parity test |
 
@@ -80,6 +80,82 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Spot-check of the winner reviewed by eye: about 38 of 47 (user, E21)
 
 ## Log
+
+### 2026-12-25 (no per-film premise lines: 0.973 against 0.957 on the 200 pairs)
+
+- At the user's request: `evidence.render` no longer writes the premise lines; `moviegraph evidence` rerun; 99 tests and ruff pass. Prompt reason v7 unchanged.
+- Benchmark on the same 200 pairs, run by Claude: 0.973 against v7's 0.957 with the same checks applied, paired 7 against 4 (p = 0.55, not significant). None of the 5 rejections uses premise text (llm-findings F35; benchmarks.md).
+- Caveat: `reasons.parquet` still holds the v7 sentences, but its evidence now renders without premises. Do not rerun the judge on it before the full run.
+- Next: the full run in the user's terminal (`make reasons HOURS=3`; every pair is queued again because the evidence hash changes, about 2 h). Then the judge on the same 1,000 sample (about 40 min) and evals.
+
+### 2026-12-25 (faithfulness 0.963, low 0.9494: FAIL by one sentence)
+
+- The user ran the judge (34 min, 979 new verdicts); Claude ran `moviegraph evals` (`20261225-131657`): 963 of 1,000 supported, 95% low 0.9494 against 0.95, FAIL (eval-runs E30). Every other measured check passes.
+- The sample is a new random 1,000 (hash-chosen), so it is not paired with E29. It stays fixed from here: no reseeding to cross the line.
+- Of the 37 rejections, about 16 give premise text to both films. Next, the user's choice: the premise-line change (E29 option 2), benchmarked first, then a recheck of the full file on the same sample.
+
+### 2026-12-25 (mixed-line retry run; stable judge sample)
+
+- The user approved. The judge sample is now chosen by a hash of the pair (`judge_reasons.sample`), so pairs leaving the file no longer reshuffle it. 99 tests and ruff pass.
+- Claude ran `llm-job reason --recheck --hours 0.5` (5 min): 891 of 1,182 rewritten and clean, 291 to labels. 39,559 sentences remain, none flagged (llm-findings F34).
+- Next: the judge on the new 1,000 sample (979 to judge, about 40 min, the user's terminal), then `moviegraph evals`. The sample differs from E29's, so this run is not paired with it.
+
+### 2026-12-25 (check for mixed-up evidence lines, tested offline)
+
+- At the user's request: `reasons.mixed_lines` and `reasons.check` (a listed value under another line's word, such as "comedy style" when comedy is a genre). The runner calls a job's optional `check(output, inputs)` in queue runs and benchmarks, and the queue retries a failed check once. `llm-job --recheck` puts done items that fail the check back in the queue (`WorkQueue.recheck`). 98 tests and ruff pass.
+- Offline, no LLM: it flags 18 of E29's 59 rejected sentences and 21 of the 941 accepted, mostly real mix-ups the judge let through. It flags 1,182 of the 39,850 production sentences (llm-findings F34). Expected sample result about 957, low about 0.94: not enough alone.
+- Open: the judge sample is drawn from `reasons.parquet` with a seed. Pairs whose retry fails twice leave the file and reshuffle the sample, so a stable sample (chosen by a hash of the item id) is proposed.
+
+### 2026-12-25 (reason v7 judged: faithfulness 0.941, low 0.925, FAIL)
+
+- The user ran `uv run moviegraph llm-job judge_reason --hours 1.5` (38 min); Claude ran `moviegraph evals` (`20261225-121919`): 941 of 1,000 supported, 95% low 0.925 against 0.95, FAIL (eval-runs E29). Every other measured check passes.
+- Of the 59 rejections: 24 mix up lines ("comedy style", "the wuxia genre"), 14 spread premise text to both, 9 add framing, 6 add a kind word, 6 are doubtful judge calls.
+- The lower bound needs about 964 supported: about 23 of the 53 real failures to remove.
+- Next, the user's choice (options in the reply of this date): a check for mixed-up lines with a retry, dropping the per-film premise lines, or filtering every sentence with the judge.
+
+### 2026-12-25 (full reason v7 run done)
+
+- The user ran `make reasons HOURS=3` (log `data/logs/llm-reason-20261225-092316.log`): 39,850 sentences in 2 h 2 min; 328 pairs (0.8%) failed the copied-line-name check on both attempts and keep their labels (llm-findings F33).
+- Word checks against v5's full run: one-film tone 0.08% (was 0.75%), over 25 words 0.8% (was 1.9%), unlisted names 1.1% (was 3.1%).
+- Next: the judge on the 1,000 sample (`uv run moviegraph llm-job judge_reason --hours 1.5`, about 1 h, the user's terminal), then `moviegraph evals`.
+
+### 2026-12-25 (back to reason v7, with a retry on copied line names)
+
+- The user approved going back to v7:
+  - `prompts/reason.md` restored from git (v7, `4f85084ef3ae178a`);
+  - the evidence lines are named "Shared …" again;
+  - `moviegraph evidence` rerun. All 200 v7 benchmark item ids are found again, so the evidence text is identical.
+- Kept from v8: `reasons.postprocess` rejects a sentence that copies "Shared <line>" (`LINE_NAME`), and the queue retries it once. If the retry fails too, the pair keeps its reason labels.
+  - On v7's 200 sentences it catches 10, of which the judge accepted 8 ("classified as Shared genres: drama"). So it mainly improves readability: about +1% faithfulness at most.
+- 96 tests and ruff pass. Items for a full run: 40,178 (125 pairs share nothing).
+- Next, the user's choices:
+  - the full v7 run (`make reasons HOURS=3`, about 2 h) and judge (`uv run moviegraph llm-job judge_reason --hours 1.5`, about 1 h);
+  - the gate question: a calibrated estimate, a point estimate, or judging every reason (llm-findings F31, F32). At v7's 0.935 a 1,000 sample's lower bound would be about 0.918.
+
+### 2026-12-25 (reason v8: worse, 0.854; back to v7 proposed)
+
+- The user approved v8: line names "Both films' …", rules for plain wording, and a `postprocess` retry on copied "Shared" names.
+- Benchmark on the same 200 pairs: **0.854** against v7's 0.935, paired 9 against 25 (p = 0.009), a negative result (benchmarks.md, llm-findings F32).
+- The writer merged per-film premises into "both" more often, and its sentences got longer.
+- 96 tests pass.
+- **Code left at v8 for now:**
+  - the evidence parquet is rebuilt with v8 names;
+  - `prompts/reason.md` is v8.
+- **Proposed:**
+  - restore v7's evidence names and prompt text;
+  - keep the `postprocess` retry, which targets 3 of v7's 13 failures;
+  - then decide on the gate.
+
+### 2026-12-25 (reason v7 scored: judged support 0.935 on the same 200 pairs)
+
+- The v7 judge run of 12-24 had been cut off when the session ended, with no output. Ollama was restarted by the user, and the run was redone (08:23–08:30).
+- v7 0.935 (0.892–0.962) against v6 0.87 and v5 0.78. Paired against v6: 20 against 7, p = 0.019 (benchmarks.md, llm-findings F31).
+- The remaining 13 rejections are wording slips: line names copied ("Shared style"), "dramas" added, framing added. 2 are doubtful judge calls.
+- A 1,000 sample passes the 0.95 lower bound only at about 96.4% supported; v7 would land near 0.918.
+- Decision for the user:
+  - reason v8 for the wording slips (and a `postprocess` retry on sentences containing "Shared"), and/or
+  - a spec change to gate on a judge-calibrated estimate.
+- Full runs only after that.
 
 ### 2026-12-24 (end of session: reason v7 written, its judge benchmark running; resume here)
 

@@ -341,7 +341,7 @@ def tone_words_unlisted(evidence: str, a: set[str] | list[str], b: set[str] | li
     for line in evidence.replace("\r", "").splitlines():
         text = TONE_PART.sub("", line)
         words = {_word(w) for w in text.split(":", 1)[-1].split()}
-        if line.startswith("Shared") and not line.startswith("Shared people"):
+        if line.startswith(("Shared", "Both films'")) and not line.startswith("Shared people"):  # v8 names
             shared |= words
         elif m := re.match(r"(?:Premise|Style) of ([AB]):", line):
             side[m.group(1)] |= words

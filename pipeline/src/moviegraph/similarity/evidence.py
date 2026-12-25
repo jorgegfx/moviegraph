@@ -193,13 +193,16 @@ def pair(fa: dict[str, Any], fb: dict[str, Any], blocks: list[str], ctx: dict[st
 
 
 def render(ev: dict[str, Any]) -> str:
-    """The evidence as the plain lines the reason prompt and the judge read."""
+    """The evidence as the plain lines the reason prompt and the judge read. The "Shared …" names stay: renaming
+    them "Both films' …" (reason v8) made reasons worse (llm-findings F32); copied names are caught by
+    `reasons.postprocess` instead."""
     a, b = ev["film_a"], ev["film_b"]
     lines = [f"Film A: {a['title']} ({a['year']})", f"Film B: {b['title']} ({b['year']})"]
     # no line naming the top blocks: reason v2 restated those labels in 86 of 100 sentences (llm-findings F21);
     # the top blocks still choose which premise and style lines appear
-    if ev.get("premises"):
-        lines += [f"Premise of A: {ev['premises']['film_a']}", f"Premise of B: {ev['premises']['film_b']}"]
+    # no per-film premise lines since 2026-12-25: the writer gave one film's plot or setting to both (eval-runs
+    # E30, about 16 of 37 rejections). The premises stay in the evidence JSON; their kind and tone reach the
+    # prompt only as the shared kind and tone below
     if "shared_style" in ev:  # reason v7: the overlap only; per-film styles stay in `styles` for checks
         lines.append("Shared style: " + (ev["shared_style"] or "none"))
     if "shared_kind" in ev:

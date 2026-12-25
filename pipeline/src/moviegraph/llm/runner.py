@@ -69,7 +69,14 @@ def queue_fingerprint(prompt: Prompt, tag: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()[:16]
 
 
-def run_job(job: str, hours: float, model: str | None = None) -> dict[str, float]:
+def check_output(mod: Any, output: Any, inputs: dict[str, Any]) -> None:
+    """A job's optional `check(output, inputs)`: a rule that needs the inputs (reasons: mixed-up evidence lines).
+    It raises ValueError, which the queue counts as a failed attempt and retries."""
+    if hasattr(mod, "check"):
+        mod.check(output, inputs)
+
+
+def run_job(job: str, hours: float, model: str | None = None, recheck: bool = False) -> dict[str, float]:
     mod = job_module(job)
     prompt = load_prompt(mod.PROMPT)
     tag = model_tag(prompt, model)
@@ -79,11 +86,17 @@ def run_job(job: str, hours: float, model: str | None = None) -> dict[str, float
     films = pl.read_parquet(CATALOG / "films.parquet")
     queue = WorkQueue(QUEUE)
     added = queue.enqueue(job, fp, mod.build_items(films))
+    if recheck:
+        if not hasattr(mod, "check"):
+            raise SystemExit(f"job {job} has no check() to recheck its outputs with")
+        log.info("recheck: %d done items fail %s.check and are queued again", queue.recheck(job, fp, mod.check), job)
     log.info("%s v%d on %s, fingerprint %s: %d new items, %s; %d workers, %.2f h budget",
              prompt.id, prompt.version, tag, fp, added, queue.counts(job, fp), workers, hours)
 
     def handler(inputs: dict[str, Any]) -> Any:
-        return mod.postprocess(call_with_validation(client, prompt, inputs))
+        out = mod.postprocess(call_with_validation(client, prompt, inputs))
+        check_output(mod, out, inputs)
+        return out
 
     def progress(s: dict[str, float]) -> None:
         log.info("  %s: %d done, %d failed, %d left, %.0f/h, ~%.1f h left",
@@ -149,7 +162,9 @@ def benchmark(job: str, n: int, model: str | None = None, seed: int = 0, spotche
         row = {"qid": qid, "title": inputs.get("title") or inputs.get("titles"), "seconds": time.monotonic() - t0,
                "prompt_tokens": c.prompt_tokens, "output_tokens": c.output_tokens, "raw": c.text, "inputs": inputs}
         try:
-            row |= {"ok": True, "output": mod.postprocess(prompt.validate(c.text))}
+            out = mod.postprocess(prompt.validate(c.text))
+            check_output(mod, out, inputs)
+            row |= {"ok": True, "output": out}
         except (PromptError, ValueError) as exc:
             row |= {"ok": False, "error": str(exc)}
         return row

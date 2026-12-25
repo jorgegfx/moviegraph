@@ -26,13 +26,15 @@ Model = Annotated[str | None, typer.Option(help="Ollama tag to use instead of co
 
 
 @app.command("llm-job")
-def llm_job(job: str, hours: float = 1.5, model: Model = None) -> None:
+def llm_job(job: str, hours: float = 1.5, model: Model = None,
+            recheck: Annotated[bool, typer.Option(help="First queue again the done items that fail the job's check().")] = False,
+            ) -> None:
     """Run one LLM job from the work queue for up to HOURS (resumable), then export its results."""
     from .llm import runner
     from .logs import setup
 
     setup(f"llm-{job}")
-    runner.run_job(job, hours, model)
+    runner.run_job(job, hours, model, recheck)
 
 
 @app.command()
