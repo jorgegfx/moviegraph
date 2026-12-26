@@ -126,6 +126,9 @@ def cluster_scores(variant: str) -> dict:
     from moviegraph.llm.jobs.judge_reasons import faithfulness
 
     out.update(faithfulness() or {})  # judged sample of the reasons, 95% lower bound (spec Decisions 2026-12-24)
+    from .metrics.reason_labels import gate_agreement
+
+    out.update(gate_agreement())  # the gated judge against the 200 human labels (spec eval table)
     from .metrics.search import QUERIES
     from .metrics.search import scores as search_scores
 

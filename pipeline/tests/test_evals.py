@@ -519,3 +519,42 @@ def test_label_page_judged_shows_only_rejections(tmp_path):
     assert write_page(out, path, judged={"row_b": "unsupported: tone"}) == 1
     html = out.read_text(encoding="utf-8")
     assert "unsupported: tone" in html and 'row_a' not in html and "reason_labels_judged_export.csv" in html
+
+
+def test_judge_human_agreement_uses_only_the_gated_judge(tmp_path):
+    import json
+
+    import polars as pl
+
+    from evals.metrics.reason_labels import COLUMNS, gate_agreement
+    from moviegraph.llm import load_prompt
+    from moviegraph.settings import load_config
+
+    fp = load_prompt("judge_reason").fingerprint
+    opts = load_config("models")["llm"]["prompt_options"]["judge_reason"]
+    labels = tmp_path / "labels.csv"
+    rows = [{c: "" for c in COLUMNS} | {"item_id": f"i{k}", "supported": s} for k, s in enumerate("yyyn")]
+    pl.DataFrame(rows).write_csv(labels)
+
+    def run(name, summary, verdicts):
+        lines = [json.dumps({"summary": summary})] + [
+            json.dumps({"qid": q, "ok": v is not None, "output": {"supported": v} if v is not None else None})
+            for q, v in verdicts.items()]
+        (tmp_path / name).write_text("\n".join(lines), encoding="utf-8")
+
+    # an older judge version that agrees on everything must not count
+    run("judge_reason-old.jsonl", {"fingerprint": "old", "prompt_options": opts},
+        {"i0": True, "i1": True, "i2": True, "i3": False})
+    run("judge_reason-now.jsonl", {"fingerprint": fp, "prompt_options": opts},
+        {"i0": True, "i1": False, "i2": None})  # i2 no valid verdict, i3 not judged yet
+    out = gate_agreement(labels, tmp_path)
+    assert out["judge_human_runs"] == ["judge_reason-now.jsonl"]
+    assert "judge_human_agreement" not in out  # i3 never judged: missing, so the gate fails
+    run("judge_reason-now2.jsonl", {"fingerprint": fp, "prompt_options": opts}, {"i3": False})
+    out = gate_agreement(labels, tmp_path)
+    # agree on i0 and i3; i1 a false reject; i2 no verdict counts against: 2 of 4
+    assert out["judge_human_agreement"] == 0.5 and out["judge_human_false_rejects"] == 1
+    assert out["judge_human_no_verdict"] == 1
+    # unlabelled rows: nothing gated
+    pl.DataFrame([r | {"supported": ""} for r in rows]).write_csv(labels)
+    assert gate_agreement(labels, tmp_path) == {}

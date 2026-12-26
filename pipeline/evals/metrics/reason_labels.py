@@ -95,3 +95,48 @@ def check_verdicts(labels: pl.DataFrame, check: str, verdicts: pl.DataFrame | No
     elif check != "tone":
         raise ValueError(f"unknown check {check!r}")
     return pl.DataFrame({"item_id": list(ok), "judge": list(ok.values())}, schema={"item_id": pl.Utf8, "judge": pl.Boolean})
+
+
+def production_runs(labels: pl.DataFrame, bench_dir: Path | None = None) -> list[Path]:
+    """Saved judge_reason benchmark runs made with the gated judge, i.e. the current prompt's fingerprint and its
+    per-prompt options (config/models.yaml `llm.prompt_options`, reasoning on), that cover any labelled item."""
+    from moviegraph.llm import load_prompt
+    from moviegraph.llm.runner import BENCHMARKS
+    from moviegraph.settings import load_config
+
+    fp = load_prompt("judge_reason").fingerprint
+    opts = (load_config("models")["llm"].get("prompt_options") or {}).get("judge_reason") or {}
+    ids = set(labels["item_id"])
+    out = []
+    for run in sorted((bench_dir or BENCHMARKS).glob("judge_reason-*.jsonl")):
+        with run.open(encoding="utf-8") as f:
+            head = json.loads(f.readline()).get("summary", {})
+        if head.get("fingerprint") != fp or (head.get("prompt_options") or {}) != opts:
+            continue
+        if ids & {r["qid"] for r in _rows(run)}:
+            out.append(run)
+    return out
+
+
+def gate_agreement(path: Path = LABELS, bench_dir: Path | None = None) -> dict[str, Any]:
+    """judge_human_agreement for the gate (spec eval table: >= 0.90 on 200 human labels): the gated judge's verdicts
+    (`production_runs`) against every labelled row of `path`. A labelled row the judge has no valid verdict for counts
+    as a disagreement. Empty until every row is labelled; `judge_human_agreement` is left out until every labelled
+    row has been judged at least once (missing then, so the gate fails)."""
+    if not path.exists():
+        return {}
+    labels = pl.read_csv(path, infer_schema=False)
+    v = labels["supported"].fill_null("").str.strip_chars().str.to_lowercase().replace({"yes": "y", "no": "n"})
+    n = int(v.is_in(["y", "n"]).sum())
+    if n == 0 or n < labels.height:
+        return {"judge_human_labelled": n} if n else {}
+    runs = production_runs(labels, bench_dir)
+    seen = {r["qid"] for run in runs for r in _rows(run)}
+    s = score(labels, judge_verdicts(runs)) if runs else {"judged": 0}
+    out = {"judge_human_labelled": n, "judge_human_judged": s.get("judged", 0),
+           "judge_human_runs": [p.name for p in runs], "judge_human_supported": s.get("human_supported")}
+    if not set(labels["item_id"]) <= seen:
+        return out
+    agree = round(s["agreement"] * s["judged"] / n, 4)  # no valid verdict = disagreement
+    return out | {"judge_human_agreement": agree, "judge_human_false_accepts": s["false_accepts"],
+                  "judge_human_false_rejects": s["false_rejects"], "judge_human_no_verdict": n - s["judged"]}

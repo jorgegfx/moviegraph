@@ -8,6 +8,7 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-26 16:07 | Sample | judge_reason v3 (reasoning on) | qwen3 | 200 (the reason label sentences) | [judge v3 on the 200 label sentences](#2026-12-26-judge_reason-v3-on-the-200-label-sentences) |
 | 2026-12-26 11:07 | Sample | cluster_name v9 | llama3.1 | 14 (false-claim clusters) | [cluster_name v9, false claims](#2026-12-26-cluster_name-v9-on-the-14-false-claim-clusters) |
 | 2026-12-26 08:49 | Sample | cluster_name v8 | llama3.1 | 53 (the labelled clusters) | [cluster_name v8, 53 labelled](#2026-12-26-cluster_name-v8-on-the-53-labelled-clusters) |
 | 2026-12-26 08:40 | Sample | cluster_name v7 | llama3.1 | 53 (the labelled clusters) | [cluster_name v7, 53 labelled](#2026-12-26-cluster_name-v7-on-the-53-labelled-clusters) |
@@ -49,6 +50,16 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-26: judge_reason v3 on the 200 label sentences
+
+- **Why:** the gate's `judge_human_agreement` compares the gated judge with the user's labels on the 200 sentences of `evals/datasets/reason_labels.csv` (reason v4, B9). The only earlier verdicts on them were judge v1 (F28); v3, the gated judge, had never seen them.
+- **Commands** (from `pipeline/`, approved by the user):
+  `uv run moviegraph benchmark --prompt judge_reason --source ../data/llm/benchmarks/reason-llama3.1_latest-20261224-115604.jsonl --n 100` and the same with `…-115848.jsonl`.
+- **Setup:** judge_reason v3, fingerprint `ed877fab034006da`, qwen3:8b Q4_K_M (digest `500a1f06…`), reasoning on (`prompt_options`), temperature 0, 4 workers, Ollama 0.40.25.
+- **Results:** `judge_reason-qwen3_8b-20261226-160751.jsonl` 100 items, 98 valid, 2 hit the token limit, 384 s (937 an hour); `…-161402.jsonl` 100 items, 99 valid, 1 hit the limit, 367 s (981 an hour). All 200 labelled sentences judged; 197 with a valid verdict. The 3 without one count as disagreements in `gate_agreement`, so agreement can be at most 0.985.
+- **Withheld on purpose:** the judge's accept share and per-sentence verdicts are not written here or shown to the user until the user's labels are merged, so the labelling stays blind.
+- **Decision:** these two runs are the gated judge's verdicts for `judge_human_agreement` (picked automatically by fingerprint and prompt options).
 
 ## 2026-12-26: cluster_name v9 on the 14 false-claim clusters
 

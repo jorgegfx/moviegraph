@@ -4,8 +4,8 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current:** Step 3 done (2026-12-22): B9 (`llm_embedding_style_blend`) is `active_variant` and the spec's step 3 winner. Co-rating 3.973 (E17); test recall@20 0.554 against 0.330 for the hand-built A (E20). Comedy is the known weak spot (E19).
-**Next:** step 4 is done (2026-12-24): every cluster check passes (name fit gated on the human-calibrated value: 0.907, E27), the `clusters` table and the graph are built. Step 5 is in progress: reason v3 is the working prompt (F22: label restating 86 → 4; one invented claim); v4 is the proposed working prompt (F24: judged 0.93, within the judge's noise); AI-assisted labels on the 200 rows give 0.685 supported, and the judge agrees on only 0.73 (F25); judge v2 no better (0.705), a rule-based tone check agrees on 0.855 (F26); reason v5 shows only shared tone words: one-film tone claims 63 → 5 in 200 (F27); the reason judge runs with reasoning on, gated on a 1,000 sample (spec 2026-12-24); next the full reason v5 run and the judge in the user's terminal, and the user's review of the labels. Open: co-rating gate on the year-matched score; the browser re-rank gap and one slider per premise/style pair.
+**Current (2026-12-26, end of session 2):** the web app is built and checked locally; `moviegraph publish` is built; the search route is ready for Vercel. R2 is ready (credentials, public `r2.dev` URL in `.env`, CORS checked from both origins). Vercel project `moviegraph-explorer` exists with `NEON_DATABASE_URL`; nothing deployed. The gate's last open check, `judge_human_agreement`, is now computed by `moviegraph evals` (`gate_agreement`), judge v3 has run on the 200 label sentences (197 valid), and the label page v3 is ready. Waiting on the user's 200 labels.
+**Next:** (1) the user labels `data/labels/reason_labels.html` and exports `reason_labels_v3_export.csv`; (2) `uv run moviegraph label-page --merge <export>`; (3) `uv run moviegraph evals` (eval-runs row; unblind the judge's accept share then); (4) if the gate passes: `uv run moviegraph publish --dry-run`, then `make publish`; (5) `NEXT_PUBLIC_CDN_BASE` in Vercel and `npx vercel@latest deploy --prod` from `web/`; (6) smoke test. Details: "end of session 2 (labels pending)" below.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 | 3. LLM embeddings | 3 | Done (2026-12-22) | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
 | 4. Groups | 4 | Exit check passes again (2026-12-26): names v9, false membership claims 0 (E39); name fit reported, raw judge 0.912, uncalibrated | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27), challenged 2026-12-25: a second review would set 13 of the 60 labels to `n`, giving 0.774, FAIL; names v5 (F36) judge 0.894, FAIL (E32); v6 with duplicate regeneration (F37) 0.903 on the raw judge share (E33); on 53 AI-drafted labels the user accepted, the calibrated fit is 0.423, FAIL (E34); next: names v7 or the judge's question; `clusters` table export built |
 | 5. Reasons and eval gate | 5 | Exit check passed (2026-12-25); open items | Reason faithfulness PASS: 967 of 1,000 supported, 95% low 0.954 (E31), with reason v7, evidence without per-film premise lines (F35), and the copied-name and mixed-line checks with a retry (F34). History: v5 0.691 (E28), v7 0.925 (E29), with the retry 0.9494 (E30). Open: `judge_human_agreement` left unmeasured by the user's decision (2026-12-26; no human labels; the reasoning judge agrees 0.906 with the AI-assisted labels, F28), so the full gate cannot pass yet; the eval harness in CI. The margin is 3 sentences |
-| 6. Search, graph, publish (Python) | 6, back half of 7 | In progress | Graph built early (2026-12-24): edges, bridges, `map.json`, 2-hop files, with contracts. Search v1 in Python and its checks PASS (2026-12-26, E40: nDCG@10 0.632 on AI-drafted queries with pooled AI grades, grounding 1.0). Web search route built and matching Python 77/77 (2026-12-26). Still to do: the first gated run in Neon and R2 (blocked while judge_human_agreement is unmeasured) |
+| 6. Search, graph, publish (Python) | 6, back half of 7 | Built; publish blocked by the gate | Graph (2026-12-24), search v1 and its checks PASS (E40), web search route matching Python 77/77, `moviegraph publish` (R2 + Neon, gated; dry run on E40 refuses only on `judge_human_agreement: missing`). R2 credentials checked; public URL and CORS still to set |
 | 7. Web, write-up | 7 | In progress (2026-12-26) | Web plan steps 1–5 built locally: site JSON and a dev CDN, the movie page, search (embedding parity checked: cosine 1.000000), the graph page, the cluster and about pages. Next: deploy (step 6), which waits on the gate |
 
 ### Step 0 checklist
@@ -80,6 +80,90 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Spot-check of the winner reviewed by eye: about 38 of 47 (user, E21)
 
 ## Log
+
+### 2026-12-26 end of session 2 (labels pending): where to resume
+
+Nothing of Claude's is running (the judge runs finished; no servers; no browser tabs). Last commit `ed7d5df setup vercel app`; uncommitted since: the label page v3 and `gate_agreement` (`pipeline/evals/metrics/label_page.py`, `reason_labels.py`, `evals/run.py`, `tests/test_evals.py`), the datasets README, and docs (journal, benchmarks, llm-findings). `.env` gained `R2_PUBLIC_BASE` (not in git).
+
+**Services:**
+
+| Service | State |
+| --- | --- |
+| Neon | Dev data (run id `dev-…`), 0.23 GB of 0.5 GB, pooled URL |
+| R2 | Bucket `moviegraph` empty; `R2_PUBLIC_BASE` = the `r2.dev` URL; CORS allows `localhost:3000` and `moviegraph-explorer.vercel.app` (GET, HEAD), checked |
+| Vercel | `moviegraph-explorer` (team `jworkdev`), `web/` linked, `NEON_DATABASE_URL` for Production; no deployment |
+| Gate | E40: 9 of 10 pass; `judge_human_agreement` waits on labels (now computed; judge v3 verdicts in place, at most 0.985) |
+
+**Resume:**
+1. The user labels the 200 rows on `C:\Users\jorge\dev\moviegraph\data\labels\reason_labels.html` (progress is saved in the browser under `reason-labels-v3`; the page shows no judge verdict and no AI label; calls must be the user's own) and exports `reason_labels_v3_export.csv`.
+2. Claude merges: `uv run moviegraph label-page --merge <export path>` (refuses unless every row is `y` or `n`). Sanity check before trusting it: time spent and the `y`/`n` split (the v2 pass was 200 `y` in 94 s and was not used).
+3. `uv run moviegraph evals`: an eval-runs row (E41) with `judge_human_agreement`, false accepts and rejects, the human supported share; only then report the judge's accept share (withheld so far, benchmarks 2026-12-26). Also `uv run moviegraph reason-labels --judge …` for the full breakdown, and a finding in llm-findings.
+4. If every check passes: `uv run moviegraph publish --dry-run`, then `make publish` (evals rerun, R2 upload of about 20,500 files under `<run_id>/`, Neon in one transaction; dev tables dropped first since nothing is published). It prints `NEXT_PUBLIC_CDN_BASE`.
+5. `cd web; npx vercel@latest env add NEXT_PUBLIC_CDN_BASE production`, then `npx vercel@latest deploy --prod`; check the `fetch-model` line and the `/api/search` size (estimated 205–210 MB of 250).
+6. Smoke test https://moviegraph-explorer.vercel.app (movie page and sliders, search "like Arrival", `/graph`, `/cluster/2`, `/about`, a missing film), update the About page numbers if the run changed them, record the release.
+
+**If agreement fails (< 0.90):** report the disagreements by kind before any change; options then are the user's (judge prompt work, a spec decision). Do not tune the judge on these labels without saying so: they would stop being a held-out check.
+
+**Open, not blocking:** weak search queries; evals in CI; map light-mode and phone checks; optional Neon trim to 20 similars; optional custom domain for R2 (`r2.dev` is rate-limited); the user may reset the Neon password.
+
+### 2026-12-26 (judge v3 run on the 200 label sentences)
+
+- With the user's approval, judge_reason v3 (the gated judge) ran on the 200 label sentences: two benchmark runs, 384 s and 367 s; 197 of 200 valid verdicts (3 hit the token limit and count as disagreements, so agreement is at most 0.985). `gate_agreement` picks both runs. The judge's accept share is withheld until the user's labels are merged (benchmarks 2026-12-26). Next: the user's labels, `--merge`, `moviegraph evals`.
+
+### 2026-12-26 (label page v3; judge_human_agreement wired into evals)
+
+- The user chose to label the 200 reasons themselves (instead of the spec change).
+- **Found:** `moviegraph evals` never computed `judge_human_agreement`; only `evals/gate.py` named it, so it was always "missing". And the only judge verdicts on the 200 labelled sentences are judge_reason **v1** (reasoning on, F28: `judge_reason-qwen3_8b-think-20261224-123650/130343.jsonl`); the gated judge is **v3** (fingerprint `ed877fab034006da`, reasoning on through `prompt_options`), which has never been run on them. Scoring the labels against v1 would measure the wrong judge.
+- **Built:**
+  - `evals/metrics/reason_labels.py` `gate_agreement`: uses only judge benchmark runs whose fingerprint and `prompt_options` equal the gated judge's, over every labelled row; a row without a valid verdict counts as a disagreement. Reported only when all 200 rows are labelled and judged at least once, otherwise left missing (the gate fails). Wired into `moviegraph evals` beside `reason_faithfulness`. One new test; 129 tests and ruff pass.
+  - The label page is v3: the same page (rule stated, per-film shading, no judge verdict, no AI label) with fresh saved progress (`reason-labels-v3`) and export (`reason_labels_v3_export.csv`), so neither earlier pass reloads from the browser. Generated: `data/labels/reason_labels.html`, 200 rows; checked that the rows hold only films, evidence and the shading.
+- **Next:** the user labels (about an hour); `uv run moviegraph label-page --merge <path to reason_labels_v3_export.csv>`; judge v3 on the same 200 sentences (two benchmark runs, about 6 min each; needs the user's approval); then `moviegraph evals`.
+
+### 2026-12-26 (R2 CORS in effect; R2 ready)
+
+- The user saved the full CORS policy. Retested with a throwaway file (deleted; bucket empty): `http://localhost:3000` and `https://moviegraph-explorer.vercel.app` both get their origin back in `Access-Control-Allow-Origin`, and the preflight answers 204 with `GET, HEAD`; another origin (`https://example.com`) gets no header and a 403 preflight. R2 is ready for `make publish`; the gate is the only blocker left.
+
+### 2026-12-26 (R2 CORS: not in effect yet)
+
+- The user shared their CORS policy: `localhost:3000` only, GET only. Tested twice, 30 s apart, with throwaway files (deleted; bucket empty): no `Access-Control-Allow-Origin` on GET even for `http://localhost:3000`, and the preflight returns 403. So the policy is not active on the bucket's public URL (likely not saved, or not yet propagated). Needed: the Vercel origin added, GET and HEAD, then a retest.
+
+### 2026-12-26 (R2 public URL set; CORS still missing)
+
+- The user enabled the bucket's public development URL (`r2.dev`); Claude added it to `.env` as `R2_PUBLIC_BASE` (no other line read or printed).
+- Checked with a test file (uploaded gzipped, fetched publicly, deleted; bucket empty again): HTTP 200, the body decoded, `Content-Encoding: gzip` and `Content-Type: application/json` kept. No `Access-Control-Allow-Origin` header for either `http://localhost:3000` or the Vercel origin, so the CORS rule is not set yet; without it the map page cannot load `map.json` or the neighbourhood files in the browser.
+- Threat: `r2.dev` URLs are rate-limited by Cloudflare and meant for development; a custom domain is better for the live site, and switching later needs only `R2_PUBLIC_BASE` and `NEXT_PUBLIC_CDN_BASE` changed (the files stay).
+
+### 2026-12-26 end of session (deploy prep): where to resume
+
+Nothing is running; all servers Claude started are stopped and its browser tabs closed. The user committed everything through `ed7d5df` ("setup vercel app"); checked that no model files, `.vercel`, `.env` or `data/` were committed. Only this journal entry and the Vercel entry below are uncommitted.
+
+**Done today (web and deploy, newest last in the log below):** site JSON and a local CDN; movie page; search route (parity 77/77); graph page; images measured and dropped (user: no images, ADR 0001 unchanged); cluster and about pages; `moviegraph publish` (R2 + Neon, gated, drops unpublished dev tables first to save Neon space); R2 credentials verified (write, read, delete); Vercel name chosen and project created; search route bundled for Vercel.
+
+**State of each service:**
+
+| Service | State | Missing |
+| --- | --- | --- |
+| Neon | Dev data loaded (`dev-…` run id), 198 MB, Neon shows 0.23 GB of 0.5 GB; URL is the pooled one | Nothing until `make publish` |
+| Cloudflare R2 | Bucket `moviegraph`, empty; token can write objects (cannot read bucket settings) | Public access, `R2_PUBLIC_BASE` in `.env`, CORS rule (Cloudflare was down) |
+| Vercel | Project `moviegraph-explorer` (team `jworkdev`), `web/` linked, `NEON_DATABASE_URL` for Production; no deployment | `NEXT_PUBLIC_CDN_BASE` after publish; first deploy |
+| Gate | E40: 9 of 10 checks pass | `judge_human_agreement` (user's decision pending) |
+
+**Resume in this order:**
+1. Cloudflare → R2 → `moviegraph` → Settings: enable public access (custom domain preferred, `r2.dev` is rate-limited); copy the URL, no trailing slash, into `R2_PUBLIC_BASE` in the repo-root `.env`. CORS policy:
+   `[{"AllowedOrigins": ["http://localhost:3000", "https://moviegraph-explorer.vercel.app"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 86400}]`
+2. Gate decision (the user's): (a) label about 200 reasons with their own calls (Claude builds a fresh label page; AI-copied labels do not count), or (b) a spec edit that reports `judge_human_agreement` without gating it (ask first; `attrib -R`, edit, `attrib +R`; `evals/gate.py` in step), or (c) stay blocked.
+3. `make publish` from `pipeline/` (runs evals, then `moviegraph publish`; `uv run moviegraph publish --dry-run` checks first). Expect about 20,500 files to R2 under `<run_id>/`, then Neon in one transaction. It prints `NEXT_PUBLIC_CDN_BASE=<R2_PUBLIC_BASE>/<run_id>`.
+4. `cd web; npx vercel@latest env add NEXT_PUBLIC_CDN_BASE production` (that value), then `npx vercel@latest deploy --prod`. In the build log, check the `fetch-model` line and that `/api/search` stays under 250 MB (estimated 205–210 MB on Linux; not yet confirmed).
+5. Smoke test on https://moviegraph-explorer.vercel.app: a movie page and its sliders, a search ("like Arrival"; the first is slow while the model loads), `/graph` (map, click, hover), `/cluster/2`, `/about`, a missing film. Then record the release (eval-runs, journal) and update the About page's numbers if the run changed them.
+
+**Open items (not blocking):** weak search queries (black and white, time loop, some "like" queries) need parser rules and a re-pool; evals in CI; light-mode and phone-width checks of the map; optional Neon trim to 20 similars per film (contract and spec change); the user may reset the Neon password, since it was shared in this conversation through an editor selection.
+
+**Standing rules** (unchanged): ask before any LLM command and run long ones in the user's terminal; document every finding with evidence; `docs/spec.md` read-only unless approved; commit only when asked (leave `web/tsconfig.tsbuildinfo` out); never print `.env` values.
+
+### 2026-12-26 (Vercel project created, not deployed)
+
+- The user created `moviegraph-explorer` with the Vercel CLI (no Git import, no deploy), linked `web/` to it and added `NEON_DATABASE_URL` (the pooled dev-database URL) for Production. Checked: `web/.vercel/project.json` names the project; `vercel env ls` lists the one variable, value hidden. The CLI wrote `web/.gitignore` (`.vercel`, `.env*`) and staged it.
+- Still to do before the first deploy: R2 public access and CORS, the gate, `make publish`, then `NEXT_PUBLIC_CDN_BASE` and `vercel deploy --prod` from `web/`.
 
 ### 2026-12-26 (search route prepared for Vercel)
 
