@@ -24,7 +24,7 @@ class OllamaClient:
     e.g. `think: false` for Qwen3, which otherwise spends the token budget on hidden reasoning. `prompt_options`
     (`llm.prompt_options`) adds per-prompt fields after them, e.g. `think: true` for judge_reason only."""
 
-    def __init__(self, model_tags: dict[str, str], host: str | None = None, timeout: float = 180.0,
+    def __init__(self, model_tags: dict[str, str], host: str | None = None, timeout: float = 600.0,
                  tag_options: dict[str, dict[str, Any]] | None = None, num_ctx: int | None = None,
                  prompt_options: dict[str, dict[str, Any]] | None = None):
         self.model_tags = model_tags  # prompt model key -> Ollama tag, from config/models.yaml
@@ -43,7 +43,10 @@ class OllamaClient:
         if prompt.output == "json":
             body["format"] = prompt.schema or "json"  # Ollama structured outputs
         body.update(self.tag_options.get(tag, {}))
-        body.update(self.prompt_options.get(prompt.id, {}))
+        extra = dict(self.prompt_options.get(prompt.id, {}))
+        if "num_ctx" in extra:  # a model option, not a request field: a larger context for one prompt (F39)
+            options["num_ctx"] = extra.pop("num_ctx")
+        body.update(extra)
         return body
 
     def generate(self, prompt: Prompt, rendered: str) -> Completion:

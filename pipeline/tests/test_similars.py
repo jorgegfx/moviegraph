@@ -405,3 +405,31 @@ def test_judge_sample_is_stable_when_pairs_leave():
     renamed = df.with_columns(pl.col("item_id").str.replace(":abcd", ":ffff"))
     assert [i.split(":")[0] for i in sample(renamed, 10)["item_id"]] == [i.split(":")[0] for i in s]
     assert sample(df, 10, seed=1)["item_id"].to_list() != s
+
+
+def test_cluster_name_v5_countries_and_series():
+    from moviegraph.llm.jobs.cluster_names import title_series, top_countries
+
+    countries = {"a": ["United States"], "b": ["United States", "Italy"], "c": ["Italy", "Italy"], "d": []}
+    assert top_countries(["a", "b", "c", "d"], countries, n=2) == ["United States (50%)", "Italy (50%)"]
+    series = {"a": ["Fast & Furious"], "b": ["Fast & Furious"], "c": ["Die Hard"], "d": []}
+    assert title_series(["a", "b", "c", "d"], series) == ["Fast & Furious (2 of 4)"]  # a series on one title is left out
+    assert title_series(["c", "d"], series) == []
+
+
+def test_cluster_name_v6_dedupe_keeps_broad_then_popular():
+    from moviegraph.llm.jobs.cluster_names import dedupe, norm_name
+
+    def rec(i, level, parent, prio, parent_name=""):
+        return {"item_id": i, "level": level, "parent_id": parent, "priority": prio,
+                "inputs": {"parent_name": parent_name}}
+    recs = [rec("b1", "broad", 1, 5.0), rec("s1", "sub", 1, 9.0, "Westerns"), rec("s2", "sub", 1, 3.0, "Westerns"),
+            rec("s3", "sub", 1, 1.0, "Westerns"), rec("b1", "sub", 2, 5.0)]  # an unsplit cluster's sub shares b1
+    base = {"b1": "Westerns", "s1": "Gritty Westerns", "s2": "gritty westerns!", "s3": "Revisionist Westerns"}
+    assert norm_name("Gritty  Westerns!") == "gritty westerns"
+    out = dedupe(recs, base)
+    assert set(out) == {"s2"}  # the more popular sibling keeps the name; b1 is one item, not a duplicate
+    assert out["s2"] == ["Gritty Westerns", "Revisionist Westerns", "Westerns"]  # one spelling per name
+    out = dedupe(recs, base | {"s3": "Westerns"})
+    assert set(out) == {"s2", "s3"}  # the broad cluster keeps "Westerns" over its more popular sub-clusters
+

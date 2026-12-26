@@ -348,6 +348,15 @@ def test_name_fit_gate_value_uses_labels_only_when_current(tmp_path):
     pl.DataFrame({"item_id": ["i0", "gone"], "fits": ["y", "y"]}).write_csv(path)  # names changed since labelling
     g = gate_value(fit, path)
     assert g["cluster_name_fit_source"] == "judge" and g["cluster_name_labels"]["stale"]
+    # a sample drawn on another judge's verdicts is stale too (eval-runs E35); unknown either side: not checked
+    judged = fit.with_columns(pl.lit("fpA").alias("judge"))
+    labels = pl.DataFrame({"item_id": ["i0", "i1", "i8", "i9"], "fits": ["y", "y", "y", "y"]})
+    labels.with_columns(pl.lit("fpA").alias("sampled_by")).write_csv(path)
+    assert gate_value(judged, path)["cluster_name_fit_source"] == "calibrated_low95"
+    labels.with_columns(pl.lit("fpB").alias("sampled_by")).write_csv(path)
+    g = gate_value(judged, path)
+    assert g["cluster_name_fit_source"] == "judge" and g["cluster_name_labels"]["sampled_by"] == ["fpB"]
+    assert gate_value(fit, path)["cluster_name_fit_source"] == "calibrated_low95"
 
 
 def test_reason_label_score():
@@ -385,3 +394,19 @@ def test_tone_words_unlisted_drops_words_listed_for_both():
           "Premise of B: Dark comedy thriller. A plot. Tone: bleak, tense.\nShared genres: thriller\n"
           "Shared themes: none\nShared people: none")
     assert tone_words_unlisted(ev, ["wry", "tense"], ["bleak", "dark", "tense"], "Both are dark, wry thrillers.") == {"wry"}
+
+
+def test_name_coverage_words_phrases_and_eras():
+    from collections import Counter
+
+    from evals.metrics.name_coverage import grams, name_coverage
+
+    bag = {"a": grams("a French New Wave crime film"), "b": grams("a French crime drama"), "c": grams("Hindi drama")}
+    vocab = Counter({g: 99 for b in bag.values() for g in b}) | Counter()
+    vocab["frenc new"] = 1  # phrases are paired greedily from the left: a rare "french new" leaves "new wave"
+    years = {"a": 1960, "b": 1995, "c": 2010}
+    r = name_coverage("French New Wave Classics", ["a", "b"], bag, years, vocab)
+    assert r["words"] == {"new wave": 0.5, "french": 1.0, "classics": 1.0}  # the phrase is checked as one
+    assert name_coverage("Bollywood Dramas", ["b", "c"], bag, years, vocab)["words"]["bollywood"] == 0.5  # -> hindi
+    assert name_coverage("Fangtastic Sagas", ["a"], bag, years, vocab)["coverage"] is None  # nothing checkable
+    assert name_coverage("90s Crime", ["a", "b"], bag, years, vocab)["words"]["90s"] == 0.5

@@ -37,8 +37,25 @@ def build_items(films: pl.DataFrame) -> list[tuple[str, float, dict[str, Any]]]:
     return items
 
 
+MIN_FITTING = 8  # the label rule: at least 8 of the 10 titles fit (datasets README)
+
+
+def benchmark_items(films: pl.DataFrame, source: str | None = None) -> list[tuple[str, float, dict[str, Any]]]:
+    """The current names; with `source` (a label CSV such as evals/datasets/cluster_name_labels.csv), only the
+    labelled ones, to score a judge version against the labels without a full run (llm-findings F39)."""
+    items = build_items(films)
+    if source is None:
+        return items
+    ids = set(pl.read_csv(source, infer_schema=False)["item_id"])
+    return [it for it in items if it[0] in ids]
+
+
 def postprocess(data: dict[str, Any]) -> dict[str, Any]:
-    return {"fits": bool(data["fits"]), "reason": data["reason"].strip()}
+    if "titles_fitting" not in data:  # v1 output
+        return {"fits": bool(data["fits"]), "reason": data["reason"].strip()}
+    n = int(data["titles_fitting"])  # v4: the rule applied in code too, whatever the judge's own yes/no
+    return {"fits": bool(data["fits"]) and n >= MIN_FITTING, "reason": data["reason"].strip(), "titles_fitting": n,
+            "false_part": data["false_part"].strip()}
 
 
 def export(rows: list[tuple[str, Any]]) -> pl.DataFrame:
@@ -47,8 +64,13 @@ def export(rows: list[tuple[str, Any]]) -> pl.DataFrame:
 
     out = dict(rows)
     films = pl.read_parquet(CATALOG / "films.parquet")
-    recs = [{"item_id": i, "name": inp["name"], **out[i]} for i, _, inp in build_items(films) if i in out]
-    df = pl.DataFrame(recs, schema={"item_id": pl.Utf8, "name": pl.Utf8, "fits": pl.Boolean, "reason": pl.Utf8})
+    from ..prompts import load_prompt
+
+    judge = load_prompt(PROMPT).fingerprint  # which judge drew a label sample (evals/metrics/name_labels.py)
+    recs = [{"item_id": i, "name": inp["name"], "titles_fitting": None, "false_part": None, **out[i], "judge": judge}
+            for i, _, inp in build_items(films) if i in out]
+    df = pl.DataFrame(recs, schema={"item_id": pl.Utf8, "name": pl.Utf8, "fits": pl.Boolean, "reason": pl.Utf8,
+                                    "titles_fitting": pl.Int8, "false_part": pl.Utf8, "judge": pl.Utf8})
     df.write_parquet(_dir() / "name_fit.parquet")
     return df
 

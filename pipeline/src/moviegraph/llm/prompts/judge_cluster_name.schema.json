@@ -1,9 +1,11 @@
 {
   "type": "object",
-  "required": ["fits", "reason"],
+  "required": ["titles_fitting", "false_part", "fits", "reason"],
   "additionalProperties": false,
   "properties": {
+    "titles_fitting": {"type": "integer", "minimum": 0, "maximum": 10},
+    "false_part": {"type": "string", "maxLength": 200},
     "fits": {"type": "boolean"},
-    "reason": {"type": "string", "maxLength": 200}
+    "reason": {"type": "string", "maxLength": 300}
   }
 }

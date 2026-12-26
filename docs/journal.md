@@ -13,7 +13,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
 | 3. LLM embeddings | 3 | Done (2026-12-22) | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
-| 4. Groups | 4 | Done (2026-12-24) | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27); `clusters` table export built |
+| 4. Groups | 4 | Reopened (2026-12-25): name fit fails | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27), challenged 2026-12-25: a second review would set 13 of the 60 labels to `n`, giving 0.774, FAIL; names v5 (F36) judge 0.894, FAIL (E32); v6 with duplicate regeneration (F37) 0.903 on the raw judge share (E33); on 53 AI-drafted labels the user accepted, the calibrated fit is 0.423, FAIL (E34); next: names v7 or the judge's question; `clusters` table export built |
 | 5. Reasons and eval gate | 5 | Exit check passed (2026-12-25); open items | Reason faithfulness PASS: 967 of 1,000 supported, 95% low 0.954 (E31), with reason v7, evidence without per-film premise lines (F35), and the copied-name and mixed-line checks with a retry (F34). History: v5 0.691 (E28), v7 0.925 (E29), with the retry 0.9494 (E30). Open: the user's review of the 200 reason labels (reasoning judge agrees 0.906 on the AI-assisted labels), then `judge_human_agreement` in the gate; the eval harness in CI. The margin is 3 sentences |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | In progress | Graph built early (2026-12-24): edges, bridges, `map.json`, 2-hop files, with contracts. Still to do: the offline search eval; the first gated run in Neon and R2 |
 | 7. Web, write-up | 7 | Not started | Includes the Python vs transformers.js embedding parity test |
@@ -80,6 +80,84 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Spot-check of the winner reviewed by eye: about 38 of 47 (user, E21)
 
 ## Log
+
+### 2026-12-25 (where to resume)
+
+- **Gate now:** six of seven measured checks pass. `cluster_name_fit` fails: 0.423, calibrated on the 53 AI-drafted v6 labels the user accepted (eval-runs E34). Reason faithfulness passes, 0.954 (E31). The search checks and `judge_human_agreement` are not measured.
+- **Uncommitted:** judge_cluster_name v4 (prompt, schema, `postprocess`, `benchmark_items --source`, `export` columns), the per-prompt `num_ctx` in `ollama_client.py` and its 600 s timeout, `models.yaml` `prompt_options.judge_cluster_name`, `evals/metrics/name_coverage.py` (unused, F39) with its test, and these docs.
+- **Careful:** the judge prompt file is v4 now, but `name_fit.parquet` holds v1's verdicts. `uv run moviegraph llm-job judge_cluster_name` would start a full v4 run (217 names, about an hour). `moviegraph evals` alone is safe.
+- **Next step, awaiting approval:** v4 on the 53 labelled names, about 20 min: `uv run moviegraph benchmark --prompt judge_cluster_name --n 53 --source evals/datasets/cluster_name_labels.csv`. Keep v4 only if its agreement is clearly above v1's 0.717. Otherwise restore v1 (the prompt, schema and job from git, and remove the `models.yaml` line).
+- **Then:** if v4 holds, its full run on 217 names in the user's terminal (about 1 h), and evals. Before that, the labels need `sampled_by` handling: they were drawn on v1, so under v4 the gate will mark them stale and fall back to v4's raw share. A new blind sample on v4's verdicts would restore calibration. After that, the names (v7: theme shares; F39 says metadata can disprove franchise, country and language words, but not subjects).
+- **Still open from before:** the user's review of the 200 reason labels, then `judge_human_agreement` in the gate; the eval harness in CI; joining the reasons into the graph edges and publish.
+
+### 2026-12-25 (name judge v4: reasoning with an 8,192 context, 7 of 8 valid)
+
+- At the user's request: judge_cluster_name v4 = v2's rule with reasoning, `max_tokens` 7000, `num_ctx` 8192 for this prompt only (`prompt_options`; the Ollama client now puts a per-prompt `num_ctx` into the model options, and its request timeout is 600 s, up from 180). `benchmark_items` can take the label CSV as its items (`--source`). 102 tests and ruff pass.
+- Benchmark on the same 8 names (`judge_cluster_name-qwen3_8b-20261225-212117.jsonl`): 7 valid, 1 out of tokens; 51–153 s each; the model now takes 9.9 GB (was 7.5). It rejects "Marvel Cinematic Universe Films" ("false for 5 films") and "French New Wave Cinema" for the right reasons.
+- `name_fit.parquet` still holds v1's verdicts: the gate is unchanged (0.423). If v4 is not kept, the prompt, schema, job and `models.yaml` go back to v1.
+- Next (approval): v4 on the 53 labelled names (about 20 min) to measure agreement against v1's 0.717.
+
+### 2026-12-25 (name coverage measure: fails validation)
+
+- At the user's request: `evals/metrics/name_coverage.py`, which checks each name word against the 10 titles' Wikidata, Wikipedia and LLM data. On the 53 labels: AUC about 0.60, best agreement 0.667, below judge v1's 0.717 (llm-findings F39). Marked unused, with a test so the result can be rerun; 102 tests and ruff pass.
+- Next, the user's call: judge v2 (reasoning on) with a larger Ollama context, first on the same 8 names (a few minutes); or labels for each name version.
+
+### 2026-12-25 (judge v1 restored; labels tied to the judge that drew them)
+
+- At the user's request: judge_cluster_name v1 restored from git (prompt, schema, job); `name_fit.parquet` re-exported from v1's queued verdicts, with no LLM run. The v3 test is removed. The gate now checks that the labels were sampled on the current judge: `name_fit.parquet` records `judge`, the label CSV records `sampled_by`, and a mismatch marks the labels stale. `cluster_name_labels.csv` got `sampled_by` = judge v1, its labels unchanged. 101 tests and ruff pass.
+- `moviegraph evals` (`20261225-211037-llm_embedding_style_blend`): `cluster_name_fit` 0.423, FAIL, the valid value (eval-runs E35, E34).
+- Next: the names. The labels' `n` calls are mostly a franchise, film industry, movement or "Classics" that holds for only part of the 10 titles.
+
+### 2026-12-25 (stricter name judge: v2 runs out of tokens, v3 agrees 0.49; back to v1 proposed)
+
+- At the user's request: judge_cluster_name v2 (the written rule, reasoning on) and v3 (a verdict per title, reasoning off, code counts at least 8 of 10).
+  - v2 on 8 names: 4 used the whole 4,096 tokens with no answer. Claude stopped its full run before any item finished.
+  - v3 on all 217: agreement with the 53 labels 0.49, against v1's 0.717. It says all 10 titles fit for 28 of 53 (llm-findings F38).
+- `moviegraph evals` (`20261225-210557`): `cluster_name_fit` 0.321, FAIL, but not valid. The labels were sampled on v1's verdicts, and the gate code does not check which judge drew a sample (eval-runs E35).
+- Next, the user's call: restore judge v1 (`git checkout` of its prompt and schema; its queued verdicts are reused, no LLM run); store the sampling judge with the labels so a judge change marks them stale; then the names.
+
+### 2026-12-25 (v6 name labels: AI-drafted; calibrated fit 0.423, FAIL)
+
+- The 53-name sample came back filled (23 `y`, 30 `n`), but every note starts "AI draft". Claude ran `name-labels` and `moviegraph evals` (`20261225-204256`): judge precision 0.625, calibrated fit 0.578, 95% low 0.423, FAIL (eval-runs E34). Every other measured check passes.
+- The user accepted the 53 AI drafts as they are, without checking each row: recorded as AI drafts the user accepted (weaker than per-row human labels).
+- Many `n` calls are facts from the titles (DC films in "Marvel Cinematic Universe Films"; one Hindi film in "Bollywood Blockbuster Action"), so the judge is much more lenient than the written rule either way.
+- Next, the user's call: the fix on the names side (v7) or the judge's question (the written rule).
+
+### 2026-12-25 (blind sample of v6 names written for labelling)
+
+- At the user's request: the v4 labels moved to `pipeline/evals/datasets/cluster_name_labels_v4.csv` (`git mv`, staged), and `moviegraph name-labels --write` wrote a fresh blind sample of v6 names to `cluster_name_labels.csv`: 53 names (all 21 judge-rejected + 32 accepted, verdict hidden; 13 broad, 40 sub). The rule for `y` is written in the datasets README.
+- Until it is labelled, `cluster_name_fit` stays on the raw judge share (0.903). Next: the user labels the 53; Claude reruns evals.
+
+### 2026-12-25 (cluster_name v6 run: repeats 10 → 2; raw judge fit 0.903, PASS by one name)
+
+- Claude ran v6 (217 + 8 regenerations, 66 s), the judge (208 new) and `moviegraph evals` (`20261225-202740`): `cluster_name_fit` 0.903 on the raw judge share, PASS; all seven measured checks pass (eval-runs E33).
+- Names on 2+ clusters 10 → 2, sibling repeats 10 → 4 (llm-findings F37). Paired with v5 9 against 7 (p = 0.80): the gain in judge fit is noise, and resampling brought back "French New Wave Cinema" and "Pixar".
+- The pass is uncalibrated and one name above the line. Next, the user's call: label a fresh sample of v6 names under a written rule (`moviegraph name-labels --write`), which restores the calibrated gate.
+
+### 2026-12-25 (cluster_name v6 written: duplicate names regenerated)
+
+- At the user's request: `cluster_name` v6 (`d61470097baa9ac3`), v5 plus a `taken` line shown only on a regeneration. Once every cluster has a name, clusters with equal names keep one (broad first, then the most popular); the others are named again, told the taken names (the duplicate, siblings, parent). `names.parquet` gets `base_name` (the first output), which duplicates are found on, so ids stay stable. One regeneration; leftovers are counted. Text in llm-findings Appendix A. 101 tests and ruff pass.
+- Dry run on v5's names, no LLM: 10 items would be regenerated.
+- Next (approval): the full run (all 217 again, since the fingerprint changes, plus about 10 regenerations; a few minutes), the judge, evals.
+
+### 2026-12-25 (cluster_name v5 run: judge 0.894, gate FAIL by 0.006 on the raw share)
+
+- Claude ran v5 and the judge on all 217 items (2 min) and `moviegraph evals` (`20261225-201240`): judge fit 0.894 (v4 0.871; paired 11 against 6, p = 0.33). The v4 labels are stale, so the gate uses the raw share: FAIL (eval-runs E32).
+- About 6 of the 13 over-specific names fixed; era 28 → 22, anthology 5 → 1; but names on 2+ clusters 5 → 10 and sibling repeats 2 → 10 (llm-findings F36).
+- `names.parquet` now holds v5. Next, the user's call: keep v5 or go back to v4; a sibling-name check with a retry for the repeats; then human labels on a fresh sample of the chosen names, under a written rule.
+
+### 2026-12-25 (cluster_name v5 written: broader names)
+
+- At the user's request: `cluster_name` v5 (`1473c92196181dab`). Facts, not a rule list (F19): new input lines for the 3 most common countries with shares and the series held by 2+ of the 10 titles. One plain bar: "a name … that fits at least 8 of the 10 titles"; example "Gritty crime thrillers" replaces "90s neo-noir crime". Text in llm-findings Appendix A. 100 tests and ruff pass.
+- On the challenged clusters the new lines show the facts: "Spaghetti Western Classics" United States 90%, Italy 7%; "Fast and Furious Franchise" Fast & Furious 5 of 10. Gap: no language field, so "Bollywood" against Tamil, Telugu and Malayalam films is not visible.
+- Next (approval): the full run on all clusters (`llm-job cluster_name`, a few minutes) and its judge (`llm-job judge_cluster_name`), then evals. The v4 labels go stale with new names, so the gate falls back to the raw judge share until new names are labelled.
+
+### 2026-12-25 (cluster-name labels challenged: the name-fit pass may not hold)
+
+- The user pasted a second review of the 60 cluster-name labels (all `y` since E27). It would change 13 to `n` and calls 8 more borderline. Claude checked the 13 against the titles in the CSV, and the claims hold. The judge had rejected 11 of them.
+- What-if with repo code, labels unchanged: 13 to `n` gives `cluster_name_fit` 0.774, FAIL (needs 0.90); with the borderline 8 too, 0.706 (eval-runs E27, "Challenged").
+- Open, the user's call: relabel the 60 under a written rule (the review suggests "at least 8 of 10 titles fit, and nothing in the name is false"). If the pass goes, the fix is on the names side (cluster_name v5: a franchise, studio, country or movement only when most of the cluster has it), not a change to the gate.
+- The 200 reason labels are AI-assisted too (131 yes, 69 no, with notes), so the same caution applies to them before `judge_human_agreement` counts.
 
 ### 2026-12-25 (reason faithfulness PASSES: 967 of 1,000, low 0.954; step 5 exit check met)
 

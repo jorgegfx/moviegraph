@@ -25,6 +25,11 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261225-211037-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. Name judge back to v1 (its queued verdicts, no LLM run). The gate now marks labels stale when they were sampled on another judge (`sampled_by`, E35). `cluster_name_fit` **0.423 (FAIL)**, the valid value again, as in E34. Every other measured check passes | 3.973 | 0.947 | 1.000 | 7,108 | |
+| `20261225-210557-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. Name judge now v3 (a verdict per title; llm-findings F38). `cluster_name_fit` **0.321 (FAIL)**, but not a valid estimate: the 53 labels were sampled on judge v1's verdicts (E35). Every other measured check passes | 3.973 | 0.947 | 1.000 | 7,108 | |
+| `20261225-204256-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. `cluster_name_labels.csv` filled for the 53 v6 names, but every note reads "AI draft": AI-drafted labels, accepted by the user without a per-row check. Calibrated on them: **0.423 (FAIL)** (E34). Every other measured check passes | 3.973 | 0.947 | 1.000 | 7,108 | |
+| `20261225-202740-llm_embedding_style_blend` | B9 | ingest v4 | No ranking change. Cluster names now v6, with duplicate names regenerated (llm-findings F37). `cluster_name_fit` is the raw judge share (labels stale): **0.903 (PASS**, by 1 name) (E33). Every measured check passes | 3.973 | 0.947 | 1.000 | 7,108 | |
+| `20261225-201240-llm_embedding_style_blend` | B9 | ingest v4 | No ranking change. Cluster names now v5 (llm-findings F36); the v4 labels no longer match, so `cluster_name_fit` is the raw judge share: **0.894 (FAIL**, needs 0.90) (E32). Reason faithfulness 0.954 PASS as before | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261225-193902-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. Reasons: v7 with evidence without per-film premise lines, plus the line checks and retry: 39,483 sentences (llm-findings F35). Judge on the same hash-chosen 1,000 as E30 (992 pairs kept). Supported 967 of 1,000, 95% low **0.954 (PASS**, needs 0.95) (E31). Every measured check passes | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261225-131657-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. Reasons: v7 plus the mixed-line retry, 39,559 pairs (llm-findings F34). Judge sample now chosen by a hash of the pair, a new random 1,000 (not paired with E29). Supported 963 of 1,000, 95% low **0.9494 (FAIL**, needs 0.95, one sentence short) (E30). Every other measured check passes as before | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261225-121919-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. Reasons now reason v7 on 39,850 pairs (llm-findings F33); judge v3 (qwen3, reasoning on) on the same seeded 1,000 sample of the new file. Supported 941 of 1,000, 95% low **0.925 (FAIL**, needs 0.95) (E29). Every other measured check passes as before | 3.973 | 0.947 | 1.000 | 7,108 | |
@@ -705,6 +710,40 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 - **Reading:** by eye B9 is the best so far (38 against 37 and 36), consistent with co-rating and the pairs, though one list is within by-eye noise, as the user notes.
 - **Open (user's suggestion):** tune the v3/v5 split instead of 50/50. Possible on the dev pairs and co-rating only; the test split has been used for the pick (E20), so a re-tuned blend would have no untouched test.
 
+### E35. Name judge v3: agreement with the labels 0.49; the gate's calibrated 0.321 is not valid, because the label sample was drawn on judge v1's verdicts
+
+- **Run:** `20261225-210557-…`. Names v6 unchanged; judge v3 on all 217 (llm-findings F38).
+- **Result:** judge fit 0.779; on the 53 labels agreement 0.49, precision 0.444 (16 of 36 accepted labelled `y`), fit among rejected 0.41 (7 of 17). Calibrated 0.437, 95% low 0.321, FAIL.
+- **Why the number is not valid:** `gate_value` treats the label sample as random within the current judge's accepted and rejected groups. The sample was drawn as all 21 names judge v1 rejected plus 32 it accepted, so under judge v3 those groups are not what was sampled. The estimate is only valid for the judge whose verdicts drew the sample. On v1's design (E34) it is 0.578, low 0.423. The gate code does not check this. A fix is to store the sampling judge's fingerprint with the labels and treat the labels as stale for another judge.
+- **Done (2026-12-25, user-approved):** judge v1 restored from git; `name_fit.parquet` re-exported from its queued verdicts; `name_fit.parquet` now records the judge's prompt fingerprint (`judge`) and `write_sample` the sampling judge (`sampled_by`); `gate_value` treats labels with another `sampled_by` as stale. `cluster_name_labels.csv` got `sampled_by` = `9c89c548c299c33f` (judge v1, which drew it; labels unchanged). Run `20261225-211037-llm_embedding_style_blend`: 0.423, FAIL, as E34.
+
+### E34. Calibrated on AI-drafted labels for the v6 names: judge precision 0.625, calibrated fit 0.578 (95% low 0.423), FAIL; the labels are not yet human labels
+
+- **Run:** `20261225-204256-…`. Names and judge as in E33. The blind sample of 53 v6 names (21 judge-rejected, 32 accepted) came back filled: 23 `y`, 30 `n`. Every one of the 53 notes starts "AI draft", and 7 say "BORDERLINE".
+- **Result** (`moviegraph name-labels`, `gate_value`): agreement with the judge 0.717; precision 0.625 (20 of the 32 judge-accepted names labelled `y`); fit among judge-rejected 0.143 (3 of 21). Calibrated fit 0.578 (0.423–0.710). The gate reads the file, so `cluster_name_fit` = 0.423, FAIL.
+- **Status of the labels:** AI-drafted. The spec's calibration is on human labels, and the gate code cannot tell the difference. Until the user confirms each call as their own, this is a provisional estimate, not the human-calibrated value.
+- **User decision (2026-12-25):** the user accepted the 53 AI drafts as they are, without checking each row ("record them as AI drafts I accepted"). They are the gate's labels, recorded as AI-drafted and user-accepted. That is weaker than per-row human labels, as E27's blanket verdict was.
+- **Reading, with that caveat:**
+  - Many of the `n` calls are plain facts from the titles, not taste: "Marvel Cinematic Universe Films" holding Supergirl, Superman and The Batman; "Bollywood Blockbuster Action" where only Sholay is Hindi; "Time Travel Sci-Fi Epic" with half Planet of the Apes; "French New Wave Cinema" with no New Wave film.
+  - So the judge is far more lenient than the written rule (at least 8 of 10 titles fit, nothing false). Its raw share (0.871–0.903 across versions) overstates name quality. Even if a third of these `n` calls were wrong, the calibrated fit would stay well under 0.90.
+  - The failures are mostly the pattern of E27 "Challenged": a franchise, industry, movement, era ("Classics") or a description claim ("true stories") that covers only part of the 10 titles.
+- **Threats:** AI-drafted labels; one labeller; 53 of 217 names; the rule is stricter than the judge's prompt ("Does the name fit most of these films?").
+- **Next (user decision):** the names side (a v7 that names what 8 of 10 share) or the judge (its question set to the written rule).
+
+### E33. Cluster names v6: raw judge fit 0.903, PASS by one name; every measured check passes, but the name check is uncalibrated
+
+- **Run:** `20261225-202740-…`. Names v6 (217 + 8 regenerations); judge v1, 208 new verdicts (benchmarks.md, "cluster_name v6 full run").
+- **Result:** `cluster_name_fit` 0.903 (196 / 217), source `judge`, PASS. Reason faithfulness 0.954, PASS. All seven measured checks pass.
+- **Reading:** the pass is one name above the line, and judge fit has moved between 0.871 and 0.903 across v1, v4, v5 and v6, which is within sampling noise (F37). The spec's gate for this check is the human-calibrated lower bound (Decisions 2026-12-24). The raw share applies only because the labels no longer match the names. The result should not be read as "names fixed" until a fresh sample of v6 names is labelled.
+- **Next (user decision):** label a sample of v6 names; keep v6.
+
+### E32. Cluster names v5: judge fit 0.894 (v4 0.871, paired p = 0.33); with the v4 labels stale the gate uses the raw share and fails by 0.006
+
+- **Run:** `20261225-201240-…`. Names v5 on all 217 items; judge v1, 217 new verdicts (benchmarks.md, "cluster_name v5 full run").
+- **Result:** `cluster_name_fit` 0.894, source `judge` (no current labels), FAIL. Every other measured check passes, reason faithfulness 0.954 included.
+- **Reading:** v5 fixes about half the over-specific names and doubles repeats (F36). The gate result now depends on an uncalibrated judge: E27's labels, which raised it to 0.907, were for v4 names and are challenged.
+- **Next (user decision):** see the journal.
+
 ### E31. Reason faithfulness passes: 967 of 1,000 supported (95% low 0.954 against 0.95) without the per-film premise lines; every measured check passes, by a margin of 3 sentences
 
 - **Run:** `20261225-193902-…`.
@@ -800,6 +839,11 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 - **Reading:** by the user's standard, every judge rejection in the sample is a false rejection, so the judge is stricter than the user, not the names weaker. The calibrated estimate's lower bound (0.907) clears the 0.90 gate. Consistent with E26's by-eye judge errors ("Modern Superhero Blockbusters", "Arthouse Drama Classics"), though E26 also listed rejections Claude judged right ("Fast and Furious Franchise" for a group holding two Die Hard films); the user accepts those too.
 - **Threats:** the labels are one blanket verdict, not 60 separate per-row judgements; one labeller; the blind is partial (a few rejected names were quoted in chat in E26); the user's bar ("ok for browsing") may be looser than the spec's "fits the 10 representative titles"; 60 of 217 names labelled.
 - **Decision (user, 2026-12-24):** the gate's `cluster_name_fit` is the calibrated estimate's 95% lower bound (spec Decisions 2026-12-24; `evals/metrics/name_labels.py` `gate_value`, which falls back to the raw judge share when the labels no longer match the current names). Run `20261224-093748-…`: 0.907, PASS; v4 names kept.
+- **Challenged (2026-12-25):** a second review of the 60 labels, from film knowledge against the 10 titles shown, was pasted into the session by the user. It would change 13 to `n` ("Spaghetti Western Classics": 2 of 10 are; "Pixar Animated Classics" holds Zootopia and Fantastic Mr. Fox; "French New Wave Cinema": none is a New Wave film) and calls 8 more borderline. Claude checked the 13 against the titles in the CSV: the claims hold. The judge had rejected 11 of the 13. Repo code (`name_labels.gate_value` on a copy of the labels in memory; the CSV is unchanged):
+  - as labelled: 0.907, PASS;
+  - with the 13 as `n`: calibrated fit 0.895, 95% low **0.774**, FAIL; judge agreement 0.68;
+  - with the 8 borderline also `n`: 0.835, low 0.706, FAIL.
+  - Reading: the names are often too specific (a franchise, studio, country or movement that covers only part of the cluster), and the judge was mostly right where the blanket `y` overruled it. The E27 pass rests on labels that may not meet the spec's bar ("fits the 10 representative titles"). Status: open. The labels are the user's to decide; the review's calls are AI calls, so copying them would not make human labels.
 
 ### E26. Cluster names v4: fit 0.871, equal to v1 within sampling noise; repeats down from 15 names to 5; the 0.90 gate sits inside the noise
 

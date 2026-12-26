@@ -597,6 +597,91 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 - **Next:** the full run (every pair queued again, since the evidence hash changes), then the judge on the same 1,000 sample.
 - **Done (2026-12-25):** the full run (25,381 pairs queued again, 403 to labels) and the judge on the same 1,000: 967 supported, 95% low 0.954, PASS (eval-runs E31). Paired with E30: 24 against 20, p = 0.65. No rejection uses premise text.
 
+### F36. Cluster names v5: showing countries and series makes names broader on about half the over-specific clusters, but broad names repeat more; judge fit 0.894 against v4's 0.871, not significant
+
+- **Status:** provisional. One full run, 2026-12-25 (benchmarks.md, "cluster_name v5 full run").
+- **Question:** a second review of the v4 labels (eval-runs E27, "Challenged") found names too specific: a franchise, studio, country or movement on only part of the cluster. Do facts that contradict such names (countries with shares, series among the titles) and one plain bar ("fits at least 8 of the 10 titles") fix them without F19's priming?
+- **Evidence:**
+  - Judge fit 0.894 against 0.871; paired 11 against 6, p = 0.33.
+  - Era words 28 → 22, brand words 20 → 18, "anthology" 5 → 1.
+  - Of the 13 over-specific names, about 6 are fixed by eye. Where the facts show the problem it works: Italy 7% for "Spaghetti Western", Fast & Furious 5 of 10. Where they cannot, it does not: "Tamil Romantic Comedies" for a mixed Hindi and South Indian cluster (no language field), "Italian Neo-Realist Dramas" for a mixed Italian cluster.
+  - Repeats rise: names on 2+ clusters 5 → 10, sibling repeats 2 → 10. Broader names collide, mostly in the Indian and sci-fi parents.
+- **Reading:**
+  - Facts help where they bear on the wrong word, as for the reasons (F27, F30, F31). The bar sentence does not visibly prime, but it is confounded with the facts and the new example.
+  - Broad and distinct pull against each other. v4 avoided repeats partly by being specific.
+- **Threats:**
+  - One sampling; judged by an uncalibrated judge (its v4 labels are challenged and now stale).
+  - Claude's by-eye calls on the 13 are AI calls, not labels.
+- **Next (user decision):** keep v5 or go back to v4; for repeats, a sibling-name check after generation (like the reason line checks) rather than more prompt text (v2's sibling titles made names worse, F18); human labels on a fresh v5 sample under a written rule.
+
+### F37. Cluster names v6: one regeneration with the taken names cuts repeats from 10 names to 2; judge fit 0.903, which passes the raw gate by one name, inside the run-to-run noise
+
+- **Status:** provisional. One full run, 2026-12-25 (benchmarks.md, "cluster_name v6 full run").
+- **Evidence:**
+  - First-round duplicates 8; after one regeneration 2. Twice the model returned the taken name. Sibling repeats 10 → 4, same as parent 2 → 0.
+  - All 6 changed regenerations are accepted by the judge.
+  - Judge fit 0.903 against v5's 0.894; paired 9 against 7, p = 0.80.
+  - Resampling the same v5-equivalent prompts changes names a lot: "French New Wave Cinema" came back for the cluster v5 had renamed, and so did "Pixar".
+- **Reading:**
+  - The regeneration does what it is for: a post-hoc check with a retry, as for the reasons (F34), not more prompt text (F18).
+  - Judge fit across v1, v4, v5 and v6 is 0.871–0.903. On 217 names that spread is sampling noise, so the v6 pass (1 name above 0.90) is not evidence that v6 names are better than v1's. The gate needs the calibrated value back: human labels on a sample of v6 names, under a written rule (E27, "Challenged").
+  - Temperature 0.3 makes single names unstable. A cluster can flip between a right and a wrong name across runs, which the labels must be drawn after, not before.
+- **Threats:** one run; an uncalibrated judge; the by-eye calls on the 13 are Claude's, not labels.
+- **Next:** the user's labels on a fresh sample of v6 names (`moviegraph name-labels --write`), then the calibrated gate.
+- **Labels (2026-12-25, eval-runs E34):** the 53-name blind sample came back AI-drafted (every note "AI draft"): 23 `y`, 30 `n`. On them the judge's precision is 0.625 and the calibrated fit 0.578 (low 0.423). The user accepted them as they are, without a per-row check: the judge's 0.90 is far too lenient for the written rule, and the names are not fixed.
+
+### F38. A stricter name judge does not work with qwen3:8b: with reasoning it runs out of tokens, and without it, a verdict per title does not tell good names from bad (agreement 0.49 against v1's 0.717): a negative result
+
+- **Status:** measured, 2026-12-25. Judge v2 benchmark on 8 names; judge v3 on all 217 v6 names, scored on the 53 AI-drafted labels the user accepted (eval-runs E34, E35).
+- **Question:** can the judge apply the written label rule (at least 8 of 10 titles fit, nothing false) instead of v1's "fits most of these films"?
+- **Evidence:**
+  - v2, reasoning on, `max_tokens` 4096 (`judge_cluster_name-qwen3_8b-20261225-210057.jsonl`): 4 of 8 used the whole budget and returned no JSON. Those were Psychological Horror Dramas, Tough Cop Buddy Comedies, Marvel Cinematic Universe Films and French New Wave Cinema. Each item took 28–120 s. Ollama's context is 4,096, so the budget cannot grow without a larger context. A full run was started and stopped before any item finished.
+  - v3, reasoning off, a verdict per title in the JSON and code counting them (`judge_cluster_name-qwen3_8b-20261225-210151.jsonl` on 8, then all 217 in 3 min 54 s): judge fit 0.779 (v1 0.903). On the 53 labels: agreement 0.49 (v1 0.717). It accepts 20 of the 30 labelled `n` and rejects 7 of the 23 labelled `y`.
+  - The count does not separate the labels: mean titles fitting 8.07 for `n`, 8.43 for `y`. "All 10 fit" on 28 of 53, including "Modern Horror Anthologies", "Music Industry Dramas" and "Bollywood Revenge Dramas".
+  - The per-title verdicts mostly repeat the description back ("All films fit the description of …"). Some rejections cite a rule word in place of a fact ("Fixed is not a franchise, studio, country …").
+- **Reading:**
+  - Spelling out the rule changes what the judge checks, but not what it knows. Without reasoning, this model does not test each title against its knowledge of the film. With reasoning, it cannot finish within the context.
+  - The same pattern as the reason judge before reasoning (F28: agreement 0.73). There, reasoning fit the budget because the evidence was short.
+  - v1 stays the better judge, though its precision on these labels is only 0.625 (E34).
+- **Threats:**
+  - The labels are AI drafts the user accepted, not per-row human labels.
+  - A single run per version; v2 on 8 names only.
+- **Next (user decision):** go back to judge v1 (same text, so its queued verdicts are reused and no LLM run is needed); for a stricter judge, give it facts (countries, series, as v5 gave the namer) rather than a rule, or a larger context for reasoning.
+- **Done (2026-12-25):** judge v1 restored, its verdicts reused (eval-runs E35). v2 and v3 are not used.
+
+### F39. A word-coverage measure for cluster names, built from the catalog's own data, does not track the labels (AUC about 0.60, best agreement 0.667 against the judge's 0.717): a negative result
+
+- **Status:** measured, 2026-12-25. Repo code `pipeline/evals/metrics/name_coverage.py` (marked unused), on the 53 AI-drafted labels the user accepted (eval-runs E34).
+- **Question:** can a check of each name word against the 10 titles' data stand in for the judge or for new labels when comparing name versions?
+- **Measure:** per film, word stems and two-word phrases from the Wikipedia overview's first sentence, Wikidata genres, countries with demonyms and series, plus (in the full variant) the LLM themes and premise line. Each name word the catalog uses at least 20 times is scored by the share of the 10 titles that hold it; era words by year; "Bollywood" and the like by language. The name's score is its weakest word's.
+- **Evidence:**
+  - Words only: AUC 0.572; best agreement 0.623 (threshold 0.9).
+  - With two-word phrases: AUC 0.606; best agreement 0.623.
+  - Structured sources only (no LLM themes or premise prose): AUC 0.601 on 51 checkable names; best agreement 0.667 (threshold 0.5).
+  - Judge v1 on the same 53: 0.717.
+- **Why it fails:**
+  - Descriptive words the data seldom states ("urban", "city", "origin", "legends", "emotional") score near 0, so good names fail.
+  - Words of a phrase are found separately: "French New Wave Cinema" scored 1.0 before phrases were matched. Phrase pairing is greedy from the left and can take "french new" before "new wave".
+  - Labelled faults are often about what a film is about ("Guru and Rustom are not revenge stories"), which broad themes cover anyway ("revenge" on 9 of 10).
+- **Threats:**
+  - Three variants were tried on the same 53 labels, so even these numbers are optimistic.
+  - The labels are AI drafts.
+- **Reading:** metadata can disprove a franchise, country or language word (v5's facts did this for the namer, F36), but not a subject or a movement. Checking a name still needs film knowledge, which is what the 8B judge lacks without reasoning (F38).
+- **Next (user decision):** for a name judge with film knowledge, judge v2 (reasoning on) with a larger Ollama context (`num_ctx` 8192 rather than 4096), tried on the same 8 names and then the 53 labels; otherwise labels for each name version.
+
+### F40. Name judge v4 (the written rule, reasoning on, an 8,192 context) answers 7 of 8 and catches the franchise and movement names v1 and v3 let through; agreement with the labels not yet measured
+
+- **Status:** provisional. Benchmark on 8 random v6 names, 2026-12-25 (benchmarks.md, "judge_cluster_name v4"). The 53-label run is pending the user.
+- **Question:** was judge v2's failure (F38) only the 4,096-token context?
+- **Evidence** (`judge_cluster_name-qwen3_8b-20261225-212117.jsonl`; v2 on the same 8 in brackets):
+  - Valid 7 of 8 [4 of 8]. Mass Action Entertainers used the whole 7,000 tokens. 51–153 s per name [28–120 s].
+  - Rejects "Marvel Cinematic Universe Films" ("false for 5 films"; the 10 titles hold DC films), "French New Wave Cinema" ("none … part of the French New Wave movement"), "Tough Cop Buddy Comedies" (6 of 10), "Zombie Apocalypse Comedies" (6 of 10), and "Psychological Horror Dramas" (judge's own no, false part "Psychological"). Accepts Urban Crime Dramas (8) and Epic Fantasy Adventures (10).
+  - Judge v3 (no reasoning) had accepted Psychological Horror Dramas and Urban Crime Dramas, and judge v1 had accepted "Marvel Cinematic Universe Films"; the AI-drafted label for that name is `n`.
+  - Ollama holds 9.9 GB for qwen3:8b at this context, against 7.5 GB at 4,096.
+- **Reading:** the reasons read like film knowledge applied per title, unlike v3's echo of the description. Only 2 of the 8 are labelled (both `n`, both rejected), so this shows only that it now finishes.
+- **Threats:** 8 names; one run; 1 in 8 still runs out of tokens (the queue retries once); about 4 times slower than the reason judge.
+- **Next:** v4 on the 53 labelled names (`benchmark --prompt judge_cluster_name --n 53 --source evals/datasets/cluster_name_labels.csv`, about 20 min); keep it only if agreement is clearly above v1's 0.717.
+
 ## Threats to validity
 
 - **T1. Small samples:** 100 items per run. A count of 19 in 100 has a 95% interval of about 12–28.
@@ -682,12 +767,17 @@ The examples in v1 name Groundhog Day's premise and Arrival's kind, two of the s
 | v3 | `8f45f462fc4a58cc` | Inputs `top_themes`, `top_genres`, `titles`, `parent_name` (no siblings). v1's text, plus: after the titles, only when `parent_name` is set: This group is part of a larger group named "{{ parent_name }}". After the name line: The name must fit most of the titles above, not just the first few: name a decade, franchise, studio, country or film industry only if most of the titles share it (their years are given). Then, only when `parent_name` is set: Do not repeat the name "{{ parent_name }}". Benchmarked only (F19). |
 
 | v4 | `f34ed8ce99dafd23` | Inputs as v3. v1's text unchanged (a broad cluster's prompt is identical to v1's), plus, only when `parent_name` is set: after the titles, This group is part of a larger group named "{{ parent_name }}". and after the name line, Do not repeat the name "{{ parent_name }}". No rule lines. Written 2026-12-24 to isolate the one change that helped in v2 and v3 (same-as-parent 4 → 0, F19). |
+| v5 | `1473c92196181dab` | Written 2026-12-25 after the challenge to the v4 name labels (eval-runs E27, "Challenged"): names too specific (franchise, studio, country, movement on part of the cluster). Inputs add `top_countries` (the 3 most common production countries, P495, with their share of members) and `series` (each series, P179, held by 2+ of the 10 titles, as "<series> (k of 10)", or "none"). Text: These films were grouped together by similarity. / Most common themes: {{ top_themes }} / Most common genres: {{ top_genres }} / Most common countries: {{ top_countries }} / Series among the titles: {{ series }} / Most popular titles: {{ titles }} / [parent lines as v4] / Give the group a name of 2 to 5 words that fits at least 8 of the 10 titles, like "Gritty crime thrillers", and a one-line description of at most 20 words that is true of most of them. / [Do not repeat … as v4] / Answer with JSON only: {"name": "...", "description": "..."}. The decade example ("90s neo-noir crime", a possible prime, F19) is replaced, and no category list is added (F19). Known gap: no language field, so the Bollywood/Tamil/Telugu/Malayalam case (all India) is not visible |
+| v6 | `d61470097baa9ac3` | Written 2026-12-25 for the repeats v5 doubled (F36). v5's text plus one line after the parent line, only when `taken` is set: These names are already used by other groups, so choose a different one: {{ taken }}. Inputs add `taken` (empty on first naming, so a first prompt renders as v5's). `llm/jobs/cluster_names.py` sets it after every cluster has a name: clusters with equal names (case and punctuation ignored) keep one (a broad cluster first, then the most popular), and each other one gets a second item "<item id>:dedupe:<hash>" with `taken` = the duplicated name, its siblings' names and its parent's name. Its output is the published name; the first output stays as `base_name`. One regeneration only. Dry run on v5's names: 10 items |
 
  v1 is the scaffold prompt, unchanged). Header: `model: judge_model` (`qwen3:8b`, `think: false`), temperature 0.0, `max_tokens` 100, inputs `name`, `description`, `titles`; JSON output (`fits` boolean, `reason` up to 200 characters).
 
 | Version | Fingerprint | Text |
 | --- | --- | --- |
 | v1 | `9c89c548c299c33f` | A group of films was named "{{ name }}" ({{ description }}). / The group's most popular films: {{ titles }} / Does the name fit most of these films? Answer with JSON only: / {"fits": true or false, "reason": "one short sentence"} |
+| v2 | `74ad34d664e17780` | Benchmark only, not used (F38). Written 2026-12-25 for the written label rule (eval-runs E34). `max_tokens` 4096, reasoning on (`think: true` via `prompt_options`, removed again). A group of films was named "{{ name }}" ({{ description }}). / The group's 10 most popular films: {{ titles }} / Check the name and the description against each film in turn. A film fits only if they are true of it: a franchise, studio, country, language, film industry, era, movement or kind of story they name must hold for that film. / Count the films that fit, and give the word or phrase in the name or description that is false for 3 or more of the films, or "" if there is none. The name fits the group only if at least 8 of the 10 films fit and nothing in it is false. / Answer with JSON only: {"titles_fitting": 0 to 10, "false_part": "...", "fits": true or false, "reason": "one short sentence"} |
+| v3 | `09118ed529cf0406` | 2026-12-25. Reasoning off, `max_tokens` 600. v2's first three lines, then: Answer with JSON only, one entry per film in the order given: {"films": [{"title": "...", "fits": true or false}], "false_part": "the word or phrase in the name or description that is false for 3 or more of the films, or \"\"", "reason": "one short sentence"}. `postprocess` counts the films: fits only if at least 8 of 10 do; a list that is not 10 long is rejected and retried |
+| v4 | `bea20dd548b08a5e` | 2026-12-25. v2's text unchanged, `max_tokens` 7000, run with `think: true` and `num_ctx` 8192 for this prompt only (`models.yaml` `llm.prompt_options`; the client puts `num_ctx` into the model options). `postprocess` also requires `titles_fitting` >= 8. Benchmark on 8 names: 7 valid (F40) |
 
 **reason** (added 2026-12-24, step 5). Header: `model: reasons_model` (not chosen yet), temperature 0.2, `max_tokens` 60; text output. The evidence is built by `similarity/evidence.py` and rendered as plain lines: both titles and years, "Strongest signals" (the two strongest block kinds, as labels), the two premise lines or styles behind a premise or style block, then shared genres, shared themes and shared people with their role ("none" when empty).
 
@@ -741,6 +831,12 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `cluster_name-llama3.1_latest-20261223-093715.jsonl` | cluster_name v2 | llama3.1 | F18 |
 | `cluster_name-llama3.1_latest-20261223-104805.jsonl` | cluster_name v3 | llama3.1 | F19 |
 | `cluster_name-llama3.1_latest-20261224-074111.jsonl` | cluster_name v4 | llama3.1 | F20 |
+| `data/clusters/llm_embedding_style_blend/names.parquet` (production, queue fingerprint `91f87a489c8a3d55`), `name_fit.parquet` | cluster_name v5, all 217 items; judge v1 | llama3.1; qwen3 | F36 |
+| `data/clusters/llm_embedding_style_blend/names.parquet` (production, queue fingerprint `4f242e97b429f66a`), `name_fit.parquet` | cluster_name v6, 217 items + 8 regenerations; judge v1 | llama3.1; qwen3 | F37 |
+| `judge_cluster_name-qwen3_8b-20261225-210057.jsonl` | judge_cluster_name v2 (reasoning on), 8 random v6 names | qwen3 (`think: true`) | F38 |
+| `judge_cluster_name-qwen3_8b-20261225-210151.jsonl` | judge_cluster_name v3, the same 8 names | qwen3 | F38 |
+| `judge_cluster_name-qwen3_8b-20261225-212117.jsonl` | judge_cluster_name v4 (reasoning on, `num_ctx` 8192), the same 8 names | qwen3 (`think: true`) | F40 |
+| `data/clusters/llm_embedding_style_blend/name_fit.parquet` (queue fingerprint `6bab78571b57d260`; log `data/logs/llm-judge_cluster_name-20261225-210159.log`) | judge_cluster_name v3 on all 217 v6 names | qwen3 | F38, E35 |
 | `reason-llama3.1_latest-20261224-111953.jsonl` | reason v2 | llama3.1 | F21 |
 | `reason-llama3.1_latest-20261224-112302.jsonl` | reason v3 | llama3.1 | F22 |
 | `judge_reason-qwen3_8b-20261224-115012.jsonl` | judge_reason v1 on reason v3 | qwen3 | F23 |

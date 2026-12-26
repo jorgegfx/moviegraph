@@ -8,6 +8,10 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 21:16–21:21 | Sample | judge_cluster_name v4 | qwen3 (judge, `think: true`, `num_ctx` 8192) | 8 (the same as v2, v3) | [name judge v4](#2026-12-25-judge_cluster_name-v4-v2s-rule-reasoning-on-8192-context-the-same-8-names) |
+| 2026-12-25 20:46–21:06 | Sample + production | judge_cluster_name v2, v3 | qwen3 (judge; v2 `think: true`) | 8 + 8; v3 on 217 | [name judge v2 and v3](#2026-12-25-judge_cluster_name-v2-rule-reasoning-on-and-v3-a-verdict-per-title-against-the-53-labels) |
+| 2026-12-25 20:25–20:27 | Production | cluster_name v6; judge_cluster_name v1 | llama3.1; qwen3 (judge) | 217 + 8 regenerated; 208 judged | [cluster_name v6 full run](#2026-12-25-cluster_name-v6-full-run-duplicate-names-regenerated-and-name-fit-judge-production-queue) |
+| 2026-12-25 20:10–20:12 | Production | cluster_name v5; judge_cluster_name v1 | llama3.1; qwen3 (judge) | 217 + 217 | [cluster_name v5 full run](#2026-12-25-cluster_name-v5-full-run-countries-and-series-shown-fits-at-least-8-of-the-10-titles-and-name-fit-judge-production-queue) |
 | 2026-12-25 13:19–13:27 | Sample | reason v7 without premise lines; judge_reason v3 | llama3.1 (writer), qwen3 (judge, `think: true`) | the same 200 pairs | [no premise lines](#2026-12-25-reason-v7-without-the-per-film-premise-lines-the-same-200-pairs-with-the-line-checks) |
 | 2026-12-25 09:03–09:13 | Sample | reason v8; judge_reason v3 | llama3.1 (writer), qwen3 (judge, `think: true`) | the same 200 pairs | [reason v8](#2026-12-25-reason-v8-line-names-both-films--plainer-rules-worse-than-v7-on-the-same-200-pairs) |
 | 2026-12-24 19:42 – 12-25 08:30 | Sample | reason v7; judge_reason v3 | llama3.1 (writer), qwen3 (judge, `think: true`) | the same 200 pairs | [reason v7](#2026-12-25-reason-v7-shared-style-only-against-v5-and-v6-the-same-200-pairs-judged-with-reasoning-on) |
@@ -41,6 +45,78 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-25: judge_cluster_name v4 (v2's rule, reasoning on, 8,192 context), the same 8 names
+
+**Question:** does a larger context let the reasoning judge finish (llm-findings F38)?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph benchmark --prompt judge_cluster_name --n 8`, 2026-12-25 21:16–21:21, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | judge_cluster_name v4 `bea20dd548b08a5e`, `max_tokens` 7000; `think: true`, `num_ctx` 8192 (`models.yaml` `llm.prompt_options`) |
+| Output | `judge_cluster_name-qwen3_8b-20261225-212117.jsonl` |
+
+**Results:** 7 of 8 valid (v2: 4); 51–153 s each; 9.9 GB in Ollama. Rejects Marvel Cinematic Universe Films (DC titles), French New Wave Cinema, Tough Cop Buddy Comedies, Zombie Apocalypse Comedies, Psychological Horror Dramas; accepts Urban Crime Dramas, Epic Fantasy Adventures (F40).
+
+**Decision:** pending: the 53-label run decides.
+
+## 2026-12-25: judge_cluster_name v2 (rule, reasoning on) and v3 (a verdict per title), against the 53 labels
+
+**Question:** can the name judge apply the written label rule (eval-runs E34)?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph benchmark --prompt judge_cluster_name --n 8` with v2, then with v3; `uv run moviegraph llm-job judge_cluster_name --hours 0.5` with v3, `moviegraph name-labels`, `moviegraph evals`, 2026-12-25 20:46–21:06, from `pipeline/`, run by Claude with the user's approval. A v2 full run (20:46) was stopped by Claude before any item finished |
+| Prompts | v2 `74ad34d664e17780` (reasoning on, `max_tokens` 4096); v3 `09118ed529cf0406` (reasoning off, 600) |
+| Output | `judge_cluster_name-qwen3_8b-20261225-210057.jsonl` (v2), `…-210151.jsonl` (v3); v3 in full: `name_fit.parquet`, queue `6bab78571b57d260` |
+
+**Results:**
+- v2: 4 of 8 ran out of the 4,096 tokens with no JSON, 28–120 s each. Not usable.
+- v3: 217 of 217 valid, 3,356 an hour. Judge fit 0.779. On the 53 labels: agreement 0.49 (v1 0.717), precision 0.444, fit among rejected 0.41. Titles counted as fitting: mean 8.07 on `n` names, 8.43 on `y`; "all 10" on 28 of 53.
+
+**Decision:** pending the user. v1 is recommended (F38).
+
+## 2026-12-25: cluster_name v6 full run (duplicate names regenerated) and name-fit judge (production queue)
+
+**Question:** does one regeneration with the taken names remove v5's repeated names (llm-findings F36)?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph llm-job cluster_name --hours 0.1`, `uv run moviegraph llm-job judge_cluster_name --hours 0.1`, `uv run moviegraph evals`, 2026-12-25 20:25–20:27, from `pipeline/`, run by Claude with the user's approval |
+| Prompts | `cluster_name` v6 (`d61470097baa9ac3`, queue `4f242e97b429f66a`); judge unchanged (queue `7d2173e757dc3eda`) |
+| Output | `data/clusters/llm_embedding_style_blend/names.parquet` (now v6, with `base_name`), `name_fit.parquet`; logs `llm-cluster_name-20261225-202541.log`, `llm-judge_cluster_name-20261225-202648.log` |
+
+**Results:**
+- 66 broad + 151 sub + 8 regeneration items, 0 failed, 66 s. Judge: 208 new, 0 failed, 50 s.
+- **Judge fit 0.903** (196 / 217; v5 0.894, v4 0.871). Paired with v5: 9 fit only under v6, 7 only under v5 (exact McNemar p = 0.80).
+- The 207 first prompts render as v5's, but are sampled again (temperature 0.3), so most of the v5 against v6 difference is resampling, not the regeneration.
+- Repeats: first-round duplicates 8 (v5: 10). After the one regeneration, 2 names are left on 2+ clusters ("Cyberpunk Action Thrillers", "Indian Romantic Comedies": the model gave the taken name again). Sibling repeats 4 (v5 10), same as parent 0 (v5 2), distinct share 0.991 (v5 0.977). Era words 19 (v5 22), brand words 16 (v5 18).
+- Regenerated names, all accepted by the judge: "Social Justice Dramas" → "American Social Commentary", "Martial Arts Action Films" → "East Meets Western Blockbusters", "Indian Family Dramas" → "Indian Family Romantic Dramas", "Toxic Relationship Thrillers" → "Thrillers of Toxic Obsession".
+- The 13 over-specific v4 names (by eye): fixed in v6, about 5 ("Classic Western Dramas", "Japanese Emotional Dramas", "Fast-paced Action Franchises", "Gritty Combat Drama Classics", "DC Superhero Blockbusters"). Resampling undid v5's fix of "French New Wave Cinema", and "Pixar" is back ("Pixar's Whimsical Animated Classics"). The judge rejects 7 of the 13.
+- Gate: raw judge share (the labels are stale), 0.903, PASS. 195 of 217 would be 0.899, so the margin is 1 name.
+
+**Decision:** pending the user.
+
+## 2026-12-25: cluster_name v5 full run (countries and series shown, "fits at least 8 of the 10 titles") and name-fit judge (production queue)
+
+**Question:** do broader names, prompted by facts rather than a rule list, fix the over-specific names a second review found in the v4 labels (eval-runs E27, "Challenged")?
+
+| | |
+| --- | --- |
+| Commands | `uv run moviegraph llm-job cluster_name --hours 0.1`, `uv run moviegraph llm-job judge_cluster_name --hours 0.1`, `uv run moviegraph evals`, 2026-12-25 20:10–20:12, from `pipeline/`, run by Claude with the user's approval |
+| Prompts | `cluster_name` v5 (`1473c92196181dab`, queue `91f87a489c8a3d55`); judge unchanged (queue `7d2173e757dc3eda`) |
+| Output | `data/clusters/llm_embedding_style_blend/names.parquet` (now v5), `name_fit.parquet`; logs `llm-cluster_name-20261225-201036.log`, `llm-judge_cluster_name-20261225-201144.log` |
+
+**Results:**
+- 66 + 151 items, 0 failed, 67 s. Judge: 217 new, 0 failed, 50 s.
+- **Judge fit 0.894** (v4 0.871, v1 0.894). Paired on all 217: 11 fit only under v5, 6 only under v4 (exact McNemar p = 0.33). Not significant.
+- Name measures (`cluster_name_measures`, all 217; v4 in brackets): era words 22 [28], brand words 18 [20], "anthology" 1 [5], same as parent 1 [0], sibling repeats 10 [2]. Names on 2+ different clusters: 10 [5], mostly Indian clusters ("Indian Family Dramas", "Bollywood Action Blockbusters" twice under one parent) and "Cyberpunk Action Thrillers" twice under one parent.
+- The 13 names the review would set to `n` (Claude, by eye against the titles):
+  - Fixed, about 6: French New Wave Cinema → "Transgressive Romance Dramas"; Spaghetti Western Classics → "Classic Western Dramas"; Anime Drama Classics → "Japanese Emotional Dramas"; Fast and Furious Franchise → "Fast Lane Action Thrillers"; Pixar Animated Classics → "Beloved Animated Family Classics"; Gritty Vietnam War Dramas → "Gritty War Drama Classics".
+  - Not fixed, 7: "Time Travel Action Flicks"; "Civil Rights Classics" and "Latin American Social Realism" (unchanged); "Italian Neo-Realist Dramas" (a new wrong movement); "Dark Fantasy Anime" (still holds non-anime); "DC Extended Universe Films" (still holds Superman 1978); "Tamil Romantic Comedies" (swaps one industry for another: Cocktail and Laapataa Ladies are Hindi). The judge rejects 5 of the 7.
+- Gate: the v4 labels no longer match, so `cluster_name_fit` is the raw judge share, 0.894, FAIL (needs 0.90).
+
+**Decision:** pending the user. names.parquet now holds v5; v4's names stay in the queue.
 
 ## 2026-12-25: reason v7 without the per-film premise lines, the same 200 pairs, with the line checks
 

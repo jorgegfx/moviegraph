@@ -6,6 +6,10 @@ Clusters come from `moviegraph clusters` for the active variant (data/clusters/<
   its members with the theme, idf = log of films over films with the theme), among themes held by at least
   `MIN_THEME_SHARE` of its members;
 - top_genres: the 3 most common top-level genres, with their share of members;
+- top_countries (prompt v5): the 3 most common production countries (Wikidata P495), with their share of members;
+- series (prompt v5): each series (Wikidata P179) that 2 or more of the 10 titles belong to, as "<series> (k of 10)",
+  or "none". With the countries, these are facts that contradict an over-specific name ("Spaghetti Western" for a
+  mostly American cluster, a franchise name for 5 of 10 titles; eval-runs E27, "Challenged");
 - titles: the 10 most popular core members (not soft-assigned at that level; soft ones fill in if too few), as
   "Title (year)". These are also the cluster's `representative_qids`, which the name-fit judge sees.
 
@@ -21,22 +25,30 @@ rule listing decades and countries primed them: llm-findings F19); they are buil
 re-enqueued while new items appear). `benchmark_items` gives the sub-clusters of `BENCH_PARENTS` plus
 `BENCH_RANDOM` other clusters (seed 0), with whatever parent names are cached. The only sub-cluster of an unsplit broad cluster has the same members and shares the
 broad cluster's item, so it gets the same name (benchmarks.md, cluster_name v1). Results: names.parquet (cluster_id, parent_id, level, size, name, description,
-top_themes, representative_qids, item_id, members).
+top_themes, representative_qids, item_id, members, base_name).
+
+Duplicate names (prompt v6; v5 doubled them, llm-findings F36): once every cluster has a name from the current
+prompt, clusters whose names are equal (case and punctuation ignored) keep one: a broad cluster before a sub-cluster,
+then the most popular. Each of the others gets a second item, "<item id>:dedupe:<hash>", with the `taken` input:
+the duplicated name, its siblings' names and its parent's name. Its output becomes the cluster's name; the first
+output stays as `base_name`, which is what duplicates are found on, so the result is stable across sessions. One
+regeneration only: a name that still repeats is kept and counted (`cluster_name_measures`).
 """
 
 from __future__ import annotations
 
 import hashlib
 import math
+import re
 from collections import Counter
 from typing import Any
 
 import polars as pl
 
-from ...settings import DATA, load_config
+from ...settings import DATA, RAW, load_config
 
 PROMPT = "cluster_name"
-N_THEMES, N_GENRES, N_TITLES = 10, 3, 10
+N_THEMES, N_GENRES, N_COUNTRIES, N_TITLES = 10, 3, 3, 10
 MIN_THEME_SHARE = 0.05
 REUSE_JACCARD = 0.8  # membership changed by at most 20%
 BENCH_RANDOM = 20
@@ -75,6 +87,45 @@ def top_genres(qids: list[str], genres: dict[str, set[str]], n: int = N_GENRES) 
     return [f"{g} ({k / len(qids):.0%})" for g, k in counts.most_common(n)]
 
 
+def top_countries(qids: list[str], countries: dict[str, list[str]], n: int = N_COUNTRIES) -> list[str]:
+    counts = Counter(c for q in qids for c in set(countries.get(q, [])))
+    return [f"{c} ({k / len(qids):.0%})" for c, k in counts.most_common(n)]
+
+
+def title_series(reps: list[str], series: dict[str, list[str]], min_titles: int = 2) -> list[str]:
+    counts = Counter(s for q in reps for s in set(series.get(q, [])))
+    return [f"{s} ({k} of {len(reps)})" for s, k in sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+            if k >= min_titles]
+
+
+def norm_name(name: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", name.lower()).split())
+
+
+def dedupe(records: list[dict[str, Any]], base: dict[str, str]) -> dict[str, list[str]]:
+    """item id -> the names it must not take, for every item whose `base` name (first output) repeats another
+    item's: all but the one kept (a broad cluster first, then the highest priority, then the item id)."""
+    items: dict[str, dict[str, Any]] = {}
+    for r in records:
+        items.setdefault(r["item_id"], r)
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for i, r in items.items():
+        if i in base:
+            groups.setdefault(norm_name(base[i]), []).append(r)
+    out = {}
+    for rs in groups.values():
+        rs.sort(key=lambda r: (r["level"] != "broad", -r["priority"], r["item_id"]))
+        for r in rs[1:]:
+            near = {base[x["item_id"]] for x in items.values() if x["item_id"] in base and x is not r
+                    and r["level"] == x["level"] == "sub" and x["parent_id"] == r["parent_id"]}
+            taken: dict[str, str] = {}  # one spelling per normalised name
+            for t in [*sorted(near), base[r["item_id"]], r["inputs"]["parent_name"]]:
+                if t:
+                    taken.setdefault(norm_name(t), t)
+            out[r["item_id"]] = sorted(taken.values(), key=str.lower)
+    return out
+
+
 def jaccard(a: set[str], b: set[str]) -> float:
     return len(a & b) / len(a | b) if a | b else 0.0
 
@@ -85,7 +136,8 @@ def _fingerprint() -> str:
     return load_prompt(PROMPT).fingerprint
 
 
-def plan(films: pl.DataFrame, variant: str | None = None, any_parent: bool = False) -> list[dict[str, Any]]:
+def plan(films: pl.DataFrame, variant: str | None = None, any_parent: bool = False,
+         with_dedupe: bool = True) -> list[dict[str, Any]]:
     """One record per cluster: ids, level, size, members, representative qids, prompt inputs and item id. A
     sub-cluster of a split broad cluster gets `needs_parent` and, if its parent has a cached name from the current
     prompt (any prompt with `any_parent`), the `parent_name` input."""
@@ -100,9 +152,13 @@ def plan(films: pl.DataFrame, variant: str | None = None, any_parent: bool = Fal
     label = {q: f"{t} ({y})" if y else t for q, t, y in info.select("qid", "title", "year").iter_rows()}
     themes = dict(pl.read_parquet(DATA / "llm" / "themes.parquet").iter_rows())
     genres = top_level_genres(films, load_config("genres"))
+    names = dict(pl.read_parquet(RAW / "labels.parquet").select("qid", "label").iter_rows())
+    countries = {q: [names[c] for c in cs or [] if names.get(c)]  # unlabelled ids are left out, not shown
+                 for q, cs in films.select("qid", "country_qids").iter_rows()}
+    series = {q: [names[x] for x in ss or [] if names.get(x)] for q, ss in films.select("qid", "series_qids").iter_rows()}
     cached = pl.read_parquet(n_path).to_dicts() if n_path.exists() else []
     fp = _fingerprint()
-    parent_names = {x["cluster_id"]: x["name"] for x in cached if x["level"] == "broad"
+    parent_names = {x["cluster_id"]: x.get("base_name") or x["name"] for x in cached if x["level"] == "broad"
                     and (any_parent or x.get("fingerprint") == fp)}
 
     records = []
@@ -139,11 +195,24 @@ def plan(films: pl.DataFrame, variant: str | None = None, any_parent: bool = Fal
                 "priority": float(sum(pop.get(q, 0) for q in reps)), "needs_parent": needs_parent,
                 "inputs": {"top_themes": ", ".join(top[c]) or "(none)",
                            "top_genres": ", ".join(top_genres(qs, genres)) or "(none)",
-                           "titles": "; ".join(label[q] for q in reps), "parent_name": ""},
+                           "top_countries": ", ".join(top_countries(qs, countries)) or "(none)",
+                           "series": ", ".join(title_series(reps, series)) or "none",
+                           "titles": "; ".join(label[q] for q in reps), "parent_name": "", "taken": ""},
             })
     for r in records:  # parent name for sub-clusters of split broad clusters
         if r["needs_parent"] and r["parent_id"] in parent_names:
             r["inputs"]["parent_name"] = parent_names[r["parent_id"]]
+    current = [x for x in cached if x.get("fingerprint") == fp]
+    ids = {r["item_id"] for r in records}
+    if with_dedupe and current:
+        base = {x["item_id"]: x.get("base_name") or x["name"] for x in current if x["item_id"] in ids}
+        if len(base) == len(ids):  # every cluster named: duplicates can be told apart
+            for item_id, taken in dedupe(records, base).items():
+                h = hashlib.sha256("|".join(taken).encode()).hexdigest()[:8]
+                for r in records:
+                    if r["item_id"] == item_id:
+                        r["dedupe_id"] = f"{item_id}:dedupe:{h}"
+                        r["dedupe_inputs"] = r["inputs"] | {"taken": ", ".join(f'"{t}"' for t in taken)}
     return records
 
 
@@ -153,6 +222,8 @@ def _items(records: list[dict[str, Any]]) -> list[tuple[str, float, dict[str, An
         if r["needs_parent"] and not r["inputs"]["parent_name"]:
             continue  # named in a later round, once the parent has a name
         seen.setdefault(r["item_id"], (r["item_id"], r["priority"], r["inputs"]))
+        if "dedupe_id" in r:
+            seen.setdefault(r["dedupe_id"], (r["dedupe_id"], r["priority"], r["dedupe_inputs"]))
     return list(seen.values())
 
 
@@ -167,8 +238,8 @@ def benchmark_items(films: pl.DataFrame) -> list[tuple[str, float, dict[str, Any
     (any prompt version)."""
     import random
 
-    items = _items(plan(films, any_parent=True))
-    recs = {r["item_id"]: r for r in plan(films, any_parent=True)}
+    items = _items(plan(films, any_parent=True, with_dedupe=False))
+    recs = {r["item_id"]: r for r in plan(films, any_parent=True, with_dedupe=False)}
     fixed = [it for it in items if recs[it[0]]["level"] == "sub" and recs[it[0]]["parent_id"] in BENCH_PARENTS]
     rest = [it for it in items if it not in fixed]
     return fixed + random.Random(0).sample(rest, min(BENCH_RANDOM, len(rest)))
@@ -187,11 +258,13 @@ def export(rows: list[tuple[str, Any]]) -> pl.DataFrame:
     variant = _variant()
     fp = _fingerprint()
     recs = [{k: r[k] for k in ("cluster_id", "parent_id", "level", "size", "top_themes", "representative_qids",
-                               "item_id", "members")} | out[r["item_id"]] | {"fingerprint": fp}
+                               "item_id", "members")} | out.get(r.get("dedupe_id"), out[r["item_id"]])
+            | {"fingerprint": fp, "base_name": out[r["item_id"]]["name"]}
             for r in plan(films, variant) if r["item_id"] in out]
     schema = {"cluster_id": pl.Int32, "parent_id": pl.Int32, "level": pl.Utf8, "size": pl.Int32,
               "top_themes": pl.List(pl.Utf8), "representative_qids": pl.List(pl.Utf8), "item_id": pl.Utf8,
-              "members": pl.List(pl.Utf8), "name": pl.Utf8, "description": pl.Utf8, "fingerprint": pl.Utf8}
+              "members": pl.List(pl.Utf8), "name": pl.Utf8, "description": pl.Utf8, "fingerprint": pl.Utf8,
+              "base_name": pl.Utf8}
     df = pl.DataFrame(recs, schema=schema)
     path = _paths(variant)[2]
     df.write_parquet(path)

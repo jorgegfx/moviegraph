@@ -48,7 +48,8 @@ def write_sample(fit: pl.DataFrame, names: pl.DataFrame, films: pl.DataFrame, n_
     for r in pick:
         n = info[r["item_id"].rsplit(":", 1)[0]]
         out.append({"item_id": r["item_id"], "level": n["level"], "name": n["name"], "description": n["description"],
-                    "titles": "; ".join(label[q] for q in n["representative_qids"]), "fits": "", "note": ""})
+                    "titles": "; ".join(label[q] for q in n["representative_qids"]), "fits": "", "note": "",
+                    "sampled_by": r.get("judge") or ""})
     df = pl.DataFrame(out)
     df.write_csv(path, include_bom=True)
     return df
@@ -91,6 +92,13 @@ def gate_value(fit: pl.DataFrame, path: Path = LABELS) -> dict[str, Any]:
         return out
     s = score(labels, fit)
     stale = s["labelled"] < filled.height  # some labels belong to names that are no longer current
+    # the sample is stratified on one judge's verdicts (all its rejections + some acceptances), so the estimate holds
+    # only for that judge: labels drawn on another judge are stale (eval-runs E35)
+    drawn = set(labels["sampled_by"].fill_null("").to_list()) - {""} if "sampled_by" in labels.columns else set()
+    current = set(fit["judge"].drop_nulls().to_list()) if "judge" in fit.columns else set()
+    if drawn and current and drawn != current:
+        stale = True
+    s["sampled_by"] = sorted(drawn)
     out["cluster_name_labels"] = {**s, "stale": stale}
     if stale or not s["accepted_labelled"] or (s["rejected_labelled"] == 0 and s["judge_fit"] < 1):
         return out

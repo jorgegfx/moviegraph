@@ -284,8 +284,8 @@ Every LLM call in the pipeline goes through one resumable work queue and a local
 | `themes` | Plot | Themes as JSON | `themes` block, movie documents | Done: 10,000 films, 0 failed |
 | `reception_summary` | Reception text | ~80-word critics' summary | Movie documents | Done: 8,545 of 8,546 films, 1 failed |
 | `premise` | Plot + reception summary | Kind, premise, tone (and structure, not kept) as JSON, joined into one line | `premise` block, movie documents (`premise: true`) | Built; v2 benchmarked, full run next (2026-12-21) |
-| `cluster_name` | TF-IDF themes, top genres, 10 most popular core titles (`llm/jobs/cluster_names.py`) | Name + one-line description | `data/clusters/<variant>/names.parquet` → `clusters` table | Built; v1 run in full (E24) |
-| `judge_cluster_name` | Name, description, 10 representative titles (`llm/jobs/judge_cluster_names.py`) | Fits or not, with a reason | `name_fit.parquet` → `cluster_name_fit` | Built (E24) |
+| `cluster_name` | TF-IDF themes, top genres, 10 most popular core titles (`llm/jobs/cluster_names.py`) | Name + one-line description | `data/clusters/<variant>/names.parquet` → `clusters` table | Built; v6 run in full: countries and series shown, duplicate names regenerated (llm-findings F36, F37) |
+| `judge_cluster_name` | Name, description, 10 representative titles (`llm/jobs/judge_cluster_names.py`) | Fits or not, with a reason | `name_fit.parquet` → `cluster_name_fit` | Built; production verdicts from v1; v4 (written label rule, reasoning, 8,192 context) benchmarked on 8 names (F38–F40) |
 | `reason` | Evidence per pair (`similarity/evidence.py`, `moviegraph evidence`): titles and the shared style, kind, tone, genres, themes and people only, no per-film premise lines (`llm/jobs/reasons.py`; one item per unordered pair that shares something, 40,178 on B9); sentences that copy a line name or mix up lines are retried once, then left to the labels | One sentence of 25 words or fewer | `data/llm/reasons.parquet` → `similar_movies.reason_text`, graph edges | Built and run: v7 with the line checks, 39,483 sentences, 2026-12-25 (llm-findings F33–F35, eval-runs E31) |
 | `judge_reason` | Evidence text and sentence (`llm/jobs/judge_reasons.py`): a fixed random 1,000 of the production pairs, chosen by a hash of the pair (`reasons.judge_sample`), or a saved reason benchmark (`benchmark --source`) | Supported or not, with the unsupported claims | `data/llm/reason_faithfulness.parquet` → `reason_faithfulness` (95% lower bound) | Built; qwen3:8b with `think: true` for this prompt only (`models.yaml` `llm.prompt_options`), about 1,070 an hour |
 
@@ -309,7 +309,7 @@ Themes, summaries and premises run before Features. Reasons run after Similarity
 | Spot-check | 50 well-known titles reviewed by eye; lists "More from this director" too | Human sign-off | Yes |
 | Diagnostics (no threshold) | Year-matched co-rating (random partners within 2 years); same-director, same-year and same-country shares of top-10 pairs; `co-rating-ci` for seed spread, bootstrap interval and paired differences; must-include pairs (`moviegraph pairs`: recall@5, recall@20, found@50 on `evals/datasets/must_include_pairs.csv`, dev split while tuning) | Recorded with every run | Yes |
 | Cluster quality | HDBSCAN DBCV; largest cluster share (noise share reported, not gated since 2026-12-23) | > 0.3; < 10% | B9: 0.444, 7.45% (pass); noise 34.9% |
-| Cluster name fit | LLM judge (`judge_cluster_name`, `qwen3:8b`) on the 10 representative titles | ≥ 90% | B9, cluster_name v4: raw judge 0.871; human-calibrated 95% lower bound 0.907 (pass, gated on the calibrated value since 2026-12-24, eval-runs E27) |
+| Cluster name fit | LLM judge (`judge_cluster_name`, `qwen3:8b`) on the 10 representative titles | ≥ 90% | B9, cluster_name v6: raw judge 0.903; calibrated on 53 AI-drafted labels the user accepted, 95% lower bound 0.423, FAIL (eval-runs E34, E35) |
 | Reason faithfulness | LLM judge (`judge_reason`, qwen3:8b with reasoning on) on a random 1,000 of the reasons vs their stored evidence, gated on the 95% lower bound; calibrated on 200 labels (`moviegraph reason-labels`) | ≥ 95%, judge agreement ≥ 90% | PASS: 967 of 1,000, 95% low 0.954 (eval-runs E31); judge agreement with the AI-assisted labels 0.906, awaiting the user's review, not yet in the gate |
 | Search relevance, grounding | 60 hand-written queries; returned titles were retrieved | nDCG@10 ≥ 0.6; 100% | Milestone 6 |
 
@@ -386,7 +386,7 @@ make publish                                              # milestone 7, gated o
 | Similarity: kNN, series grouping, same-director flag and cap | Built |
 | Evals: co-rating (plain and year-matched), `co-rating-ci`, must-include pairs, genre coherence, coverage, same-director/year/country shares, spot-check, run registry, gate | Built |
 | Clustering, 2D map | Built; DBCV and size checks pass on B9 (noise check dropped, eval-runs E22) |
-| Cluster names, `clusters` table export | Built; v4 names; calibrated name fit 0.907, passes (E27); `clusters_table.parquet` 243 rows |
+| Cluster names, `clusters` table export | Built; v6 names; calibrated name fit 0.423, fails (E34); `clusters_table.parquet` 243 rows (from the v4 names until `moviegraph cluster-table` is rerun) |
 | Graph: edges, bridges, `map.json`, 2-hop files | Built (2026-12-24); 40,303 edges, 417 bridge films |
 | LLM reasons and judge | Stubs (milestone 5) |
 | Search parser, eval set | Milestone 6 |
