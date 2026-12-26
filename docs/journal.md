@@ -14,7 +14,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
 | 3. LLM embeddings | 3 | Done (2026-12-22) | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
 | 4. Groups | 4 | Done (2026-12-24) | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27); `clusters` table export built |
-| 5. Reasons and eval gate | 5 | In progress | Reason v5 run in full (40,303) and judged on a 1,000 sample with reasoning on: faithfulness 0.691, FAIL (E28). Gate on a 1,000 sample (spec 2026-12-24). v6 (shared kind) 0.87 on the same 200 pairs (F30); v7 (shared style) 0.935 on the same pairs (F31), v8 worse 0.854 (F32), back on v7 with a retry on copied line names; full v7 run (F33) 0.941, low 0.925 (E29); with the mixed-line retry (F34) 0.963, low 0.9494 on a fixed hash-chosen sample, FAIL by one sentence (E30); per-film premise text is the main failure left. Labels: AI-assisted, Claude-reviewed, reasoning judge agrees 0.906; awaiting the user's review |
+| 5. Reasons and eval gate | 5 | Exit check passed (2026-12-25); open items | Reason faithfulness PASS: 967 of 1,000 supported, 95% low 0.954 (E31), with reason v7, evidence without per-film premise lines (F35), and the copied-name and mixed-line checks with a retry (F34). History: v5 0.691 (E28), v7 0.925 (E29), with the retry 0.9494 (E30). Open: the user's review of the 200 reason labels (reasoning judge agrees 0.906 on the AI-assisted labels), then `judge_human_agreement` in the gate; the eval harness in CI. The margin is 3 sentences |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | In progress | Graph built early (2026-12-24): edges, bridges, `map.json`, 2-hop files, with contracts. Still to do: the offline search eval; the first gated run in Neon and R2 |
 | 7. Web, write-up | 7 | Not started | Includes the Python vs transformers.js embedding parity test |
 
@@ -80,6 +80,12 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Spot-check of the winner reviewed by eye: about 38 of 47 (user, E21)
 
 ## Log
+
+### 2026-12-25 (reason faithfulness PASSES: 967 of 1,000, low 0.954; step 5 exit check met)
+
+- The user ran `make reasons HOURS=3` (25,381 pairs queued again, 403 to labels, 39,483 sentences) and the judge (637 new verdicts). Claude ran `moviegraph evals` (`20261225-193902`): 967 of 1,000 supported, 95% low 0.954 against 0.95, PASS. Every measured check passes (eval-runs E31).
+- Paired with E30 on the fixed sample: 24 against 20 (p = 0.65), so the margin is thin: 3 sentences above the line.
+- Step 5's exit check is met. Still open in the step: the user's review of the 200 reason labels, then `judge_human_agreement` in the gate; the eval harness in CI.
 
 ### 2026-12-25 (no per-film premise lines: 0.973 against 0.957 on the 200 pairs)
 

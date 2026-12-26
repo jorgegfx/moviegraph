@@ -25,6 +25,7 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261225-193902-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. Reasons: v7 with evidence without per-film premise lines, plus the line checks and retry: 39,483 sentences (llm-findings F35). Judge on the same hash-chosen 1,000 as E30 (992 pairs kept). Supported 967 of 1,000, 95% low **0.954 (PASS**, needs 0.95) (E31). Every measured check passes | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261225-131657-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. Reasons: v7 plus the mixed-line retry, 39,559 pairs (llm-findings F34). Judge sample now chosen by a hash of the pair, a new random 1,000 (not paired with E29). Supported 963 of 1,000, 95% low **0.9494 (FAIL**, needs 0.95, one sentence short) (E30). Every other measured check passes as before | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261225-121919-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. Reasons now reason v7 on 39,850 pairs (llm-findings F33); judge v3 (qwen3, reasoning on) on the same seeded 1,000 sample of the new file. Supported 941 of 1,000, 95% low **0.925 (FAIL**, needs 0.95) (E29). Every other measured check passes as before | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261224-185545-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. First `reason_faithfulness`: reason v5 on all 40,303 pairs, judge v3 (qwen3, reasoning on) on a random 1,000. Supported 720 of 1,000, 95% low **0.691 (FAIL**, needs 0.95) (E28). Every other measured check passes as before | 3.973 | 0.947 | 1.000 | 7,108 | |
@@ -703,6 +704,25 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 - **Fix:** the spot-check report now names the director's films that sit in the main list below the top 5, with their rank (`spotcheck_report`, test added; 74 tests pass). B9's regenerated report (`data/runs/20261222-122912-llm_embedding_style_blend/spotcheck.md`) has the line for 14 of the 47 titles.
 - **Reading:** by eye B9 is the best so far (38 against 37 and 36), consistent with co-rating and the pairs, though one list is within by-eye noise, as the user notes.
 - **Open (user's suggestion):** tune the v3/v5 split instead of 50/50. Possible on the dev pairs and co-rating only; the test split has been used for the pick (E20), so a re-tuned blend would have no untouched test.
+
+### E31. Reason faithfulness passes: 967 of 1,000 supported (95% low 0.954 against 0.95) without the per-film premise lines; every measured check passes, by a margin of 3 sentences
+
+- **Run:** `20261225-193902-…`.
+  - Reasons: `make reasons HOURS=3` in the user's terminal, log `data/logs/llm-reason-20261225-170238.log`. Evidence without premise lines changed the item id of 25,381 pairs (the other 14,797 had no premise lines and kept theirs): 24,978 done, 403 failed both attempts (1.6%; failed checks: about 53% mixed lines, 27% kind values called a genre or theme, 20% copied line names, from a mid-run count of 389). `reasons.parquet`: 39,483 sentences. Pairs on labels: 695 failed plus 125 that share nothing, 2.0% of 40,303.
+  - Judge: judge_reason v3, reasoning on, fingerprint `bd9d9dc34b78f37b`; 637 judged in the session, 363 reused (the sentence was unchanged); 0 unparsed; log `data/logs/llm-judge_reason-20261225-190200.log`.
+- **Result:** 967 supported (0.967). Wilson 95% low 0.954. PASS. 964 is the least that passes, so the margin is 3 sentences.
+- **Paired with E30 (the fixed sample works):** 992 of the 1,000 pairs are the same. 8 E30 pairs left for labels (7 of them had been supported, so their leaving did not help the score), and 7 new pairs came in (all 7 supported). On the 993 pairs with an earlier verdict: 24 pass only now, 20 only before (exact McNemar p = 0.65). The gain from 963 to 967 is not significant. The result is that v7 with the checks and without premise lines is at about 0.96–0.97, and on this sample that clears the bound.
+- **What the judge rejects** (all 33 claims read, a rough sort): no premise plot or setting any more.
+  - A kind or genre word not listed in that form, about 13: "dramas", "coming-of-age dramas", "disaster dramas", "action genres".
+  - Nationality or era from a style, about 8: "Both are British films", "Both films are French", "from the Hollywood Golden Age", "set in the medieval period".
+  - Framing added, about 8: "satirize social hierarchy", "exploring the futility of war", "often referred to as 'hood' films".
+  - Tone words not listed, 3; people roles, 2 ("same director and writer, Lee Cronin").
+  - Several of the nationality calls look too strict (E29, E30).
+- **Threats:**
+  - A margin of 3 sentences. A rerun of the writer or judge on the same pairs could land either side of 964. Judge noise is not measured on this sample.
+  - `judge_human_agreement` is not in the gate yet: the 200 labels await the user's review. The judge's false accepts (F28: precision about 0.97 on the labels) mean the true share may be a little lower than 0.967.
+  - The judge sample covers only pairs with a sentence. Pairs on labels are faithful by construction.
+- **Step 5:** its exit check ("Done when reason faithfulness passes", spec) passes. Still open in the step: the judge calibrated on the 200 human labels, and the eval harness in CI.
 
 ### E30. Reason faithfulness with the mixed-line retry: 963 of 1,000 supported (95% low 0.9494 against 0.95), one sentence short; premise text given to both is now the largest failure group
 

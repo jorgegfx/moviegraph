@@ -595,6 +595,7 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
   - One run per seed.
   - The checks drop flagged sentences in the benchmark, while production retries them.
 - **Next:** the full run (every pair queued again, since the evidence hash changes), then the judge on the same 1,000 sample.
+- **Done (2026-12-25):** the full run (25,381 pairs queued again, 403 to labels) and the judge on the same 1,000: 967 supported, 95% low 0.954, PASS (eval-runs E31). Paired with E30: 24 against 20, p = 0.65. No rejection uses premise text.
 
 ## Threats to validity
 
@@ -625,6 +626,8 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 | Q6 | Do the proxies agree with people? (T3) | Human labels on the 100 v5 summaries; correlation with each proxy | 5 |
 | Q7 | How faithful are the summaries, as an LLM judge sees them? | `judge_reason`-style judge for summaries, calibrated on Q6's labels | 5 |
 | Q8 | Does an LLM premise line (kind, premise, tone, structure) fix the lists that miss premise and tone? (eval-runs E9) | `premise` job; B5 (premise first in the document) and B6 (premise as its own block) against B3; spot-check | 3; partly answered 2026-12-21 (eval-runs E10): by eye yes for Arrival, Pulp Fiction, Mad Max, Groundhog Day; co-rating falls against B3; the user's spot-check decides. Answered for B6 2026-12-21 (E11): yes, about 34 of 47 lists right, the best so far, at the cost of film movement and origin |
+| Q9 | How stable is the faithfulness pass (E31: 967, 3 above the line)? | Rejudge the same 1,000 sentences (judge noise), and rewrite the sentences of 200 sample pairs with the writer again (writer noise) | 5 |
+| Q10 | Should a kind count as a genre or theme in the mixed-line check? (F34, E31) | Allow it: about 100 more pairs keep a sentence; measure judged support on the fixed sample | 5 |
 
 ## Appendix A: prompt versions
 
@@ -774,5 +777,6 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `reason-llama3.1_latest-20261225-132137.jsonl` | reason v7, evidence without premise lines, seed 1 | llama3.1 | F35 |
 | `judge_reason-qwen3_8b-20261225-132435.jsonl` | judge_reason v3 (reasoning on) on the no-premise run, seed 0 | qwen3 (`think: true`) | F35 |
 | `judge_reason-qwen3_8b-20261225-132725.jsonl` | judge_reason v3 (reasoning on) on the no-premise run, seed 1 | qwen3 (`think: true`) | F35 |
+| `data/llm/reasons.parquet` (production, queue fingerprint `3a34bfaf2d19c5f1`; log `data/logs/llm-reason-20261225-170238.log`) | reason v7, evidence without premise lines, line checks: 39,483 sentences | llama3.1 | F35, E31 |
 
 Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; `data/llm/premise.parquet` (F13, Q8), from queue fingerprint `f66a066dd094dccf`, log `data/logs/llm-premise-20261221-142530.log`, kept as `data/llm/premise-v2.parquet`; premise v3 (F14, E12) from queue fingerprint `d0c713d20f86c1df`, log `data/logs/llm-premise-20261221-173446.log`, kept as `data/llm/premise-v3.parquet`; premise v5 (F16, E15) in `data/llm/premise.parquet`, from queue fingerprint `1e96d81130e2e027`, log `data/logs/llm-premise-20261222-081844.log`, kept as `data/llm/premise-v5.parquet`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md); F11 rests on eval-runs E5, E8 and E9.
