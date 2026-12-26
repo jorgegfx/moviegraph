@@ -1,0 +1,484 @@
+query_id,qid,title,grade
+s01,Q1939405,Any Which Way You Can (1980),1
+s01,Q1171141,Blue Thunder (1983),2
+s01,Q637290,Cobra (1986),3
+s01,Q39956,Iron Eagle (1986),2
+s01,Q1537007,Lone Wolf McQuade (1983),2
+s01,Q392355,Rambo III (1988),3
+s01,Q971630,The Delta Force (1986),2
+s01,Q1665929,The Wraith (1986),1
+s02,Q1298893,Black Sunday (1977),1
+s02,Q110206,Dirty Harry (1971),0
+s02,Q47296,Family Plot (1976),0
+s02,Q221587,Frenzy (1972),0
+s02,Q189505,Jaws (1975),0
+s02,Q544434,Play Misty for Me (1971),0
+s02,Q626851,The Fury (1978),1
+s03,Q247130,3:10 to Yuma (1957),3
+s03,Q1324120,El Dorado (1966),3
+s03,Q1427026,Hang 'Em High (1968),2
+s03,Q530507,McLintock! (1963),2
+s03,Q370252,My Darling Clementine (1946),3
+s03,Q303477,The Big Country (1958),3
+s03,Q1219814,The Sons of Katie Elder (1965),2
+s04,Q300508,A Nightmare on Elm Street (2010),2
+s04,Q15185497,All Hallows’ Eve (2013),1
+s04,Q55973412,Annabelle Comes Home (2019),2
+s04,Q21511509,Annabelle: Creation (2017),2
+s04,Q73279,Evil Dead (2013),2
+s04,Q55102449,Pet Sematary (2019),2
+s04,Q3072245,Silent Night (2012),0
+s04,Q2701647,The Lords of Salem (2012),2
+s04,Q209505,The Ward (2010),2
+s05,Q221594,As Good as It Gets (1997),2
+s05,Q1334572,Everyone Says I Love You (1996),2
+s05,Q743487,One Fine Day (1996),3
+s05,Q900708,Sabrina (1995),2
+s05,Q1538804,The Mirror Has Two Faces (1996),2
+s05,Q1545178,The Object of My Affection (1998),2
+s06,Q610502,Antz (1997),2
+s06,Q2009789,Bartok the Magnificent (1999),2
+s06,Q212792,Bolt (2008),3
+s06,Q1051023,Frankenweenie (2012),2
+s06,Q142637,Help! I'm a Fish (2000),2
+s06,Q221679,Meet the Robinsons (2007),3
+s06,Q641362,Monsters University (2013),3
+s06,Q270470,Peter Pan (1953),3
+s06,Q236728,Ponyo (2008),3
+s06,Q756238,Robots (2005),2
+s07,Q108837349,All Quiet on the Western Front (2022),0
+s07,Q714989,Battle of Britain (1969),3
+s07,Q700682,Battle of the Bulge (1965),3
+s07,Q1140085,Crimson Tide (1995),0
+s07,Q653281,Memphis Belle (1990),3
+s07,Q478371,Mrs. Miniver (1942),1
+s07,Q303136,The Big Red One (1980),3
+s07,Q159054,Valkyrie (2008),2
+s08,Q106365617,Inu-Oh (2021),2
+s08,Q109914608,Jujutsu Kaisen 0 (2021),2
+s08,Q18786471,Kubo and the Two Strings (2016),1
+s08,Q236728,Ponyo (2008),3
+s08,Q51543,The Cat Returns (2002),3
+s08,Q59692464,Weathering with You (2019),3
+s09,Q747570,An American in Paris (1951),3
+s09,Q1637791,Chitty Chitty Bang Bang (1968),3
+s09,Q1351911,Fame (1980),2
+s09,Q1364076,Funny Girl (1968),3
+s09,Q84323848,Hamilton (2020),3
+s09,Q1056698,Newsies (1992),3
+s09,Q1214915,The Muppets Take Manhattan (1984),1
+s09,Q2119348,The Producers (2005),3
+s09,Q85323361,"Tick, Tick... Boom! (2021)",3
+s09,Q1570133,White Christmas (1954),3
+s10,Q1302406,Dark Passage (1947),3
+s10,Q497311,Spellbound (1945),1
+s10,Q978770,The Stranger (1946),2
+s11,Q154935,(500) Days of Summer (2009),0
+s11,Q139460,Ghost World (2001),1
+s11,Q7545870,Smoke Signals (1998),2
+s11,Q2062140,Swingers (1996),2
+s11,Q463768,The Bucket List (2007),3
+s11,Q14522920,The F Word (2013),1
+s11,Q40119,The Sisterhood of the Traveling Pants (2005),3
+s11,Q7775708,The Wood (1999),2
+s11,Q736254,Waiting to Exhale (1995),2
+s11,Q1083372,With Honors (1994),2
+s12,Q27964497,A Ghost Story (2017),1
+s12,Q115804772,Dream Scenario (2023),2
+s12,Q6144664,Inside Out (2015),2
+s12,Q732022,Mr. Nobody (2009),3
+s12,Q122329458,Resurrection (2025),2
+s13,Q2837490,All Is Lost (2013),2
+s13,Q51954909,Arctic (2018),3
+s13,Q948023,Dersu Uzala (1975),2
+s13,Q137757843,Grizzly Night (2026),""
+s13,Q28173325,Jungle (2017),3
+s13,Q124619782,Never Let Go (2024),1
+s13,Q113977063,Significant Other (2022),1
+s13,Q134876629,Whalefall (2026),""
+s14,Q106448550,"Are You There God? It's Me, Margaret (2023)",3
+s14,Q1302846,Fast Times at Ridgemont High (1982),2
+s14,Q123982001,Girls Will Be Girls (2024),3
+s14,Q646426,Kids (1995),1
+s14,Q463765,Never Been Kissed (1999),1
+s14,Q614966,Now and Then (1995),3
+s14,Q675468,The Perks of Being a Wallflower (2012),1
+s14,Q40119,The Sisterhood of the Traveling Pants (2005),3
+s14,Q1423971,The Virgin Suicides (1999),2
+s15,Q760093,Edge of Darkness (2010),3
+s15,Q19544495,Elle (2016),2
+s15,Q1057433,Fire with Fire (2012),2
+s15,Q951071,Law Abiding Citizen (2009),3
+s15,Q87126473,Riders of Justice (2020),3
+s15,Q167437,The Jackal (1997),0
+s15,Q1581710,The Last House on the Left (2009),3
+s15,Q18170549,The Transporter Refueled (2015),1
+s16,Q1345359,Dying Young (1991),3
+s16,Q55080312,Five Feet Apart (2019),3
+s16,Q66828805,I Still Believe (2020),3
+s16,Q56421709,I Want to Eat Your Pancreas (2018),3
+s16,Q104213702,Mass (2021),0
+s16,Q122850633,Take Care of Maya (2023),2
+s16,Q74191603,The Starling (2021),0
+s16,Q105883400,The Whale (2022),1
+s17,Q846209,After Hours (1985),1
+s17,Q3072241,Filth (2013),2
+s17,Q568858,Freeway (1996),2
+s17,Q670439,Raising Arizona (1987),3
+s17,Q477624,Righteous Kill (2008),0
+s17,Q1122281,The King of Comedy (1982),2
+s17,Q29144645,The Old Man & the Gun (2018),1
+s17,Q27338,The People Under the Stairs (1991),1
+s17,Q1413227,The Trouble with Harry (1955),3
+s18,Q426517,...And Justice for All (1979),3
+s18,Q309545,Judgment at Nuremberg (1961),3
+s18,Q56419916,Just Mercy (2019),3
+s18,Q22078078,Marshall (2017),3
+s18,Q62815320,Section 375 (2019),3
+s18,Q13573278,The Judge (2014),3
+s18,Q785351,The Rainmaker (1997),3
+s18,Q72397975,The Trial of the Chicago 7 (2020),3
+s19,Q211784,2010: The Year We Make Contact (1984),3
+s19,Q124714245,Dune: Part Three (2026),1
+s19,Q3060692,Europa Report (2013),2
+s19,Q107105860,Project Hail Mary (2026),3
+s19,Q111629600,Rebel Moon — Part One: A Child of Fire (2023),1
+s19,Q131547207,The Odyssey (2026),0
+s20,Q185507,Heartbreakers (2001),3
+s20,Q65146722,Now You See Me: Now You Don't (2025),2
+s20,Q18170382,Sathuranga Vettai (2014),3
+s20,Q43208792,The Hustle (2019),3
+s21,Q115859045,Afraid (2024),3
+s21,Q135267913,Artificial (2026),2
+s21,Q125933907,Companion (2013),""
+s21,Q1325887,Electric Dreams (1984),3
+s21,Q1196384,The Lawnmower Man (1992),1
+s21,Q10384115,Transcendence (2014),3
+s21,Q504697,WarGames (1983),3
+s22,Q91540,Back to the Future (1985),0
+s22,Q109331,Back to the Future Part II (1989),0
+s22,Q925072,Hot Tub Time Machine (2010),0
+s22,Q15028220,Hot Tub Time Machine 2 (2015),0
+s22,Q221679,Meet the Robinsons (2007),0
+s22,Q327713,Men in Black 3 (2012),0
+s22,Q19321019,Miss Peregrine's Home for Peculiar Children (2016),2
+s22,Q1430511,Time After Time (1979),0
+s22,Q240849,Timecop (1994),0
+s23,Q885659,Blue Chips (1994),1
+s23,Q116635541,Champions (2023),3
+s23,Q1279412,Glory Road (2006),3
+s23,Q103377646,Hustle (2022),3
+s23,Q284086,Kicking & Screaming (2005),3
+s23,Q80155482,Maidaan (2024),3
+s23,Q15043347,Million Dollar Arm (2014),2
+s23,Q179018,Seabiscuit (2003),3
+s23,Q111528279,The Boys in the Boat (2023),3
+s24,Q85740993,#Alive (2020),3
+s24,Q221102,28 Weeks Later (2007),3
+s24,Q85973235,Alone (2020),3
+s24,Q6166723,Extinction (2015),3
+s24,Q1500141,Land of the Dead (2005),3
+s24,Q19573620,Patient Zero (2018),2
+s24,Q17112933,Scouts Guide to the Zombie Apocalypse (2015),2
+s24,Q55564530,The Dead Don't Die (2019),2
+s24,Q27343,Warm Bodies (2013),2
+s25,Q541412,13 Ghosts (1960),3
+s25,Q28485812,Hell House LLC (2016),3
+s25,Q381028,Paranormal Activity (2007),3
+s25,Q15040721,Poltergeist (2015),3
+s25,Q471054,The Amityville Horror (2005),3
+s25,Q1212923,The Haunted Mansion (2003),2
+s26,Q400985,Missing (1982),2
+s26,Q50825136,Official Secrets (2019),3
+s26,Q1754611,Seven Days in May (1964),0
+s26,Q27961939,Shock and Awe (2017),3
+s26,Q157879,The Ghost Writer (2010),1
+s26,Q543581,The Ides of March (2011),1
+s26,Q196936,The Parallax View (1974),3
+s26,Q458033,Three Days of the Condor (1975),1
+s26,Q136605,Z (1969),2
+s27,Q117769481,Drive-Away Dolls (2024),3
+s27,Q923343,RV (2006),3
+s27,Q537762,Sex Drive (2008),3
+s27,Q759359,The Cannonball Run (1981),3
+s27,Q18155457,Vacation (2015),3
+s27,Q826840,Wild Hogs (2007),3
+s28,Q126734387,Border 2 (2026),2
+s28,Q945883,El Cid (1961),3
+s28,Q217220,Patton (1970),2
+s28,Q16930989,The Admiral: Roaring Currents (2014),3
+s28,Q64854696,The Eight Hundred (2020),3
+s28,Q111201046,The Last Kingdom: Seven Kings Must Die (2023),2
+s28,Q588464,The Message (1976),2
+s28,Q109905743,The Woman King (2022),2
+s28,Q123181935,William Tell (2024),1
+s29,Q116232642,Ballerina (2023),3
+s29,Q117429496,Hope (2026),2
+s29,Q111601995,Hunt (2022),3
+s29,Q202681,Joint Security Area (2000),3
+s29,Q483849,Sympathy for Mr. Vengeance (2002),3
+s29,Q134285109,The Ugly (2025),2
+s29,Q1393064,The Yellow Sea (2010),3
+s30,Q48671694,Ek Ladki Ko Dekha Toh Aisa Laga (2019),3
+s30,Q1326725,Hum Dil De Chuke Sanam (1999),3
+s30,Q1026875,I Hate Luv Storys (2010),3
+s30,Q1496227,Love Aaj Kal (2009),3
+s30,Q3306436,Mere Brother Ki Dulhan (2011),3
+s30,Q6818889,Mere Yaar Ki Shaadi Hai (2002),3
+s30,Q330468,Om Shanti Om (2007),2
+s30,Q2036518,Parineeta (2005),3
+s30,Q42530057,Qarib Qarib Singlle (2017),3
+s31,Q652186,Before Sunset (2004),1
+s31,Q830553,Dangerous Liaisons (1988),2
+s31,Q1455280,French Kiss (1995),0
+s31,Q577757,Gigi (1958),1
+s31,Q204212,Rebecca (1940),0
+s31,Q13722122,Suite française (2015),2
+s31,Q748599,The Rules of the Game (1939),2
+s31,Q1347278,Valmont (1989),2
+s32,Q1423576,New Jack City (1991),3
+s32,Q471306,Scarface (1932),0
+s32,Q1636538,State of Grace (1990),3
+s32,Q115805392,The Alto Knights (2025),3
+s32,Q172975,The Departed (2006),0
+s32,Q13562077,The Drop (2014),2
+s32,Q108525,The Untouchables (1987),0
+s33,Q500280,Earthquake (1974),3
+s33,Q18342910,Geostorm (2017),3
+s33,Q73897733,Greenland (2020),3
+s33,Q15989191,Into the Storm (2014),3
+s33,Q1171449,Testament (1983),2
+s33,Q277038,The Impossible (2012),3
+s33,Q125153299,The Lost Bus (2025),3
+s34,Q14772351,Batman v Superman: Dawn of Justice (2016),3
+s34,Q16795448,Fantastic Four (2015),2
+s34,Q220376,Hancock (2008),1
+s34,Q20501835,Justice League (2017),1
+s34,Q1474393,Spawn (1997),3
+s34,Q18604504,Suicide Squad (2016),2
+s34,Q122113,Super (2010),3
+s34,Q213053,Superman (1978),0
+s34,Q219776,X2 (2003),1
+s34,Q94998134,Zack Snyder's Justice League (2021),3
+s35,Q570652,Get Smart (2008),1
+s35,Q58348806,The Courier (2020),3
+s35,Q700694,The Eagle Has Landed (1976),0
+s35,Q1171720,The Fourth Protocol (1987),3
+s35,Q272064,The Living Daylights (1987),3
+s35,Q586154,The Russia House (1990),3
+s35,Q1048846,The Sum of All Fears (2002),1
+s35,Q128730,Thirteen Days (2000),1
+s36,Q221098,28 Days (2000),2
+s36,Q20313214,Being Charlie (2015),3
+s36,Q1218481,"Bright Lights, Big City (1988)",1
+s36,Q1216682,Days of Wine and Roses (1962),3
+s36,Q1427222,Postcards from the Edge (1990),2
+s36,Q121363012,The Outrun (2024),2
+s37,Q483591,Anacondas: The Hunt for the Blood Orchid (2004),2
+s37,Q1049545,Clash of the Titans (1981),2
+s37,Q1051023,Frankenweenie (2012),1
+s37,Q1766287,Igor (2008),0
+s37,Q127605787,Minions & Monsters (2026),""
+s37,Q56906869,Monster Hunter (2020),2
+s37,Q641362,Monsters University (2013),0
+s37,Q1545331,The 7th Voyage of Sinbad (1958),2
+s37,Q19689203,The BFG (2016),1
+s37,Q322328,The Nightmare Before Christmas (1993),0
+s38,Q29832507,A Bad Moms Christmas (2017),3
+s38,Q711918,Arthur Christmas (2011),3
+s38,Q116846281,Candy Cane Lane (2023),3
+s38,Q1655222,Mickey's Once Upon a Christmas (1999),3
+s38,Q39765162,Noelle (2019),3
+s38,Q112726939,That Christmas (2024),3
+s38,Q129998561,The Man with the Bag (2026),3
+s38,Q1469426,The Santa Clause 2 (2002),3
+s39,Q24053265,Alita: Battle Angel (2019),2
+s39,Q22575835,Ghost in the Shell (2017),2
+s39,Q1129069,Johnny Mnemonic (1995),3
+s39,Q903930,RED 2 (2013),0
+s39,Q29054009,Terminator 3: Rise of the Machines (2003),1
+s39,Q224069,The Island (2005),2
+s39,Q634810,Total Recall (2012),2
+s39,Q10384115,Transcendence (2014),1
+s39,Q4366287,Under the Skin (2013),0
+s40,Q11648811,Blue Is the Warmest Colour (2013),1
+s40,Q538412,Breaking the Waves (1996),0
+s40,Q25136757,Call Me by Your Name (2017),2
+s40,Q1199628,Cléo from 5 to 7 (1962),2
+s40,Q39070612,Every Day (2018),1
+s40,Q1204213,Happy Together (1997),1
+s40,Q822946,The Dreamers (2003),1
+s40,Q107089587,The Worst Person in the World (2021),2
+s40,Q952142,Three Colours: Red (1994),1
+s41,Q811023,Battlefield Earth (2000),1
+s41,Q507461,Equilibrium (2002),1
+s41,Q929157,Fear and Desire (1953),0
+s41,Q28999515,Mortal Engines (2018),2
+s41,Q638544,Oblivion (2013),1
+s41,Q126511469,The Long Walk (2025),1
+s41,Q738052,The Road (2009),1
+s41,Q202028,War of the Worlds (2005),1
+s42,Q699835,Arrietty (2010),3
+s42,Q418809,Dreams (1990),1
+s42,Q2411962,Little Nemo: Adventures in Slumberland (1989),2
+s42,Q127526724,Look Back (2024),1
+s42,Q45865176,Mirai of the Future (2018),2
+s42,Q110126272,Suzume (2022),3
+s42,Q721737,Tales from Earthsea (2006),2
+s42,Q842292,Whisper of the Heart (1995),2
+s43,Q1178292,Before and After (1996),0
+s43,Q47296,Family Plot (1976),1
+s43,Q109564,Rope (1948),1
+s43,Q13750840,Solace (2015),0
+s43,Q2636031,Texas Killing Fields (2011),0
+s43,Q246711,The Gift (2000),1
+s43,Q1170710,The Pledge (2001),0
+s43,Q131523413,Verity (2026),0
+s43,Q115931717,Wake Up Dead Man (2025),3
+s44,Q939728,Big Stan (2007),0
+s44,Q925562,Brokedown Palace (1999),2
+s44,Q1507635,Greenfingers (2000),1
+s44,Q3476538,Scum (1979),2
+s44,Q20716882,Shot Caller (2017),2
+s44,Q232251,Stir Crazy (1980),0
+s44,Q1218847,The Last Castle (2001),2
+s44,Q130979735,Wasteman (2025),""
+s45,Q27590281,Creep 2 (2017),0
+s45,Q11618,Eraserhead (1977),0
+s45,Q27411,Scream (1996),0
+s45,Q975358,Stir of Echoes (1999),0
+s45,Q114087590,The Blackening (2022),2
+s45,Q2714553,The Entity (1981),0
+s45,Q125678238,The Woman in the Yard (2025),0
+s45,Q18086860,Unfriended (2014),0
+s45,Q908384,When a Stranger Calls (2006),0
+s46,Q2345,12 Angry Men (1957),2
+s46,Q119549900,Juror #2 (2024),1
+s46,Q151870,Runaway Jury (2003),1
+s46,Q62815320,Section 375 (2019),1
+s46,Q255376,The Client (1994),1
+s46,Q785351,The Rainmaker (1997),0
+s46,Q18155816,The Whole Truth (2016),2
+s47,Q1029212,Bernie (2011),0
+s47,Q1547395,Ghost Town (2008),0
+s47,Q115803473,Good Grief (2023),3
+s47,Q368577,Harold and Maude (1971),0
+s47,Q866048,Last Vegas (2013),2
+s47,Q133849149,Mouse (2026),""
+s47,Q833299,My Girl (1991),0
+s47,Q7545870,Smoke Signals (1998),1
+s47,Q119882908,Suncoast (2024),0
+s47,Q463768,The Bucket List (2007),0
+s48,Q585203,Hamburger Hill (1987),0
+s48,Q140003925,Lucky Strike (2026),""
+s48,Q478371,Mrs. Miniver (1942),0
+s48,Q190643,Platoon (1986),0
+s48,Q1632128,Stop-Loss (2008),3
+s48,Q23755714,Thank You for Your Service (2017),3
+s48,Q116634301,The Six Triple Eight (2024),0
+s48,Q575778,The Way Back (2010),0
+s49,Q502303,Airplane II: The Sequel (1982),0
+s49,Q103569,Alien (1979),0
+s49,Q2837490,All Is Lost (2013),1
+s49,Q29733,Apollo 18 (2011),1
+s49,Q3060692,Europa Report (2013),1
+s49,Q105710372,I.S.S. (2023),1
+s49,Q119225271,Last Breath (2025),1
+s49,Q26465665,Life (2017),1
+s49,Q107175474,Spaceman (2024),2
+s50,Q1178292,Before and After (1996),1
+s50,Q780434,Hearts in Atlantis (2001),0
+s50,Q116730669,Holland (2025),2
+s50,Q21527799,Last Shift (2014),0
+s50,Q108552200,Salem's Lot (2024),3
+s50,Q1198033,Silver Bullet (1985),2
+s50,Q56826909,The Clovehitch Killer (2018),3
+s50,Q102036284,The Kid Detective (2020),2
+s50,Q332515,The Others (2001),0
+s50,Q121547814,The Watchers (2024),1
+s51,Q130240872,35 (2024),""
+s51,Q23925035,A Silent Voice (2016),0
+s51,Q1215931,Blackboard Jungle (1955),3
+s51,Q123021582,Brave Citizen (2023),1
+s51,Q1156078,Half Nelson (2006),2
+s51,Q29467155,Hichki (2018),3
+s52,Q645263,Another 48 Hrs. (1990),0
+s52,Q590252,Jack Reacher (2012),0
+s52,Q117816797,"LaRoy, Texas (2023)",1
+s52,Q751769,Lethal Weapon 3 (1992),0
+s52,Q124652747,London Calling (2025),""
+s52,Q797678,Sabotage (2014),0
+s52,Q121091587,The Killer's Game (2024),3
+s52,Q1171541,Two for the Money (2005),0
+s52,Q919363,Walking Tall (2004),0
+s53,Q348534,3000 Miles to Graceland (2001),2
+s53,Q502384,Gone in 60 Seconds (2000),1
+s53,Q964779,Heist (2001),2
+s53,Q851095,"Lock, Stock and Two Smoking Barrels (1998)",2
+s53,Q676939,Reindeer Games (2000),2
+s53,Q727285,Takers (2010),2
+s53,Q583221,The Pope of Greenwich Village (1984),3
+s53,Q1193098,Thief (1981),2
+s53,Q502374,Trance (2013),2
+s54,Q598338,Blood Work (2002),3
+s54,Q65081437,I See You (2019),1
+s54,Q1358271,Mindhunters (2004),2
+s54,Q2636031,Texas Killing Fields (2011),3
+s54,Q221462,The Maltese Falcon (1941),0
+s54,Q3522290,The Poughkeepsie Tapes (2007),1
+s54,Q1754442,The Watcher (2000),3
+s54,Q1305799,True Crime (1999),0
+s54,Q701896,Twisted (2004),2
+s55,Q154935,(500) Days of Summer (2009),1
+s55,Q793074,Benny & Joon (1993),2
+s55,Q192301,Broken Flowers (2005),1
+s55,Q1547395,Ghost Town (2008),2
+s55,Q327214,Hope Springs (2012),2
+s55,Q843950,It's Complicated (2009),2
+s55,Q997228,Night Shift (1982),1
+s55,Q1139794,The 40-Year-Old Virgin (2005),1
+s55,Q1211705,The Brady Bunch Movie (1995),2
+s55,Q1217234,The Parent Trap (1961),3
+s56,Q67936237,Creation of the Gods I: Kingdom of Storms (2023),2
+s56,Q1193005,Dragonslayer (1981),1
+s56,Q373096,How to Train Your Dragon (2010),2
+s56,Q509913,Legend (1985),2
+s56,Q66738105,Raya and the Last Dragon (2021),2
+s56,Q329316,The Black Cauldron (1985),1
+s56,Q131074,The Lord of the Rings: The Return of the King (2003),3
+s56,Q164963,The Lord of the Rings: The Two Towers (2002),3
+s56,Q908816,The Secret of Kells (2009),3
+s56,Q174374,The Secret of NIMH (1982),2
+s57,Q64110,"20,000 Leagues Under the Sea (1954)",2
+s57,Q1567203,Down Periscope (1996),0
+s57,Q1320705,Ice Station Zebra (1968),3
+s57,Q699717,Operation Petticoat (1959),0
+s57,Q336517,The Abyss (1989),1
+s57,Q20637041,USS Indianapolis: Men of Courage (2016),0
+s58,Q188159,A Dangerous Method (2011),0
+s58,Q742308,Death in Venice (1971),0
+s58,Q147068,Funny Face (1957),0
+s58,Q577757,Gigi (1958),0
+s58,Q736969,Guess Who's Coming to Dinner (1967),0
+s58,Q570567,Last Tango in Paris (1972),0
+s58,Q193573,Moulin Rouge! (2001),0
+s58,Q668357,The Good Girl (2002),0
+s58,Q1538804,The Mirror Has Two Faces (1996),0
+s58,Q124308286,Young Hearts (2024),0
+s59,Q112341432,Bob Marley: One Love (2024),3
+s59,Q149431,Cadillac Records (2008),3
+s59,Q116677364,Michael (2026),3
+s59,Q44447,Michael Jackson's This Is It (2009),1
+s59,Q576877,Nowhere Boy (2009),3
+s59,Q130532687,Song Sung Blue (2025),2
+s59,Q125401070,Springsteen: Deliver Me from Nowhere (2025),3
+s59,Q2351784,Stop Making Sense (1984),0
+s59,Q847599,The Last Waltz (1978),0
+s60,Q764345,August Underground (2001),3
+s60,Q136691891,Salmokji: Whispering Water (2026),""
+s60,Q3522290,The Poughkeepsie Tapes (2007),3
+s60,Q3015204,The Tunnel (2011),3
+s60,Q7906333,V/H/S/2 (2013),3
+s60,Q108551180,V/H/S/94 (2021),3
+s60,Q129167045,V/H/S/Beyond (2024),3
+s60,Q17183987,V/H/S: Viral (2014),3

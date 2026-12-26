@@ -126,6 +126,15 @@ def cluster_scores(variant: str) -> dict:
     from moviegraph.llm.jobs.judge_reasons import faithfulness
 
     out.update(faithfulness() or {})  # judged sample of the reasons, 95% lower bound (spec Decisions 2026-12-24)
+    from .metrics.search import QUERIES
+    from .metrics.search import scores as search_scores
+
+    if QUERIES.exists():  # the search checks, on the offline v1 search (moviegraph.search)
+        from moviegraph.search import Searcher
+
+        s = search_scores(Searcher(variant))
+        s.pop("search_per_query", None)
+        out.update(s)
     return out
 
 

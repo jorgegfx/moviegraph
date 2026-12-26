@@ -1,0 +1,45 @@
+# Search v1 (spec "Natural-language search", step 1-2): rule-based parse, then retrieval. Read by
+# pipeline/src/moviegraph/search/; the web route (web/app/api/search/route.ts) must apply the same rules, checked
+# against the shared cases in contracts/search_parse_cases.json.
+version: 1
+
+# Query words -> top-level genre (config/genres.yaml `top_level`). Matched as whole words, case ignored; the
+# longest phrase wins. A matched genre becomes a filter: candidates must have it.
+genre_words:
+  sci-fi: science fiction
+  scifi: science fiction
+  science fiction: science fiction
+  horror: horror
+  comedy: comedy
+  comedies: comedy
+  thriller: thriller
+  thrillers: thriller
+  western: western
+  westerns: western
+  war film: war
+  war movie: war
+  musical: musical
+  musicals: musical
+  animated: animation
+  animation: animation
+  cartoon: animation
+  documentary: documentary
+  documentaries: documentary
+  romance: romance
+  romantic: romance
+  rom-com: [romance, comedy]
+  romcom: [romance, comedy]
+  noir: film noir
+  fantasy: fantasy
+  crime: crime
+  mystery: mystery
+  biopic: biography
+  sports: sport
+  family film: family
+  kids: family
+
+candidates: 50          # top movie documents by cosine (spec: top 50)
+results: 10             # returned, the step-2 ranking (no rerank in v1)
+like_similars: 20       # a "like <title>" reference adds this many of its precomputed similars to the candidates
+like_weight: 0.5        # score = (1 - w) * cos(query, doc) + w * cos(reference doc, doc) when there is a reference
+title_cutoff: 0.85      # difflib ratio for a fuzzy "like <title>" match

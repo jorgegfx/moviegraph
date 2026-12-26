@@ -312,7 +312,7 @@ Themes, summaries and premises run before Features. Reasons run after Similarity
 | Cluster name fit | LLM judge (`judge_cluster_name`, `qwen3:8b`) on the 10 representative titles | Reported (was ≥ 90%) | B9, cluster_name v9: raw judge 0.912, uncalibrated (v6's labels are stale); v6 calibrated 0.423 (E36) |
 | Cluster name claims | Code: membership claims (country, industry, franchise, studio, movement) against the 10 titles' Wikidata and Wikipedia lead (`evals/metrics/name_claims.py`) | No false claim | v9: 0 of 217, PASS (E39); v6: 12, FAIL (E37) |
 | Reason faithfulness | LLM judge (`judge_reason`, qwen3:8b with reasoning on) on a random 1,000 of the reasons vs their stored evidence, gated on the 95% lower bound; calibrated on 200 labels (`moviegraph reason-labels`) | ≥ 95%, judge agreement ≥ 90% | PASS: 967 of 1,000, 95% low 0.954 (eval-runs E31); judge agreement with the AI-assisted labels 0.906, awaiting the user's review, not yet in the gate |
-| Search relevance, grounding | 60 hand-written queries; returned titles were retrieved | nDCG@10 ≥ 0.6; 100% | Milestone 6 |
+| Search relevance, grounding | 60 hand-written queries; returned titles were retrieved | nDCG@10 ≥ 0.6; 100% | Scorer and offline v1 search built (`evals/metrics/search.py`, `moviegraph.search`, 2026-12-26); grounding 1.0; nDCG@10 0.632 with AI-drafted queries and pooled AI grades (listed-only 0.237; journal 2026-12-26) |
 
 No winner yet (2026-12-21). By the user's spot-check, the best lists come from the movie document without title, capped at 2 same-director films (`llm_embedding_notitle_cap`, about 28 of 47 right, co-rating 4.18×; year-matched 1.95×). Its successor without the year (`llm_embedding_noyear_era`) is the base for the premise experiment. A scores 3.70× and the plot-only baseline 2.58×.
 
@@ -390,5 +390,5 @@ make publish                                              # milestone 7, gated o
 | Cluster names, `clusters` table export | Built; v9 names; no false claims (E39); `clusters_table.parquet` rebuilt 2026-12-26 |
 | Graph: edges, bridges, `map.json`, 2-hop files | Built (2026-12-24); 40,303 edges, 417 bridge films |
 | LLM reasons and judge | Stubs (milestone 5) |
-| Search parser, eval set | Milestone 6 |
+| Search parser, eval set | Parser and offline retrieval built in Python (`pipeline/src/moviegraph/search`, rules in `config/search.yaml`, shared parse cases in `contracts/search_parse_cases.json`); the web route does not apply the rules yet; the 60-query set is not written |
 | Publish to Neon and R2, live site | Stubs (milestone 7) |

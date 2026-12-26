@@ -14,8 +14,8 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
 | 3. LLM embeddings | 3 | Done (2026-12-22) | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
 | 4. Groups | 4 | Exit check passes again (2026-12-26): names v9, false membership claims 0 (E39); name fit reported, raw judge 0.912, uncalibrated | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27), challenged 2026-12-25: a second review would set 13 of the 60 labels to `n`, giving 0.774, FAIL; names v5 (F36) judge 0.894, FAIL (E32); v6 with duplicate regeneration (F37) 0.903 on the raw judge share (E33); on 53 AI-drafted labels the user accepted, the calibrated fit is 0.423, FAIL (E34); next: names v7 or the judge's question; `clusters` table export built |
-| 5. Reasons and eval gate | 5 | Exit check passed (2026-12-25); open items | Reason faithfulness PASS: 967 of 1,000 supported, 95% low 0.954 (E31), with reason v7, evidence without per-film premise lines (F35), and the copied-name and mixed-line checks with a retry (F34). History: v5 0.691 (E28), v7 0.925 (E29), with the retry 0.9494 (E30). Open: the user's review of the 200 reason labels (reasoning judge agrees 0.906 on the AI-assisted labels), then `judge_human_agreement` in the gate; the eval harness in CI. The margin is 3 sentences |
-| 6. Search, graph, publish (Python) | 6, back half of 7 | In progress | Graph built early (2026-12-24): edges, bridges, `map.json`, 2-hop files, with contracts. Still to do: the offline search eval; the first gated run in Neon and R2 |
+| 5. Reasons and eval gate | 5 | Exit check passed (2026-12-25); open items | Reason faithfulness PASS: 967 of 1,000 supported, 95% low 0.954 (E31), with reason v7, evidence without per-film premise lines (F35), and the copied-name and mixed-line checks with a retry (F34). History: v5 0.691 (E28), v7 0.925 (E29), with the retry 0.9494 (E30). Open: `judge_human_agreement` left unmeasured by the user's decision (2026-12-26; no human labels; the reasoning judge agrees 0.906 with the AI-assisted labels, F28), so the full gate cannot pass yet; the eval harness in CI. The margin is 3 sentences |
+| 6. Search, graph, publish (Python) | 6, back half of 7 | In progress | Graph built early (2026-12-24): edges, bridges, `map.json`, 2-hop files, with contracts. Search v1 in Python and its checks PASS (2026-12-26, E40: nDCG@10 0.632 on AI-drafted queries with pooled AI grades, grounding 1.0). Still to do: the parse rules in the web route; the first gated run in Neon and R2 (blocked while judge_human_agreement is unmeasured) |
 | 7. Web, write-up | 7 | Not started | Includes the Python vs transformers.js embedding parity test |
 
 ### Step 0 checklist
@@ -80,6 +80,55 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Spot-check of the winner reviewed by eye: about 38 of 47 (user, E21)
 
 ## Log
+
+### 2026-12-26 (decision: AI-drafted search set counts; evals E40, search PASS)
+
+- **Decision (user):** the search checks count toward the gate with the AI-drafted queries and the listed and pooled AI grades. The spec records it (user-approved edit, 2026-12-26): the search row now reads "60 queries with graded relevant movies (AI-drafted, with pooled AI grades; Decisions 2026-12-26)", with a decision bullet under Decisions (2026-12-26).
+- Ran `moviegraph evals`: run `20261226-123928` (eval-runs E40). `search_ndcg10` 0.632 PASS, `search_grounding` 1.000 PASS, every earlier check unchanged and PASS. 9 of 10 gate checks pass; `judge_human_agreement` is unmeasured, so the full gate cannot pass and publishing stays blocked.
+- Next for search: parser rules and a re-pool for the weak queries (black and white, time loop, "like <title>"), so the bar is not held by a narrow margin alone; the web route still has to apply the parse rules (`contracts/search_parse_cases.json`).
+
+### 2026-12-26 (pooled grades: search nDCG@10 0.632, listed-only 0.237)
+
+- **Decision (user):** pool the grades. Claude graded all 483 films that the 60 queries return in their top 10 but whose lists did not grade them (`evals/datasets/search_pool_grades.csv`). These are AI grades, with each query's films sorted by title and no rank shown. Grades: 166 at 3, 128 at 2, 86 at 1, 93 at 0, 10 blank (unknown films, count 0).
+- `evals/metrics/search.py`: `search_ndcg10` uses the listed and pooled grades together; `search_ndcg10_listed` (the lists only, a lower bound) is kept beside it; `search_ndcg10_source` says which. A test was added; 119 pass, ruff passes.
+- **Result:** nDCG@10 **0.632** (bootstrap 95% 0.572–0.689), listed-only 0.237, grounding 1.0. The mean clears 0.6 but the interval does not; 24 of 60 queries are below 0.6.
+- **Weakest queries:** black and white classics about love 0.00 (no black-and-white signal anywhere); time loop movies 0.07 (time travel returned instead); old friends reunite after a funeral 0.21; a hitman who wants to quit 0.21; a murder mystery like Knives Out 0.22; social horror like Get Out 0.22; creature features with giant monsters 0.26; films like Mad Max: Fury Road 0.26. The "like <title>" queries are weak as a group.
+- **Threats to validity:**
+  - (1) The queries, the lists and the pooled grades are all one AI's, not hand-written (spec). Grading a system's own results tends to be lenient: the pooled score is likely an upper estimate, and the listed-only score a lower one.
+  - (2) Claude had seen the ranked results of six queries before grading (four in the diagnosis, and "animated films for kids" and "musicals").
+  - (3) The pool is from one system, so later changes need re-pooling.
+- Not yet an `evals` run. Whether this counts toward the gate's "60 hand-written queries" is the user's call (a spec question).
+
+### 2026-12-26 (search queries AI-drafted; first score nDCG@10 0.237, grounding 1.0)
+
+- **Decision (user):** Claude drafts both the 60 search queries and their grades (spec: hand-written). They are recorded as AI-drafted in `evals/datasets/search_queries.csv` and its README. They were written before any search was run on them, and the six queries already tried were left out. 569 graded films (36 of 605 dropped: not in the catalog or not searchable).
+- **First score** (offline v1 search, active variant): grounding 1.0 (by construction); **nDCG@10 0.237** (median 0.191, bootstrap 95% 0.185–0.288). Below the 0.6 bar. 10 queries score 0. Highest: con artist movies 0.76, family dramas about addiction 0.74, 70s paranoid thrillers 0.73.
+- **Why, from reading six zero-score queries** (this was a diagnosis only; no grade was changed after seeing results):
+  - (1) **Short grade lists.** "animated films for kids" returned Robots, Peter Pan, Monsters University, Ponyo, Bolt; "musicals" returned An American in Paris, Funny Girl, White Christmas, Hamilton. These are relevant but unlisted, so they count 0. nDCG with about 10 listed films per query is a lower bound.
+  - (2) **Real retrieval misses.** "time loop movies" returned time-travel films (Looper, Back to the Future, Timecop) and not Groundhog Day, Edge of Tomorrow or Palm Springs. "black and white classics about love" returned colour films: the document has no black-and-white signal and the parser no rule for it. "superhero movies with a dark tone" got superhero films but not The Dark Knight or Logan.
+- Not an `evals` run (no registry entry). Open: how to make the grades fair to unlisted relevant films (pooled grading of the returned top 10, the standard method, but it means grading after seeing results), and whether to improve retrieval.
+
+### 2026-12-26 (step 6: search v1 in Python, grounding, nDCG scorer)
+
+- Built `pipeline/src/moviegraph/search` (spec "Natural-language search", steps 1-2, v1):
+  - **Parser.** Rules for "like <title>" (exact title, else a difflib match ≥ 0.85, the most popular film winning ties), genre words (`config/search.yaml`) and year patterns.
+  - **Retrieval.** bge_small query embedding, cosine over the active variant's movie documents for the 8,546 films with a Reception section, filters, the top 50 candidates. A reference adds its 20 precomputed similars; the score is then 0.5 query + 0.5 reference.
+  - **Results.** The top 10 are returned.
+  - **Grounding.** `search.grounding` gives the share of returned titles among the candidates: 1.0 in v1 by construction, kept so a later rerank cannot add films.
+  - **Queries.** The query model loads once and stays out of the movie-document embedding cache; 0.01 s per query after loading.
+- Six sample queries gave plausible results ("90s crime thrillers": A Perfect Murder, Cape Fear, Heat, Carlito's Way, Seven, Fargo, L.A. Confidential; "heist movies": The Italian Job, Heist, The Asphalt Jungle, Ocean's films). Weak: "movies similar to The Godfather, but funnier" (Parenthood, The Royal Tenenbaums, Delivery Man), because "funnier" carries no genre rule.
+- `evals/metrics/search.py`: nDCG@10 (gain 2^grade − 1, grades 1–3) and mean grounding over `evals/datasets/search_queries.csv`. Wired into `evals/run.py`, which runs only when the file exists. Shared parse cases in `contracts/search_parse_cases.json`, which the web route must also pass; it does not apply the rules yet. Tests added; 118 pass, ruff passes.
+- Open: the 60 queries with graded relevant films. The spec says hand-written; who writes them is the user's decision.
+
+### 2026-12-26 (decision: judge-human agreement left unmeasured)
+
+- **Decision (user):** the `judge_human_agreement` check stays unmeasured. No spec change: the threshold (≥ 0.90 on 200 human labels) stays, and the gate reports it as "not measured yet". The full gate therefore cannot pass, and publishing is blocked, until this is revisited. `reason_labels.csv` stays blank; the four page exports in the user's Downloads are not merged and not recorded as labels. The labelling page and its modes stay in the repo for a later attempt.
+- The only evidence on the judge's agreement remains the AI-assisted labels: the reasoning judge agrees 0.906 with them (llm-findings F28), and they are not human labels.
+
+### 2026-12-26 (page v2 export: 200 `y` in 94 s; not merged)
+
+- `reason_labels_v2_export.csv`: 200 of 200 `y`, no notes; page rebuilt 12:16:03, export 12:17:37, under half a second a row. It includes the Pink Panther 2 / Diabolik sentence, an `N` under the rule the user approved, and all 15 judge rejections as `y`. Not merged: at that pace the export records the key, not a judgement. `reason_labels.csv` stays blank; none of the four exports (first pass, recheck, judged 15, v2) is merged.
+- Across three passes the labels come out almost all `y`, fast. Claude raised with the user whether 200 careful human labels are realistic. A decision is pending: make judge agreement a reported measure against the AI-labelled copy (spec edit), keep a smaller human check (about 30 rows, with a note on every row), or leave it unmeasured.
 
 ### 2026-12-26 (the judge's 15 rejections: a rule mismatch; page v2 with the "both films" rule)
 

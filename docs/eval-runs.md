@@ -25,6 +25,7 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261226-123928-llm_embedding_style_blend` | B9 | ingest v4 | The search checks are measured for the first time (offline v1 search; AI-drafted queries, listed + pooled AI grades): `search_ndcg10` **0.632 (PASS)**, listed-only 0.237; `search_grounding` 1.000 (PASS). Every measured check passes; `judge_human_agreement` not measured (E40) | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261226-112854-llm_embedding_style_blend` | B9 | ingest v4 | After `llm-job cluster_name --recheck`: the retry check now runs the full claim check, and a rename that fails twice is repaired by code ("Romance Comedies", "Drama Films"). `cluster_name_false_claims_max` **0 (PASS)**. **Every measured check passes**; name fit reported, raw judge 0.912, uncalibrated (E39) | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261226-112537-llm_embedding_style_blend` | B9 | ingest v4 | Names: cluster_name v9 run in full, with false claims fed back in the rename round (F47, F48), then judge v1. `cluster_name_false_claims_max` **2 (FAIL)**: Italian Neo-Realist Revival, Tamil Romantic Comedies (E38). Every other measured check passes | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261226-110317-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. The name check is now the code check of membership claims (`cluster_name_false_claims_max`, spec Decisions 2026-12-26); the calibrated name fit is reported, 0.423 (E36). **12 names with a false claim (FAIL)**. Every other measured check passes (E37) | 3.973 | 0.947 | 1.000 | 7,108 | |
@@ -713,6 +714,18 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 - **Fix:** the spot-check report now names the director's films that sit in the main list below the top 5, with their rank (`spotcheck_report`, test added; 74 tests pass). B9's regenerated report (`data/runs/20261222-122912-llm_embedding_style_blend/spotcheck.md`) has the line for 14 of the 47 titles.
 - **Reading:** by eye B9 is the best so far (38 against 37 and 36), consistent with co-rating and the pairs, though one list is within by-eye noise, as the user notes.
 - **Open (user's suggestion):** tune the v3/v5 split instead of 50/50. Possible on the dev pairs and co-rating only; the test split has been used for the pick (E20), so a re-tuned blend would have no untouched test.
+
+### E40. The search checks pass on AI-drafted queries and pooled AI grades; judge-human agreement is the only unmeasured check
+
+- **Run:** `20261226-123928-llm_embedding_style_blend`, 2026-12-26.
+- **What changed since E39:** no ranking, clustering, name or reason change. Search v1 is built in Python (`moviegraph.search`: rule-based parse, bge_small retrieval over the 8,546 searchable films, top 50 candidates plus a reference's similars, top 10 returned). The search scorer (`evals/metrics/search.py`) reads `evals/datasets/search_queries.csv` (60 queries with about 10 graded films each) and `search_pool_grades.csv` (483 pooled films). All of these are AI-drafted, by the user's decision (journal 2026-12-26).
+- **Scores:** every check of E39 is unchanged and PASS. `search_ndcg10` 0.632 (≥ 0.6, PASS; bootstrap 95% 0.572–0.689, which is not the gate's measure); listed-only 0.237; `search_grounding` 1.000 (PASS, by construction in v1). `judge_human_agreement`: not measured, by the user's decision.
+- **Reading:** search clears its bar only narrowly. 24 of 60 queries are below 0.6; the weakest are "black and white" (0.00), "time loop" (0.07) and the "like <title>" queries.
+- **Threats:**
+  - The queries and all the grades are one AI's, not hand-written as the spec asks.
+  - Pooled grades of a system's own results are likely lenient, so 0.632 is an upper estimate and 0.237 a lower one.
+  - The pool covers this system only.
+- **Status:** 9 of 10 gate checks pass; the full gate cannot pass while `judge_human_agreement` is unmeasured.
 
 ### E39. Every measured check passes: the claim gate is at 0 after a full-claim retry and a code repair of two names
 
