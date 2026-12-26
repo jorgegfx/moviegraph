@@ -671,7 +671,7 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 
 ### F40. Name judge v4 (the written rule, reasoning on, an 8,192 context) answers 7 of 8 and catches the franchise and movement names v1 and v3 let through; agreement with the labels not yet measured
 
-- **Status:** provisional. Benchmark on 8 random v6 names, 2026-12-25 (benchmarks.md, "judge_cluster_name v4"). The 53-label run is pending the user.
+- **Status:** superseded by F41 (2026-12-26): on the 53 labels v4 agrees less than v1. Benchmark on 8 random v6 names, 2026-12-25 (benchmarks.md, "judge_cluster_name v4").
 - **Question:** was judge v2's failure (F38) only the 4,096-token context?
 - **Evidence** (`judge_cluster_name-qwen3_8b-20261225-212117.jsonl`; v2 on the same 8 in brackets):
   - Valid 7 of 8 [4 of 8]. Mass Action Entertainers used the whole 7,000 tokens. 51–153 s per name [28–120 s].
@@ -681,6 +681,129 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 - **Reading:** the reasons read like film knowledge applied per title, unlike v3's echo of the description. Only 2 of the 8 are labelled (both `n`, both rejected), so this shows only that it now finishes.
 - **Threats:** 8 names; one run; 1 in 8 still runs out of tokens (the queue retries once); about 4 times slower than the reason judge.
 - **Next:** v4 on the 53 labelled names (`benchmark --prompt judge_cluster_name --n 53 --source evals/datasets/cluster_name_labels.csv`, about 20 min); keep it only if agreement is clearly above v1's 0.717.
+
+### F41. Name judge v4 agrees with the labels less than v1 (0.620 against 0.720 on the same 50): too strict, it rejects 16 of 22 good names, mostly over description words; a negative result
+
+- **Status:** measured, 2026-12-26. Benchmark of v4 on the 53 labelled v6 names (benchmarks.md, "judge_cluster_name v4 on the 53 labelled names"); scored by Claude against `evals/datasets/cluster_name_labels.csv` (53 AI-drafted labels the user accepted) and v1's production verdicts in `name_fit.parquet`. Supersedes F40's provisional reading.
+- **Evidence** (`judge_cluster_name-qwen3_8b-20261226-080411.jsonl`; 4 workers, 17 min wall, 67 min of request time):
+  - Valid 50 of 53; 3 used all 7,000 tokens (Prisoners' Plight Dramas, Japanese Anime Classics, Japanese Emotional Dramas). Mean output 3,580 tokens.
+  - Agreement with the labels: v4 31/50 = **0.620**; v1 on the same 50: 36/50 = 0.720 (on all 53: 0.717).
+  - v4: 9 accepted (6 right, precision 0.667); of the 22 `y` names it accepts 6 (0.273); of the 28 `n` names it rejects 25 (0.893). v1 rejects far fewer `n` names but keeps the good ones.
+  - Paired against v1: v4 alone right 10, v1 alone right 15; exact two-sided p 0.42.
+  - Of v4's 41 rejections, 27 have `titles_fitting` below 8; the other 14 are the judge's own no.
+- **Why:** it rejects good names over a word of the description rather than the name ("dark" in Fangtastic Vampire Saga, "campy" in Slasher Horror Franchise Films, "family trauma", "Fables", "Paranoia"), and it counts strictly ("Bollywood is false for 2 films … less than 3" yet no). One rejection invents a missing input ("No descriptions provided for films"). It does catch what v1 misses: the DC/Marvel names, Superhero Origin Stories, Epic Fantasy Sagas of India, Bollywood Revenge Dramas, British Literary Adaptations.
+- **Threats:** one run; 53 AI-drafted labels; the description is part of the label rule too, so "too strict" is relative to these labels' reading of it.
+- **Decision:** v1 restored (prompt and schema from `6bb1be6`, `models.yaml` line removed; fingerprint `9c89c548c299c33f`, queue `7d2173e757dc3eda`, the production verdicts). Kept: the per-prompt `num_ctx`, the 600 s timeout, `benchmark_items --source`, and v4's branch in `postprocess`. Gate unchanged: 0.423, FAIL.
+- **Reading:** v1 and v4 err in opposite directions (v1 lenient, v4 strict), and neither reaches 0.8. An 8B judge is not enough to check names against film knowledge at this bar.
+
+### F42. cluster_name v7's rule primes countries and periods: "American" in 20 of 53 names (v6: 3), era words 11 (v6: 5), several of them false; a negative result
+
+- **Status:** measured, 2026-12-26, without labels. Benchmark of v7 on the 53 labelled clusters (benchmarks.md, "cluster_name v7 on the 53 labelled clusters"), against the labelled v6 names; measures from `cluster_name_measures` (`country_words` added for this), years and countries from the catalog.
+- **Evidence** (`cluster_name-llama3.1_latest-20261226-084004.jsonl`; 53 of 53 valid, 20 s):
+  - v6 → v7 on the same 53 clusters: `country_words` 12 → 32 ("American" 3 → 20), `era_words` 5 → 11, `brand_words` 7 → 9, sibling repeats 2 → 0. "American Horror Cinema" names two clusters.
+  - The country words are mostly true (the US holds 8+ of the 10 titles in 17 of the 20 "American" names; "American Sci-Fi Comedies" has 7). But they replace the subject: "Faithful Animal Companions" → "Classic Family Comedies", "Love in the City" → "American Contemporary Rom-Coms", "Crime Thrillers of Obsession" → "American Crime Thrillers".
+  - Era words, against the titles' years: "Classic Family Comedies" (1992–2025), "Recent American Music Dramas" (1965–2026), "Contemporary Folk Horror" (1973–2026), "Classic Fantasy Adventures" (1984–2025), "Modern Vampire Cinema" (1998–2014): false or meaningless for at least 2 of the 10.
+  - The movement and industry names labelled `n` mostly stay: French New Wave Cinema (unchanged), Italian Neo-Realist Cinema, British Literary Adaptations (unchanged), Bollywood Action Films, Bollywood Blockbusters; "Recent Marvel Superhero Blockbusters" for the cluster v6 called "Superhero Origin Stories".
+  - Some subjects did broaden as intended: Time Travel → still "Time Travel Sci-Fi Adventures"; Toxic Relationship Thrillers → American Psychological Thrillers; Natural Disaster Dramas → Disaster Adventure Films; MCU (DC titles) → Modern Superhero Blockbusters.
+- **Reading:** as with v3 (F19), a sentence listing categories ("a franchise, film industry, film movement or period") primes them, and "a … country held by less than 80% is not shared" reads as "a country above 80% is safe to name". The model takes the cheapest true fact, the country, instead of the subject. The rule does not stop the movement names it targets.
+- **Threats:** one run; no labels on v7's names (the claim that they are worse rests on the measures and on Claude's reading, not the user's); the benchmark gives no `taken` line, so repeats are not comparable with production.
+- **Decision:** v7 not run in full. Next candidate (user decision): v8 = v6 + the theme shares only, no category sentence, to isolate that change.
+
+### F43. Showing each theme's member share (cluster_name v8 = v6 + shares) changes little: 11 of 53 names identical, the labelled faults mostly stay, "Classics" appears more; prompt changes to the 8B namer have stopped paying off
+
+- **Status:** measured, 2026-12-26, without labels. Benchmark of v8 on the 53 labelled clusters (benchmarks.md, "cluster_name v8 on the 53 labelled clusters"), against v6's labelled names and v7 (F42); `cluster_name_measures`.
+- **Evidence** (`cluster_name-llama3.1_latest-20261226-084914.jsonl`; 53 of 53 valid):
+  - v6 → v8 (v7): country words 12 → 15 (32), era words 5 → 9 (11), brand words 7 → 7 (9), sibling repeats 2 → 2 (0). 11 of the 53 names are identical to v6's.
+  - Of the 30 clusters labelled `n`, these keep the labelled fault: Marvel Cinematic Universe Films (unchanged, DC titles), French New Wave Classics, Italian Neo-Realist Revival, Time Travel Sci-Fi Adventures, Bollywood Revenge Dramas, Natural Disaster Dramas, Vampire Horror Comedies, Japanese Anime Classics, Bollywood Action Blockbusters, American Family Dramas. New narrow subjects: "Holocaust Dramas" (was Historical War Dramas), "Toxic Teen Thrillers".
+  - Some faults are gone: Superhero Origin Stories → Superhero Cinematic Universe Films (still a franchise-like claim), Dystopian → Science Fiction Blockbusters, Corporate Scandals Exposed → Corporate Satire Dramas.
+  - "Classics" is added four times (French New Wave, British Literary Adaptations, Slasher Horror, Cyberpunk Anime), which the labels count against "classics" or era (eval-runs E34).
+- **Reading:** across v5–v8 the namer keeps the same names on the hardest clusters, even when the facts it is shown contradict them (the series line for the DC titles, the countries for French New Wave). One reading is that some clusters have no 2–5-word name that fits 8 of 10 titles: their 10 most popular titles are mixed (the "Cyberpunk" cluster holds Independence Day and Edge of Tomorrow). If so, the name-fit bar measures cluster coherence as much as naming.
+- **Threats:** one run at temperature 0.3, with no v6 rerun to show run-to-run noise; no labels on v8's names; Claude's reading of which faults remain.
+- **Decision:** v8 not run in full; the prompt file is back to v6 (production). `cluster_names.SHARE_VERSIONS` shows shares only for v7 and v8, so both benchmarks can be rerun from their Appendix A text.
+
+### F44. Loose clusters get bad names: the coherence of a cluster's 10 shown titles separates the name labels (AUC 0.79, 95% CI 0.66–0.90), and only 47 of 217 clusters are as tight as the ones whose names all fit
+
+- **Status:** measured, 2026-12-26. Repo code `pipeline/evals/metrics/cluster_coherence.py`, on the 53 AI-drafted labels the user accepted (eval-runs E34); no LLM. The primary measure was fixed before looking at the labels; the others are secondary.
+- **Question:** F43 read the namer's failures as mixed clusters. Do `n` labels go with clusters whose 10 representative titles are less coherent?
+- **Measure:** in the active variant's combined vectors (the ones the clusters come from), normalized: `rep_centroid` = mean cosine of the 10 representatives to the centroid of all members (primary); `rep_pairwise`, `member_centroid`, `rep_centroid − member_centroid`, the representatives' soft share and HDBSCAN probability, and cluster size (secondary).
+- **Evidence:**
+  - Primary: AUC 0.791 (bootstrap 95% CI 0.658–0.903, 2,000 resamples, seed 0); mean 0.885 for `y`, 0.870 for `n`. Best agreement as a classifier 0.698 (threshold 0.875), against judge v1's 0.717.
+  - Secondary: `member_centroid` 0.794, `rep_pairwise` 0.771, size 0.386 (larger clusters fare worse); `rep_centroid − member_centroid` 0.558, probability 0.539, soft share 0.500 (no representative is soft).
+  - By band of `rep_centroid`: below 0.87, 2 of 15 labelled names fit (0.13); 0.87–0.88, 0.38 of 13; 0.88–0.89, 0.50 of 18; 0.89 and above, 7 of 7. Judge v1 accepts 0.89, 0.84, 0.91, 0.98 of all clusters in the same bands: it barely sees the difference.
+  - Over all 217 named clusters: quartiles 0.871, 0.881, 0.889; 47 (22%) are at 0.89 or above, 54 below 0.87.
+- **Reading:** the representatives are no worse than their clusters (the difference is near chance), so choosing other titles would not help. Whole clusters are loose. A name that fits 8 of 10 titles exists mostly for tight clusters, so at the current clustering the 0.90 name-fit bar is close to unreachable by prompt work, which matches F36–F43. The lever is cluster tightness (step 4's sub-level settings), or a name rule for loose clusters.
+- **Threats:**
+  - 53 labels, AI-drafted, sampled with all judge-rejected names in, so the bands are not shares of all clusters.
+  - Six secondary measures (one primary).
+  - The vectors include LLM blocks (themes, premise, style), so coherence partly restates the metadata the labels check.
+  - Tightness has a cost: smaller clusters can lower DBCV and coverage, which the gate also checks.
+- **Next (user decision):** an offline sweep of sub-level HDBSCAN settings that reports the coherence distribution beside DBCV and the largest-cluster share, with no LLM; then name a candidate clustering.
+
+### F45. Smaller sub-clusters are not tighter, and the clusters are already near the ceiling: a film and its 9 nearest neighbours are as coherent as the shown titles of a typical cluster; a negative result for the clustering lever
+
+- **Status:** measured, 2026-12-26. Repo code `cluster_coherence.sweep_sub` (sub level reclustered on the cached UMAP, broad level unchanged); no LLM; nothing written to `data/clusters/`.
+- **Question:** F44 found loose clusters get bad names. Do tighter sub-level settings give more clusters whose 10 shown titles are coherent?
+- **Measure:** `rep_pairwise` (mean cosine among the 10 representatives; size-independent, unlike `rep_centroid`; AUC 0.771 on the labels, F44). "Tight" = at or above the current clustering's 78th percentile, 0.795: the share F44 found as tight as the clusters whose names all fit.
+- **Evidence** (named clusters = broad + sub-clusters of split broad ones; tight share all / sub only; median pairwise):
+
+| Sub setting (leaf) | Named | Split broad | Sub size median (min) | Soft at sub level | Tight share | Median |
+| --- | --- | --- | --- | --- | --- | --- |
+| min size 15, min_samples 1 (production) | 217 | 40 | 45 (17) | 0.377 | 0.221 / 0.272 | 0.780 |
+| 10, 1 | 322 | 54 | 29 (10) | 0.402 | 0.248 / 0.285 | 0.782 |
+| 8, 1 | 398 | 57 | 23 (9) | 0.419 | 0.259 / 0.289 | 0.782 |
+| 10, 3 | 257 | 47 | 34 (11) | 0.447 | 0.261 / 0.314 | 0.782 |
+| 5, 1 | 697 | 64 | 12 (5) | 0.404 | 0.277 / 0.295 | 0.782 |
+
+  - The production run reproduces production's 217 named clusters.
+  - Ceiling, on 300 random films among the 3,000 most popular (seed 0): pairwise cosine of 10 random films, median 0.659; of a film and its 9 nearest neighbours (any film), 0.797 (quartiles 0.782–0.814); among the 3,000 most popular, 0.785.
+- **Reading:**
+  - Tripling the clusters moves the tight share from 0.22 to 0.28. The shown titles of a typical cluster (0.780) are about as coherent as a film's own nearest neighbours among popular films (0.785).
+  - The clustering is not the bottleneck: in these vectors, even the 10 most similar popular films are no more alike than an average cluster's titles. Most such sets do not share one 2–5-word property on 8 of 10 titles, the label rule.
+  - With F36–F44: at the current rule and bar, name fit is limited by how alike similar films are in this vector space, not by the namer, the judge or the cluster settings.
+- **Threats:**
+  - Cosine coherence is a proxy, validated only on 53 AI-drafted labels.
+  - The 78th-percentile cut is borrowed from F44's bands.
+  - The ceiling uses the same vectors that define the clusters.
+  - Sub settings were swept on one UMAP seed.
+- **Decision (user):** step 4's name fit needs a spec-level decision: the rule for `y` (8 of 10), the 0.90 bar, or what a name must promise (a tendency of the group rather than a property of 8 titles).
+
+### F46. A code check of membership claims in names flags none of the 23 good names and 6 of the 30 bad ones, each for the fault in its label note; it finds 12 of 217 production names with a false claim
+
+- **Status:** measured, 2026-12-26. Repo code `pipeline/evals/metrics/name_claims.py`, gated since spec Decisions 2026-12-26 (`cluster_name_false_claims_max` = 0); on the 53 labels (AI drafts the user accepts, eval-runs E36) and all production names (v6).
+- **Measure:** each lexicon word in a name (a country or region, a language or film industry, a franchise, studio or series, a film movement; the longest match wins, so "Latin American" is not also "American") is tested on each of the 10 representative titles, against Wikidata production countries and series labels and the Wikipedia lead ("a 2013 Indian Hindi-language heist film", "Based on the DC Comics character"). A claim is false if it holds for fewer than 8.
+- **Evidence:**
+  - 53 labels: flagged 0 of 23 `y`; 6 of 30 `n`: Latin American Social Realism (5/10), Italian Neo-Realist Masterpieces (neo-realist 0, Italian 7), Bollywood Blockbuster Action (1), Marvel Cinematic Universe Films (7), Japanese Anime Classics (anime 6), French New Wave Cinema (new wave 1, French 7). Each matches the label note. The other 24 `n` fail on subjects, which the check does not cover.
+  - Production: 60 of 217 names make a claim and 12 make a false one. Besides the six above: Tamil Romantic Comedies (2/10; the rest are Hindi, Telugu and Malayalam), Korean Melancholic Dramas (5), Pixar's Whimsical Animated Classics (5: Zootopia is Disney, Fantastic Mr. Fox is Wes Anderson), Bollywood Heist Thrillers (6: 4 are Tamil or Malayalam), Bollywood Melancholic Romances (7), Hong Kong Action Thrillers (7). Claude checked four of these against the titles; all four are real errors.
+- **Fixes while building:** overlapping matches first kept the longer pattern, not the longer match ("Latin American" read as "American"); the anime test missed "Japanese animated film"; Wikidata labels China "People's Republic of China" and Hong Kong before 1997 "British Hong Kong".
+- **Threats:**
+  - The lexicon is hand-written: a claim word it lacks goes unchecked, such as a studio not listed.
+  - The lead can name a franchise or studio without membership ("distributed by Walt Disney").
+  - 8 of 10 is a bar set by the rule, not validated.
+  - The lexicon was tuned on these labels and names; there is no held-out set.
+
+### F47. Told which claim is false, the namer drops it in 12 of 14 renames (cluster_name v9); the 2 that keep it are caught by a check and retried
+
+- **Status:** measured, 2026-12-26. Benchmark of v9 on the 14 clusters whose cached name (first output) has a false membership claim (benchmarks.md, "cluster_name v9 on the 14 false-claim clusters"); checked with `evals/metrics/name_claims.py`.
+- **Evidence** (`cluster_name-llama3.1_latest-20261226-110717.jsonl`; 14 of 14 valid):
+  - Fixed, 12: Marvel Cinematic Universe Films → Superhero Blockbusters; Bollywood Blockbuster Action → South Indian Action Dramas (Indian 10/10); Tamil Romantic Comedies → Indian Romantic Comedies (10/10); Korean Melancholic Dramas → East Asian Melancholic Dramas (Asian 9/10); Japanese Anime Classics → Japanese Sci-Fi Animation (Japanese 8/10); Pixar's Whimsical Animated Classics → Whimsical Animated Comedies; French New Wave Cinema → Transgressive Romance Dramas; Latin American Social Realism → Poignant Family Dramas; Hong Kong Action Thrillers → Gritty Crime Action Films; Bollywood Melancholic Romances → Emotional Indian Romances; and two first names replaced by the duplicate round already.
+  - Kept the claim, 2: Bollywood Heist Thrillers → "Bollywood Style Heist Thrillers" (6/10); Italian Neo-Realist Masterpieces → "Italian Art House Cinema" (Italian 7/10, though told so).
+  - The renames move to a broader true fact, the country or region, or drop the claim. Some are bland ("Poignant Family Dramas").
+  - Descriptions still carry claims ("Bollywood-style romantic comedies" for Indian Romantic Comedies); the check reads names only.
+- **Fix:** `cluster_names.check` rejects a renamed name that keeps a word it was told is false. The queue retries it once; if that fails too, the base name stays and the gate counts it.
+- **Threats:** one run; 14 items; the benchmark has no retry, so the retry's effect is untested until the full run; the claim check reads only names.
+
+### F48. In the full v9 run the rename round leaves 2 false claims of 217 names: one rename keeps the claim twice, one swaps it for a new one; a full-claim retry check and a code repair close both, so the claim gate passes
+
+- **Status:** measured, 2026-12-26. Full cluster_name v9 run (`make names`, queue fingerprint `aef2994730c11401`), then `llm-job cluster_name --recheck` and `cluster-table`, all run by the user; eval-runs E38, E39.
+- **Evidence:**
+  - First pass: 26 renames (duplicates and false claims), 25 done, 1 failed. After it, 2 names have a false claim (E38):
+    - "Italian Neo-Realist Revival": both tries kept "Italian" (7 of 10), e.g. "Italian Drama Masterpieces". The retry check rejected both, so the first name stayed.
+    - "Tamil Romantic Comedies", renamed from "Bollywood Romance Comedies" ("bollywood" 4 of 10). The new claim (Tamil, 2 of 10) passed the check, which then looked only for the rejected words.
+  - Fixes: `cluster_names.check` runs the gate's full claim check on the shown titles (titles mapped back to films). When a rename fails twice, `export` repairs the first name: the false words are dropped, or, if fewer than 2 words are left, it becomes "<Top genre> Films" (`repaired_name`).
+  - After `--recheck` (1 item re-queued): "Tamil Romantic Comedies" failed its retry and was repaired to "Romance Comedies"; "Italian Neo-Realist Revival" was repaired to "Drama Films". Claim gate: 0 of 217, PASS (E39). 53 names make a claim.
+  - Production v9 names (`cluster_name_measures`): 23 differ from their first output; sibling repeats 4; distinct share 0.991 (4 names repeat: two of them broad and sub, two between siblings); brand words 8, era words 24, country words 40.
+- **Reading:** feeding the false claim back fixes most cases. A code repair is the last resort and gives bland names ("Drama Films", "Romance Comedies"), which are true but say little. Descriptions are not checked and still say "in Italy and beyond" or "in Indian cinema".
+- **Threats:** the claim check's lexicon (F46); no labels on v9's names, so the reported fit (raw judge 0.912) is uncalibrated; one run.
 
 ## Threats to validity
 
@@ -769,6 +892,9 @@ The examples in v1 name Groundhog Day's premise and Arrival's kind, two of the s
 | v4 | `f34ed8ce99dafd23` | Inputs as v3. v1's text unchanged (a broad cluster's prompt is identical to v1's), plus, only when `parent_name` is set: after the titles, This group is part of a larger group named "{{ parent_name }}". and after the name line, Do not repeat the name "{{ parent_name }}". No rule lines. Written 2026-12-24 to isolate the one change that helped in v2 and v3 (same-as-parent 4 → 0, F19). |
 | v5 | `1473c92196181dab` | Written 2026-12-25 after the challenge to the v4 name labels (eval-runs E27, "Challenged"): names too specific (franchise, studio, country, movement on part of the cluster). Inputs add `top_countries` (the 3 most common production countries, P495, with their share of members) and `series` (each series, P179, held by 2+ of the 10 titles, as "<series> (k of 10)", or "none"). Text: These films were grouped together by similarity. / Most common themes: {{ top_themes }} / Most common genres: {{ top_genres }} / Most common countries: {{ top_countries }} / Series among the titles: {{ series }} / Most popular titles: {{ titles }} / [parent lines as v4] / Give the group a name of 2 to 5 words that fits at least 8 of the 10 titles, like "Gritty crime thrillers", and a one-line description of at most 20 words that is true of most of them. / [Do not repeat … as v4] / Answer with JSON only: {"name": "...", "description": "..."}. The decade example ("90s neo-noir crime", a possible prime, F19) is replaced, and no category list is added (F19). Known gap: no language field, so the Bollywood/Tamil/Telugu/Malayalam case (all India) is not visible |
 | v6 | `d61470097baa9ac3` | Written 2026-12-25 for the repeats v5 doubled (F36). v5's text plus one line after the parent line, only when `taken` is set: These names are already used by other groups, so choose a different one: {{ taken }}. Inputs add `taken` (empty on first naming, so a first prompt renders as v5's). `llm/jobs/cluster_names.py` sets it after every cluster has a name: clusters with equal names (case and punctuation ignored) keep one (a broad cluster first, then the most popular), and each other one gets a second item "<item id>:dedupe:<hash>" with `taken` = the duplicated name, its siblings' names and its parent's name. Its output is the published name; the first output stays as `base_name`. One regeneration only. Dry run on v5's names: 10 items |
+| v7 | `d84d2a526bc38923` | Written 2026-12-26 for the causes of the 30 `n` labels on v6 (story subjects too narrow, movements, "Classics", industry and franchise claims; eval-runs E34), after three stricter judges failed (F38, F41). Inputs as v6, but each theme carries its share of members, "survival (30%)" (`cluster_names.theme_shares`). Text: These films were grouped together by similarity. / Most common themes, with the share of the group's films that have each: {{ top_themes }} / [genres, countries, series, titles, parent lines as v6] / Give the group a name of 2 to 5 words, like "Gritty crime thrillers", and a one-line description of at most 20 words. / Every word of the name and the description must be true of at least 8 of the 10 titles. A theme, genre or country held by less than 80% of the films is not shared by the group, so name a broader kind that the titles do share. Name a franchise, film industry, film movement or period only if at least 8 of the 10 titles belong to it. / [Do not repeat …, taken line as v6] / Answer with JSON only: {"name": "...", "description": "..."}. Risk: the last sentence lists categories, as v2 and v3 did, and v3's list primed decades and countries (F19); the benchmark checks era and brand words. Benchmarked on the 53 labelled clusters: "American" 3 → 20, era words 5 → 11; not run in full (F42) |
+| v8 | `1fd9b72971bcf5c2` | Written 2026-12-26 to isolate v7's one input change. v6's text with one line changed: "Most common themes, with the share of the group's films that have each: {{ top_themes }}", and the themes rendered as "theme (NN%)" (`cluster_names.theme_shares`, used for versions in `SHARE_VERSIONS`). No rule sentence. Benchmarked on the 53 labelled clusters: little change from v6 (F43); not run in full; prompt file restored to v6 the same day |
+| v9 | `181b027a5cbfa466` | Written 2026-12-26 for the gate's membership-claim check (spec Decisions 2026-12-26, F46). v6's text, with inputs `rejected` and `rejected_name` and one line after the `taken` line, only when `rejected` is set: An earlier name for this group was "{{ rejected_name }}", but it says something untrue of the titles: {{ rejected }}. Choose a name without it. `rejected` lists each false claim of the base name as '"bollywood" fits 1 of the 10 titles'. It is set in the same regeneration round as `taken` (one item "<id>:dedupe:<hash>" per cluster; ids unchanged for duplicates without a false claim). With `cluster_names.check` (retry once if the new name keeps a rejected word). Themes shown bare, as v6 |
 
  v1 is the scaffold prompt, unchanged). Header: `model: judge_model` (`qwen3:8b`, `think: false`), temperature 0.0, `max_tokens` 100, inputs `name`, `description`, `titles`; JSON output (`fits` boolean, `reason` up to 200 characters).
 
@@ -777,7 +903,7 @@ The examples in v1 name Groundhog Day's premise and Arrival's kind, two of the s
 | v1 | `9c89c548c299c33f` | A group of films was named "{{ name }}" ({{ description }}). / The group's most popular films: {{ titles }} / Does the name fit most of these films? Answer with JSON only: / {"fits": true or false, "reason": "one short sentence"} |
 | v2 | `74ad34d664e17780` | Benchmark only, not used (F38). Written 2026-12-25 for the written label rule (eval-runs E34). `max_tokens` 4096, reasoning on (`think: true` via `prompt_options`, removed again). A group of films was named "{{ name }}" ({{ description }}). / The group's 10 most popular films: {{ titles }} / Check the name and the description against each film in turn. A film fits only if they are true of it: a franchise, studio, country, language, film industry, era, movement or kind of story they name must hold for that film. / Count the films that fit, and give the word or phrase in the name or description that is false for 3 or more of the films, or "" if there is none. The name fits the group only if at least 8 of the 10 films fit and nothing in it is false. / Answer with JSON only: {"titles_fitting": 0 to 10, "false_part": "...", "fits": true or false, "reason": "one short sentence"} |
 | v3 | `09118ed529cf0406` | 2026-12-25. Reasoning off, `max_tokens` 600. v2's first three lines, then: Answer with JSON only, one entry per film in the order given: {"films": [{"title": "...", "fits": true or false}], "false_part": "the word or phrase in the name or description that is false for 3 or more of the films, or \"\"", "reason": "one short sentence"}. `postprocess` counts the films: fits only if at least 8 of 10 do; a list that is not 10 long is rejected and retried |
-| v4 | `bea20dd548b08a5e` | 2026-12-25. v2's text unchanged, `max_tokens` 7000, run with `think: true` and `num_ctx` 8192 for this prompt only (`models.yaml` `llm.prompt_options`; the client puts `num_ctx` into the model options). `postprocess` also requires `titles_fitting` >= 8. Benchmark on 8 names: 7 valid (F40) |
+| v4 | `bea20dd548b08a5e` | 2026-12-25. v2's text unchanged, `max_tokens` 7000, run with `think: true` and `num_ctx` 8192 for this prompt only (`models.yaml` `llm.prompt_options`; the client puts `num_ctx` into the model options). `postprocess` also requires `titles_fitting` >= 8. Benchmark on 8 names: 7 valid (F40); on the 53 labels agreement 0.620 against v1's 0.720, not kept; v1 restored 2026-12-26 (F41) |
 
 **reason** (added 2026-12-24, step 5). Header: `model: reasons_model` (not chosen yet), temperature 0.2, `max_tokens` 60; text output. The evidence is built by `similarity/evidence.py` and rendered as plain lines: both titles and years, "Strongest signals" (the two strongest block kinds, as labels), the two premise lines or styles behind a premise or style block, then shared genres, shared themes and shared people with their role ("none" when empty).
 
@@ -836,6 +962,11 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `judge_cluster_name-qwen3_8b-20261225-210057.jsonl` | judge_cluster_name v2 (reasoning on), 8 random v6 names | qwen3 (`think: true`) | F38 |
 | `judge_cluster_name-qwen3_8b-20261225-210151.jsonl` | judge_cluster_name v3, the same 8 names | qwen3 | F38 |
 | `judge_cluster_name-qwen3_8b-20261225-212117.jsonl` | judge_cluster_name v4 (reasoning on, `num_ctx` 8192), the same 8 names | qwen3 (`think: true`) | F40 |
+| `judge_cluster_name-qwen3_8b-20261226-080411.jsonl` | judge_cluster_name v4, the 53 labelled v6 names (`--source evals/datasets/cluster_name_labels.csv`) | qwen3 (`think: true`, `num_ctx` 8192) | F41 |
+| `cluster_name-llama3.1_latest-20261226-084004.jsonl` | cluster_name v7, the 53 labelled clusters (`--source evals/datasets/cluster_name_labels.csv`) | llama3.1 | F42 |
+| `cluster_name-llama3.1_latest-20261226-084914.jsonl` | cluster_name v8, the 53 labelled clusters | llama3.1 | F43 |
+| `cluster_name-llama3.1_latest-20261226-110717.jsonl` | cluster_name v9, the 14 clusters whose cached first name has a false claim (`--source claims`) | llama3.1 | F47 |
+| `data/clusters/llm_embedding_style_blend/names.parquet` (production, queue fingerprint `aef2994730c11401`), `name_fit.parquet` | cluster_name v9, 217 items + 26 renames + 1 recheck; 2 repaired by code; judge v1 | llama3.1; qwen3 | F48 |
 | `data/clusters/llm_embedding_style_blend/name_fit.parquet` (queue fingerprint `6bab78571b57d260`; log `data/logs/llm-judge_cluster_name-20261225-210159.log`) | judge_cluster_name v3 on all 217 v6 names | qwen3 | F38, E35 |
 | `reason-llama3.1_latest-20261224-111953.jsonl` | reason v2 | llama3.1 | F21 |
 | `reason-llama3.1_latest-20261224-112302.jsonl` | reason v3 | llama3.1 | F22 |

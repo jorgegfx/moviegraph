@@ -433,3 +433,57 @@ def test_cluster_name_v6_dedupe_keeps_broad_then_popular():
     out = dedupe(recs, base | {"s3": "Westerns"})
     assert set(out) == {"s2", "s3"}  # the broad cluster keeps "Westerns" over its more popular sub-clusters
 
+
+
+def test_theme_shares_show_member_share():
+    from moviegraph.llm.jobs.cluster_names import theme_shares
+
+    themes = {"a": ["revenge", "family"], "b": ["revenge"], "c": [], "d": ["family", "family"]}
+    assert theme_shares(["revenge", "family"], ["a", "b", "c", "d"], themes) == ["revenge (50%)", "family (50%)"]
+
+
+def test_false_claims_feed_the_rename_round():
+    import polars as pl
+
+    from moviegraph.llm.jobs.cluster_names import false_claims
+
+    films = pl.DataFrame({"qid": [f"q{i}" for i in range(10)],
+                          "overview": ["X is a 2015 Indian Telugu-language action film."] * 9
+                          + ["X is a 2013 Indian Hindi-language action film."],
+                          "country_qids": [["Q668"]] * 10, "series_qids": [[]] * 10, "genre_qids": [[]] * 10})
+    recs = [{"item_id": "a", "representative_qids": [f"q{i}" for i in range(10)]}]
+    labels = {"Q668": "India"}
+    assert false_claims(recs, {"a": "Bollywood Action"}, films, labels) == {"a": ['"bollywood" fits 1 of the 10 titles']}
+    assert false_claims(recs, {"a": "Indian Action Films"}, films, labels) == {}
+
+
+def test_rename_check_rejects_a_kept_false_claim(monkeypatch):
+    import pytest
+
+    from moviegraph.llm.jobs import cluster_names
+    from moviegraph.llm.jobs.cluster_names import check
+
+    base = {"countries": set(), "series": "", "has_series": False, "genres": "", "lead": "", "first": ""}
+    facts = {f"q{i}": base | {"countries": {"Italy"} if i < 7 else {"France"}} for i in range(10)}
+    by_label = {f"T{i} (1950)": f"q{i}" for i in range(10)}
+    monkeypatch.setattr(cluster_names, "_claim_context", lambda: (by_label, facts))
+    titles = "; ".join(by_label)
+    inputs = {"rejected": '"italian" fits 7 of the 10 titles; "neo realist" fits 0 of the 10 titles', "titles": titles}
+    with pytest.raises(ValueError):
+        check({"name": "Italian Art House Cinema"}, inputs)
+    with pytest.raises(ValueError):
+        check({"name": "Neo-Realist Dramas"}, inputs)
+    check({"name": "Art House Dramas"}, inputs)
+    with pytest.raises(ValueError):
+        check({"name": "French Art House Dramas"}, inputs)  # a new false claim (3 of 10) is caught too
+    check({"name": "Italian Dramas"}, {"rejected": "", "titles": titles})  # first naming: nothing to check
+
+
+def test_repaired_name_drops_false_words_or_falls_back_to_genre():
+    from moviegraph.llm.jobs.cluster_names import repaired_name
+
+    assert repaired_name("Bollywood Heist Thrillers", ["bollywood"], "action (90%)") == "Heist Thrillers"
+    assert repaired_name("Italian Neo-Realist Revival", ["italian", "neo realist"], "drama (95%), romance (20%)") \
+        == "Drama Films"
+    assert repaired_name("Pixar's Whimsical Animated Classics", ["pixar"], "animation (99%)") \
+        == "Whimsical Animated Classics"

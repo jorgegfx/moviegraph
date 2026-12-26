@@ -83,7 +83,9 @@ def gate_value(fit: pl.DataFrame, path: Path = LABELS) -> dict[str, Any]:
     every labelled row matches a currently judged name and both strata are labelled; otherwise the raw judge share.
     Returns cluster_name_fit, cluster_name_fit_judge, cluster_name_fit_source and the calibration fields."""
     raw = round(float(fit["fits"].mean()), 4)
-    out: dict[str, Any] = {"cluster_name_fit": raw, "cluster_name_fit_judge": raw, "cluster_name_fit_source": "judge"}
+    # no calibrated value, no `cluster_name_fit`: the gate reports it missing and fails (spec Decisions 2026-12-24
+    # gates on the calibrated value; the raw judge share passed with a blank label sheet, 2026-12-26)
+    out: dict[str, Any] = {"cluster_name_fit_judge": raw, "cluster_name_fit_source": "uncalibrated"}
     if not path.exists():
         return out
     labels = pl.read_csv(path, infer_schema=False)

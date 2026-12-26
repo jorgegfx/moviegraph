@@ -257,6 +257,34 @@ REASON_LABEL_RUNS = ["reason-llama3.1_latest-20261224-115604.jsonl", "reason-lla
 REASON_JUDGE_RUNS = ["judge_reason-qwen3_8b-20261224-115627.jsonl", "judge_reason-qwen3_8b-20261224-115912.jsonl"]
 
 
+@app.command("label-page")
+def label_page(merge: Annotated[Path | None, typer.Option(
+                   help="An export from the page: write its labels into evals/datasets/reason_labels.csv.")] = None,
+               recheck: Annotated[int | None, typer.Option(
+                   help="A blind recheck page of this many random rows (data/labels/reason_labels_recheck.html).")] = None,
+               judged: Annotated[bool, typer.Option(
+                   help="A page of the judge's rejections, with its reasons (data/labels/reason_labels_judged.html).")] = False,
+               ) -> None:
+    """A local page for labelling the 200 reasons by hand (data/labels/reason_labels.html; open it in a browser).
+    No judge verdict or AI label is shown; progress stays in the browser. --merge writes the exported labels."""
+    from evals.metrics import label_page as lp
+
+    from .settings import DATA
+
+    if merge:
+        typer.echo(lp.merge(merge))
+        return
+    if judged:
+        from .llm.runner import BENCHMARKS
+
+        out = DATA / "labels" / "reason_labels_judged.html"
+        rej = lp.judge_rejections([BENCHMARKS / f for f in REASON_JUDGE_RUNS])
+        typer.echo(f"{lp.write_page(out, judged=rej)} rows: {out}")
+        return
+    out = DATA / "labels" / ("reason_labels_recheck.html" if recheck else "reason_labels.html")
+    typer.echo(f"{lp.write_page(out, recheck=recheck)} rows: {out}")
+
+
 @app.command("reason-labels")
 def reason_labels(write: Annotated[bool, typer.Option(help="Write the label CSV (refuses if it has labels).")] = False,
                   judge: Annotated[list[Path] | None, typer.Option(

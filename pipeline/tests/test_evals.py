@@ -340,14 +340,14 @@ def test_name_fit_gate_value_uses_labels_only_when_current(tmp_path):
 
     fit = pl.DataFrame({"item_id": [f"i{k}" for k in range(10)], "fits": [True] * 8 + [False] * 2})
     path = tmp_path / "labels.csv"
-    assert gate_value(fit, path)["cluster_name_fit_source"] == "judge"  # no labels file
+    assert gate_value(fit, path)["cluster_name_fit_source"] == "uncalibrated" and "cluster_name_fit" not in gate_value(fit, path)  # no labels file: missing, the gate fails
     pl.DataFrame({"item_id": ["i0", "i1", "i8", "i9"], "fits": ["y", "y", "y", "y"]}).write_csv(path)
     g = gate_value(fit, path)
     assert g["cluster_name_fit_source"] == "calibrated_low95" and g["cluster_name_fit_judge"] == 0.8
     assert g["cluster_name_fit"] == g["cluster_name_labels"]["est_fit_low"]
     pl.DataFrame({"item_id": ["i0", "gone"], "fits": ["y", "y"]}).write_csv(path)  # names changed since labelling
     g = gate_value(fit, path)
-    assert g["cluster_name_fit_source"] == "judge" and g["cluster_name_labels"]["stale"]
+    assert g["cluster_name_fit_source"] == "uncalibrated" and g["cluster_name_labels"]["stale"]
     # a sample drawn on another judge's verdicts is stale too (eval-runs E35); unknown either side: not checked
     judged = fit.with_columns(pl.lit("fpA").alias("judge"))
     labels = pl.DataFrame({"item_id": ["i0", "i1", "i8", "i9"], "fits": ["y", "y", "y", "y"]})
@@ -355,7 +355,7 @@ def test_name_fit_gate_value_uses_labels_only_when_current(tmp_path):
     assert gate_value(judged, path)["cluster_name_fit_source"] == "calibrated_low95"
     labels.with_columns(pl.lit("fpB").alias("sampled_by")).write_csv(path)
     g = gate_value(judged, path)
-    assert g["cluster_name_fit_source"] == "judge" and g["cluster_name_labels"]["sampled_by"] == ["fpB"]
+    assert g["cluster_name_fit_source"] == "uncalibrated" and g["cluster_name_labels"]["sampled_by"] == ["fpB"]
     assert gate_value(fit, path)["cluster_name_fit_source"] == "calibrated_low95"
 
 
@@ -410,3 +410,112 @@ def test_name_coverage_words_phrases_and_eras():
     assert name_coverage("Bollywood Dramas", ["b", "c"], bag, years, vocab)["words"]["bollywood"] == 0.5  # -> hindi
     assert name_coverage("Fangtastic Sagas", ["a"], bag, years, vocab)["coverage"] is None  # nothing checkable
     assert name_coverage("90s Crime", ["a", "b"], bag, years, vocab)["words"]["90s"] == 0.5
+
+
+def test_cluster_coherence_and_auc():
+    import numpy as np
+
+    from evals.metrics.cluster_coherence import auc, coherence, normalize
+
+    v = normalize(np.array([[1, 0], [1, 0.1], [0, 1], [1, -0.1]], dtype=float))
+    idx = {"a": 0, "b": 1, "c": 2, "d": 3}
+    tight = coherence(v, idx, ["a", "b", "d"], ["a", "b"])
+    loose = coherence(v, idx, ["a", "b", "c"], ["a", "c"])
+    assert tight["rep_centroid"] > loose["rep_centroid"] and tight["rep_pairwise"] > loose["rep_pairwise"]
+    assert auc([2, 3], [1]) == 1.0 and auc([1], [1]) == 0.5
+
+
+def test_coherence_representatives_rule():
+    from evals.metrics.cluster_coherence import representatives
+
+    soft = {"a": False, "b": True, "c": False}
+    assert representatives(["a", "b", "c"], soft, {"a": 1, "b": 9, "c": 5}, n=2) == ["c", "a"]  # core first
+    assert representatives(["a", "b"], soft, {"a": 1, "b": 9}, n=2) == ["a", "b"]  # soft fills in
+
+
+def test_name_fit_blank_label_sheet_is_unreported(tmp_path):
+    import polars as pl
+
+    from evals.gate import passes
+    from evals.metrics.name_labels import gate_value
+
+    fit = pl.DataFrame({"item_id": ["a", "b"], "fits": [True, True]})
+    path = tmp_path / "labels.csv"
+    pl.DataFrame({"item_id": ["a", "b"], "fits": ["", ""]}).write_csv(path)
+    g = gate_value(fit, path)
+    assert "cluster_name_fit" not in g and g["cluster_name_fit_judge"] == 1.0
+    _ok, failures = passes(g)  # reported, not gated, since spec Decisions 2026-12-26: a blank sheet is just unreported
+    assert not any(f.startswith("cluster_name_fit") for f in failures)
+    assert "cluster_name_false_claims_max: missing" in failures
+
+
+def test_name_claims_longest_match_and_threshold():
+    from evals.metrics.name_claims import check, claims
+
+    assert [c[0] for c in claims("Latin American Social Realism")] == ["latin american"]  # not also "american"
+    assert [c[0] for c in claims("Marvel Cinematic Universe Films")] == ["marvel cinematic universe"]
+    assert claims("Gritty Crime Thrillers") == []
+    base = {"countries": set(), "series": "", "has_series": False, "genres": "", "lead": "", "first": ""}
+    hindi = base | {"first": "x is a 2013 indian hindi-language heist film", "countries": {"India"}}
+    telugu = base | {"first": "x is a 2015 indian telugu-language action film", "countries": {"India"}}
+    facts = {f"h{i}": hindi for i in range(8)} | {"t1": telugu, "t2": telugu}
+    reps = list(facts)
+    assert check("Bollywood Heist Thrillers", reps, facts) == [
+        {"claim": "bollywood", "kind": "language", "titles": 8, "of": 10, "holds": True}]
+    facts["h0"] = telugu
+    assert not check("Bollywood Heist Thrillers", reps, facts)[0]["holds"]  # 7 of 10
+    assert check("Indian Heist Thrillers", reps, facts)[0]["holds"]
+
+
+def test_label_page_marks_and_merge(tmp_path):
+    import polars as pl
+
+    from evals.metrics.label_page import marks, merge, write_page
+
+    ev = "Premise of A: Corporate thriller. Tone: tense, wry.\nPremise of B: Crime drama. Tone: tense.\nShared genres: thriller\nShared people: none"
+    m = dict(marks("Both films are wry corporate thrillers, tense crime dramas set in Mumbai.", ev))
+    assert m["thrillers"] == "both" and m["tense"] == "both" and m["wry"] == "a" and m["corporate"] == "a"
+    assert m["crime"] == "b" and m["Mumbai"] == "miss" and m["Both"] == "" and m["none" if "none" in m else "set"] == ""
+    path = tmp_path / "labels.csv"
+    pl.DataFrame({"item_id": ["a", "b"], "film_a": ["X", "Y"], "film_b": ["Z", "W"], "evidence": ["e", "f"],
+                  "sentence": ["s", "t"], "supported": ["", ""], "note": ["", ""]}).write_csv(path)
+    out = tmp_path / "page.html"
+    assert write_page(out, path) == 2 and "localStorage" in out.read_text(encoding="utf-8")
+    export = tmp_path / "export.csv"
+    pl.DataFrame({"item_id": ["b", "a"], "supported": ["N", "y"], "note": ["no Mumbai", ""]}).write_csv(export)
+    assert merge(export, path) == {"rows": 2, "y": 1, "n": 1}
+    filled = pl.read_csv(path, infer_schema=False)
+    assert filled.columns[-2:] == ["supported", "note"] and filled.filter(pl.col("item_id") == "b")["note"][0] == "no Mumbai"
+
+
+def test_label_page_recheck_is_blind_and_compares(tmp_path):
+    import polars as pl
+
+    from evals.metrics.label_page import compare, write_page
+
+    path = tmp_path / "labels.csv"
+    ids = [f"i{k}" for k in range(10)]
+    pl.DataFrame({"item_id": ids, "film_a": ["X"] * 10, "film_b": ["Z"] * 10, "evidence": ["e"] * 10,
+                  "sentence": ["s"] * 10, "supported": [""] * 10, "note": [""] * 10}).write_csv(path)
+    out = tmp_path / "recheck.html"
+    assert write_page(out, path, recheck=4) == 4
+    html = out.read_text(encoding="utf-8")
+    assert "reason-labels-recheck:" in html and "reason_labels_recheck_export.csv" in html and "Recheck, slowly" in html
+    first, second = tmp_path / "a.csv", tmp_path / "b.csv"
+    pl.DataFrame({"item_id": ids, "supported": ["y"] * 10, "note": [""] * 10}).write_csv(first)
+    pl.DataFrame({"item_id": ["i1", "i2"], "supported": ["y", "n"], "note": ["", "no style line"]}).write_csv(second)
+    assert compare(first, second) == {"rechecked": 2, "same": 1, "changed": [("i2", "y", "n", "no style line")]}
+
+
+def test_label_page_judged_shows_only_rejections(tmp_path):
+    import polars as pl
+
+    from evals.metrics.label_page import write_page
+
+    path = tmp_path / "labels.csv"
+    pl.DataFrame({"item_id": ["row_a", "row_b"], "film_a": ["X", "Y"], "film_b": ["Z", "W"], "evidence": ["e", "f"],
+                  "sentence": ["s", "t"], "supported": ["", ""], "note": ["", ""]}).write_csv(path)
+    out = tmp_path / "judged.html"
+    assert write_page(out, path, judged={"row_b": "unsupported: tone"}) == 1
+    html = out.read_text(encoding="utf-8")
+    assert "unsupported: tone" in html and 'row_a' not in html and "reason_labels_judged_export.csv" in html

@@ -25,6 +25,10 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261226-112854-llm_embedding_style_blend` | B9 | ingest v4 | After `llm-job cluster_name --recheck`: the retry check now runs the full claim check, and a rename that fails twice is repaired by code ("Romance Comedies", "Drama Films"). `cluster_name_false_claims_max` **0 (PASS)**. **Every measured check passes**; name fit reported, raw judge 0.912, uncalibrated (E39) | 3.973 | 0.947 | 1.000 | 7,108 | |
+| `20261226-112537-llm_embedding_style_blend` | B9 | ingest v4 | Names: cluster_name v9 run in full, with false claims fed back in the rename round (F47, F48), then judge v1. `cluster_name_false_claims_max` **2 (FAIL)**: Italian Neo-Realist Revival, Tamil Romantic Comedies (E38). Every other measured check passes | 3.973 | 0.947 | 1.000 | 7,108 | |
+| `20261226-110317-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. The name check is now the code check of membership claims (`cluster_name_false_claims_max`, spec Decisions 2026-12-26); the calibrated name fit is reported, 0.423 (E36). **12 names with a false claim (FAIL)**. Every other measured check passes (E37) | 3.973 | 0.947 | 1.000 | 7,108 | |
+| `20261226-104448-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. Name-fit rule changed (spec Decisions 2026-12-26: a fair summary of most titles, at least 6 of 10; membership claims 8 of 10). `cluster_name_labels.csv` relabelled for the new rule: the user kept every label and note of the earlier AI drafts, which makes them AI drafts the user accepted under the new rule (E36). Gate no longer falls back to the raw judge share. `cluster_name_fit` **0.423 (FAIL)**, as E34. Every other measured check passes | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261225-211037-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. Name judge back to v1 (its queued verdicts, no LLM run). The gate now marks labels stale when they were sampled on another judge (`sampled_by`, E35). `cluster_name_fit` **0.423 (FAIL)**, the valid value again, as in E34. Every other measured check passes | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261225-210557-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. Name judge now v3 (a verdict per title; llm-findings F38). `cluster_name_fit` **0.321 (FAIL)**, but not a valid estimate: the 53 labels were sampled on judge v1's verdicts (E35). Every other measured check passes | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261225-204256-llm_embedding_style_blend` | B9 | ingest v4 | No ranking or name change. `cluster_name_labels.csv` filled for the 53 v6 names, but every note reads "AI draft": AI-drafted labels, accepted by the user without a per-row check. Calibrated on them: **0.423 (FAIL)** (E34). Every other measured check passes | 3.973 | 0.947 | 1.000 | 7,108 | |
@@ -709,6 +713,35 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 - **Fix:** the spot-check report now names the director's films that sit in the main list below the top 5, with their rank (`spotcheck_report`, test added; 74 tests pass). B9's regenerated report (`data/runs/20261222-122912-llm_embedding_style_blend/spotcheck.md`) has the line for 14 of the 47 titles.
 - **Reading:** by eye B9 is the best so far (38 against 37 and 36), consistent with co-rating and the pairs, though one list is within by-eye noise, as the user notes.
 - **Open (user's suggestion):** tune the v3/v5 split instead of 50/50. Possible on the dev pairs and co-rating only; the test split has been used for the pick (E20), so a re-tuned blend would have no untouched test.
+
+### E39. Every measured check passes: the claim gate is at 0 after a full-claim retry and a code repair of two names
+
+- **Run:** `20261226-112854-llm_embedding_style_blend`, 2026-12-26.
+- **What changed since E38:** `cluster_names.check` runs the gate's full claim check on renames, and `export` repairs a name whose rename failed twice (llm-findings F48). The user ran `llm-job cluster_name --recheck` (1 item re-queued), `cluster-table` and `llm-job judge_cluster_name`.
+- **Scores:** co-rating 3.973, genre coherence 0.947, coverage 1.000, DBCV 0.444, largest cluster 0.074, `cluster_name_false_claims_max` 0, reason faithfulness 0.954: all PASS. Reported: name fit, raw judge 0.912 (no labels for v9's names, so uncalibrated); 53 of 217 names make a claim. Not measured yet: `judge_human_agreement`, `search_ndcg10`, `search_grounding`.
+- **Reading:** step 4's gate check passes under the spec decision of 2026-12-26. Two names are code repairs ("Drama Films", "Romance Comedies"): true but bland.
+
+### E38. cluster_name v9 in full: 2 of 217 names keep a false claim, FAIL
+
+- **Run:** `20261226-112537-llm_embedding_style_blend`, 2026-12-26, after `make names` (v9) and `llm-job judge_cluster_name`, run by the user.
+- **Scores:** `cluster_name_false_claims_max` 2 (Italian Neo-Realist Revival: italian 7/10, neo realist 0/10; Tamil Romantic Comedies: tamil 2/10). Every other measured check passes. The labels belong to v6's names, so they are stale (2 of 53 still match), and the name fit is reported uncalibrated: raw judge 0.912.
+- **Cause and fix:** F48.
+
+### E37. The gate's name check becomes the membership-claim check: 12 of 217 names claim a country, industry, franchise, studio or movement that fewer than 8 of their 10 titles have, FAIL
+
+- **Run:** `20261226-110317-llm_embedding_style_blend`, 2026-12-26; no ranking, clustering or name change.
+- **What changed:** the gate (spec Decisions 2026-12-26). `cluster_name_fit` (the calibrated 95% lower bound) is reported without a threshold; `cluster_name_false_claims_max` (`evals/metrics/name_claims.py`) is gated at 0. Why: on 53 labels the fit could pass 0.90 only if every labelled name fit (a bound of 0.903 at 32 of 32 accepted names right); see the spec decision.
+- **Scores:** 60 of 217 names make a claim; 12 are false (llm-findings F46): Marvel Cinematic Universe Films, Tamil Romantic Comedies, Korean Melancholic Dramas, Japanese Anime Classics, Pixar's Whimsical Animated Classics, Bollywood Blockbuster Action, Bollywood Heist Thrillers, Bollywood Melancholic Romances, Italian Neo-Realist Masterpieces, French New Wave Cinema, Latin American Social Realism, Hong Kong Action Thrillers. Name fit 0.423 (reported). Every other measured check passes.
+- **Reading:** a check the names can actually pass. These 12 can be renamed by feeding each false claim back to the namer, as the duplicate-name round does (F37).
+
+### E36. Under the new name rule the labels are unchanged (the earlier AI drafts, accepted again by the user), so the check is unchanged: 0.423, FAIL
+
+- **Run:** `20261226-104448-llm_embedding_style_blend`, 2026-12-26; no ranking, clustering, name or judge change.
+- **What changed:** the rule for a fitting name (spec Decisions 2026-12-26), and the label sheet. The new sheet was written blank and reshuffled; the user filled it. Every one of the 53 `fits` values (23 `y`, 30 `n`) and all 30 notes match `cluster_name_labels_8of10.csv`, with the "AI draft:" prefix dropped. Claude flagged this; the user then said they agree with the file as is.
+- **Status of the labels:** AI drafts written for the earlier 8-of-10 rule, which the user accepts as correct under the new rule. They were not relabelled row by row and not written blind. The spec decision's sentence "the labels under the new rule are the user's own, written blind" does not hold for this sheet (journal 2026-12-26).
+- **Scores:** judge v1 agreement 0.717, precision 0.625 (20 of 32 accepted names fit), fit among rejected 0.143 (3 of 21); calibrated fit 0.578 (95% interval 0.423–0.710). `cluster_name_fit` **0.423, FAIL**. Every other measured check passes.
+- **Reading:** the looser rule changed no label, so under these labels it is no easier to pass than the old one. The 30 `n` names fail on claims or subjects that hold for under half of the titles, or on false membership (llm-findings F36–F45), not on the 6-to-7-of-10 margin the rule change relaxed.
+- **Threat:** the labels are AI judgements accepted twice under two rules. If some names that were `n` for 6–7 fitting titles now deserve `y`, this run understates the fit.
 
 ### E35. Name judge v3: agreement with the labels 0.49; the gate's calibrated 0.321 is not valid, because the label sample was drawn on judge v1's verdicts
 

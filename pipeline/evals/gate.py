@@ -6,7 +6,8 @@ THRESHOLDS = {
     "coverage": 0.99,
     "dbcv": 0.30,  # noise share is reported, not gated (spec Decisions 2026-12-23)
     "largest_cluster_share_max": 0.10,
-    "cluster_name_fit": 0.90,  # 95% lower bound of the human-calibrated fit (spec Decisions 2026-12-24)
+    "cluster_name_false_claims_max": 0,  # names with a membership claim on < 8 of 10 titles (spec Decisions 2026-12-26)
+    # cluster_name_fit (the calibrated 95% lower bound) is reported, not gated (spec Decisions 2026-12-26)
     "reason_faithfulness": 0.95,  # 95% lower bound on a judged sample of 1,000 (spec Decisions 2026-12-24)
     "judge_human_agreement": 0.90,
     "search_ndcg10": 0.60,

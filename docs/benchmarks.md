@@ -8,6 +8,10 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-26 11:07 | Sample | cluster_name v9 | llama3.1 | 14 (false-claim clusters) | [cluster_name v9, false claims](#2026-12-26-cluster_name-v9-on-the-14-false-claim-clusters) |
+| 2026-12-26 08:49 | Sample | cluster_name v8 | llama3.1 | 53 (the labelled clusters) | [cluster_name v8, 53 labelled](#2026-12-26-cluster_name-v8-on-the-53-labelled-clusters) |
+| 2026-12-26 08:40 | Sample | cluster_name v7 | llama3.1 | 53 (the labelled clusters) | [cluster_name v7, 53 labelled](#2026-12-26-cluster_name-v7-on-the-53-labelled-clusters) |
+| 2026-12-26 07:47–08:04 | Sample | judge_cluster_name v4 | qwen3 (judge, `think: true`, `num_ctx` 8192) | 53 (the labelled v6 names) | [name judge v4, 53 labels](#2026-12-26-judge_cluster_name-v4-on-the-53-labelled-names) |
 | 2026-12-25 21:16–21:21 | Sample | judge_cluster_name v4 | qwen3 (judge, `think: true`, `num_ctx` 8192) | 8 (the same as v2, v3) | [name judge v4](#2026-12-25-judge_cluster_name-v4-v2s-rule-reasoning-on-8192-context-the-same-8-names) |
 | 2026-12-25 20:46–21:06 | Sample + production | judge_cluster_name v2, v3 | qwen3 (judge; v2 `think: true`) | 8 + 8; v3 on 217 | [name judge v2 and v3](#2026-12-25-judge_cluster_name-v2-rule-reasoning-on-and-v3-a-verdict-per-title-against-the-53-labels) |
 | 2026-12-25 20:25–20:27 | Production | cluster_name v6; judge_cluster_name v1 | llama3.1; qwen3 (judge) | 217 + 8 regenerated; 208 judged | [cluster_name v6 full run](#2026-12-25-cluster_name-v6-full-run-duplicate-names-regenerated-and-name-fit-judge-production-queue) |
@@ -45,6 +49,62 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-26: cluster_name v9 on the 14 false-claim clusters
+
+**Question:** told which membership claim is false, does the namer drop it?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph benchmark --prompt cluster_name --n 20 --source claims`, 2026-12-26 11:07, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | cluster_name v9 `181b027a5cbfa466` (llama3.1, temperature 0.3); items: every cluster whose cached first name has a false claim, with the `rejected` line (14) |
+| Output | `cluster_name-llama3.1_latest-20261226-110717.jsonl` |
+
+**Results:** 14 of 14 valid; 12 renames free of false claims, 2 keep the claim (Bollywood Style Heist Thrillers, Italian Art House Cinema) (F47).
+
+**Decision:** keep v9; add a check that retries a rename keeping a rejected word. Full run in the user's terminal.
+
+## 2026-12-26: cluster_name v8 on the 53 labelled clusters
+
+**Question:** does the theme-share input alone (v7 without its rule sentences) improve v6's names?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph benchmark --prompt cluster_name --n 53 --source evals/datasets/cluster_name_labels.csv`, 2026-12-26 08:49, from `pipeline/`, run by Claude with the user's approval |
+| Prompt | cluster_name v8 `1fd9b72971bcf5c2` (llama3.1, temperature 0.3); cached parent names, no `taken` line |
+| Output | `cluster_name-llama3.1_latest-20261226-084914.jsonl` |
+
+**Results** (v6 → v8, v7 in brackets): country words 12 → 15 [32], era words 5 → 9 [11], brand words 7 → 7 [9], sibling repeats 2 → 2 [0]; 11 names identical to v6; most labelled faults remain (F43).
+
+**Decision:** not run in full; prompt file restored to v6.
+
+## 2026-12-26: cluster_name v7 on the 53 labelled clusters
+
+**Question:** do theme shares and the 8-of-10 rule for every word fix the causes of the `n` labels on v6 (eval-runs E34)?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph benchmark --prompt cluster_name --n 53 --source evals/datasets/cluster_name_labels.csv`, 2026-12-26 08:40, from `pipeline/`, run by the user |
+| Prompt | cluster_name v7 `d84d2a526bc38923` (llama3.1, temperature 0.3); cached parent names, no `taken` line |
+| Output | `cluster_name-llama3.1_latest-20261226-084004.jsonl` |
+
+**Results** (v6's labelled names on the same clusters → v7; `cluster_name_measures`): country words 12 → 32 ("American" 3 → 20), era words 5 → 11, brand words 7 → 9, sibling repeats 2 → 0; 53 of 53 valid, 20 s. Several era words are false against the years; French New Wave, Neo-Realist, British Literary Adaptations and the Bollywood names stay (F42).
+
+**Decision:** not run in full; v8 (theme shares only) proposed.
+
+## 2026-12-26: judge_cluster_name v4 on the 53 labelled names
+
+**Question:** does v4 (the written rule, reasoning on, 8,192 context) agree with the labels better than v1's 0.717 (llm-findings F40)?
+
+| | |
+| --- | --- |
+| Command | `uv run moviegraph benchmark --prompt judge_cluster_name --n 53 --source evals/datasets/cluster_name_labels.csv`, 2026-12-26 07:47–08:04, from `pipeline/`, run by the user |
+| Prompt | judge_cluster_name v4 `bea20dd548b08a5e`, `max_tokens` 7000; `think: true`, `num_ctx` 8192; 4 workers |
+| Output | `judge_cluster_name-qwen3_8b-20261226-080411.jsonl` |
+
+**Results:** 50 of 53 valid (3 hit the token limit); 17 min wall. Agreement 0.620 (31/50) against v1's 0.720 on the same 50; accepts 6 of 22 `y` names, rejects 25 of 28 `n` names; paired v4-only right 10, v1-only right 15, p 0.42 (F41).
+
+**Decision:** not kept; v1 restored.
 
 ## 2026-12-25: judge_cluster_name v4 (v2's rule, reasoning on, 8,192 context), the same 8 names
 

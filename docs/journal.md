@@ -13,7 +13,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 | 1. Data and baseline | 1 | Done | Includes the eval harness (co-rating, genre coherence, coverage) and a local run registry |
 | 2. Feature engineering | 2 | Done | Connects the LLM queue to Ollama; themes benchmark (100 films, 2 models) picked the model; the `reason` benchmark moves to step 5; measures writer-style coverage |
 | 3. LLM embeddings | 3 | Done (2026-12-22) | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
-| 4. Groups | 4 | Reopened (2026-12-25): name fit fails | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27), challenged 2026-12-25: a second review would set 13 of the 60 labels to `n`, giving 0.774, FAIL; names v5 (F36) judge 0.894, FAIL (E32); v6 with duplicate regeneration (F37) 0.903 on the raw judge share (E33); on 53 AI-drafted labels the user accepted, the calibrated fit is 0.423, FAIL (E34); next: names v7 or the judge's question; `clusters` table export built |
+| 4. Groups | 4 | Exit check passes again (2026-12-26): names v9, false membership claims 0 (E39); name fit reported, raw judge 0.912, uncalibrated | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27), challenged 2026-12-25: a second review would set 13 of the 60 labels to `n`, giving 0.774, FAIL; names v5 (F36) judge 0.894, FAIL (E32); v6 with duplicate regeneration (F37) 0.903 on the raw judge share (E33); on 53 AI-drafted labels the user accepted, the calibrated fit is 0.423, FAIL (E34); next: names v7 or the judge's question; `clusters` table export built |
 | 5. Reasons and eval gate | 5 | Exit check passed (2026-12-25); open items | Reason faithfulness PASS: 967 of 1,000 supported, 95% low 0.954 (E31), with reason v7, evidence without per-film premise lines (F35), and the copied-name and mixed-line checks with a retry (F34). History: v5 0.691 (E28), v7 0.925 (E29), with the retry 0.9494 (E30). Open: the user's review of the 200 reason labels (reasoning judge agrees 0.906 on the AI-assisted labels), then `judge_human_agreement` in the gate; the eval harness in CI. The margin is 3 sentences |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | In progress | Graph built early (2026-12-24): edges, bridges, `map.json`, 2-hop files, with contracts. Still to do: the offline search eval; the first gated run in Neon and R2 |
 | 7. Web, write-up | 7 | Not started | Includes the Python vs transformers.js embedding parity test |
@@ -81,11 +81,103 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Log
 
+### 2026-12-26 (the judge's 15 rejections: a rule mismatch; page v2 with the "both films" rule)
+
+- The user marked all 15 judge rejections `y` (about 8 s a row, no notes). Claude read them against the evidence: in about 12, the sentence says of both films what the evidence gives for one ("Both films are international crime comedies with lighthearted and absurd tones", all from A's line). The judge looks wrong on 3: The Fog / The Ward, Daddy Day Care / Are We Done Yet?, Humint / Project Y. That is Claude's reading, not a label. Conclusion: the first pass applied "the words are in the evidence", not the rule (the evidence states each claim for the films it is said of). The page's word-matching shading likely encouraged that reading; Claude's mistake for not making the rule explicit.
+- **Decision (user):** "Both films are X" needs evidence of X for both films. Page v2 (`moviegraph label-page`, same file `data/labels/reason_labels.html`) states the rule at the top and shades each word by whose line holds it: both or shared (green), A only (blue), B only (purple), none (amber). It has its own saved progress and export (`reason_labels_v2_export.csv`), so no earlier answer is loaded. The datasets README records the clarified rule. 113 tests and ruff pass.
+- None of the three earlier exports is merged. Next: the user relabels the 200 on page v2.
+
+### 2026-12-26 (recheck: same pace, all `y`; a page of the judge's 15 rejections)
+
+- Recheck (`reason_labels_recheck_export.csv`): 40 of 40 `y`, no notes, about 1 min 50 s (page 12:09:10, export 12:10:58), the same pace as the first pass. It matches the first pass on 39; the one change is Dark Skies / Poltergeist, `n` → `y`. The judge rejected 3 of the 40. At the same pace the recheck cannot show whether a slower pass gives the same answers. Not merged.
+- At the user's choice: `moviegraph label-page --judged` writes `data/labels/reason_labels_judged.html` with the 15 sentences the judge rejected (judge runs `…115627`, `…115912`), each with the judge's unsupported claims shown, and its own export (`reason_labels_judged_export.csv`). These rows will be recorded as decided with the judge's verdict in view. Test added; 113 tests and ruff pass.
+
+### 2026-12-26 (blind 40-row recheck page for the reason labels)
+
+- At the user's choice: `moviegraph label-page --recheck 40` writes `data/labels/reason_labels_recheck.html`: 40 random rows of the 200 (seed 20261226) in their own order, with their own saved progress and export (`reason_labels_recheck_export.csv`), so neither the first pass nor any judge verdict is shown. It adds one instruction: find the evidence line for each claim, said of the right film. `label_page.compare` scores the recheck against the first pass. Test added; 112 tests and ruff pass.
+- Next: the user rechecks the 40; Claude compares the two passes, then either merges the first pass with that evidence or proposes relabelling.
+
+### 2026-12-26 (reason labels from the page: not merged yet)
+
+- The user labelled the 200 reasons on the page. Export `reason_labels_export.csv`: 198 `y`, 2 `n` (rows 1 and 20 of the page), no notes; the page was built at 11:55 and the export saved at 12:04, about 3 s a row.
+- Scored on a scratch copy, not merged: judge agreement 0.915 (over the 0.90 bar), but the judge and the labels agree on no unsupported reason. The judge's 15 rejections are all labelled `y`, and the 2 `n` labels are judged supported (unsupported precision and recall 0). At 99% `y`, labelling every row `y` would score the same agreement, so this value does not show that the judge agrees with a person on the cases that matter. For comparison: the AI-labelled copy has 69 `n` (F25), and the judge rejects 15.
+- `reason_labels.csv` is unchanged; the user decides how to proceed.
+
+### 2026-12-26 (a local page for the 200 reason labels)
+
+- At the user's request, to make the manual task faster without AI labels: `moviegraph label-page` (`evals/metrics/label_page.py`) writes `data/labels/reason_labels.html`. It shows one row at a time (films, evidence, sentence), with keys Y/N, a note field and arrows, and saves to the browser's localStorage. "Export CSV" downloads the labels, and `--merge` writes them into `reason_labels.csv`. It shows no judge verdicts and does not read the AI-labelled copy. The only aid is word matching (sentence words shaded by whether their stem is in the evidence), described in the datasets README. Test added; 111 tests and ruff pass.
+- Next: the user labels the 200; then `--merge`, `moviegraph reason-labels` (judge agreement) and wiring `judge_human_agreement` into the gate.
+
+### 2026-12-26 (every measured gate check passes; step 4's name check closed)
+
+- The user ran `make names` (cluster_name v9 in full) and the judge: 2 false claims left (eval-runs E38). Claude made the retry check run the full claim check and added a code repair for a rename that fails twice (llm-findings F48; tests added, 110 pass, ruff passes). The user ran `--recheck`, `cluster-table` and the judge again.
+- **E39: every measured gate check passes**: co-rating 3.973, genre 0.947, coverage 1.000, DBCV 0.444, largest cluster 0.074, false name claims 0, reason faithfulness 0.954. Name fit is reported, raw judge 0.912, uncalibrated: the 53 labels belong to v6's names.
+- Still not measured: `judge_human_agreement` (the 200 reason labels), `search_ndcg10`, `search_grounding`. Known weak spots: two bland repaired names ("Drama Films", "Romance Comedies"); 4 repeated names; descriptions are not claim-checked.
+
+### 2026-12-26 (cluster_name v9: false claims fed back; 12 of 14 fixed)
+
+- cluster_name v9 (`181b027a5cbfa466`) = v6 + the `rejected` line, set in the duplicate round for each cluster whose first name has a false claim (`cluster_names.false_claims`, using the gate's check). The benchmark on the 14 such clusters fixes 12 (llm-findings F47). `cluster_names.check` now retries a rename that keeps a rejected word. Tests added; 109 pass, ruff passes.
+- The prompt file is v9, so the next `llm-job cluster_name` renames every cluster (225+ items, a few minutes with llama3.1). Production names are still v6.
+- Next, in the user's terminal: `uv run moviegraph llm-job cluster_name --hours 0.5`, then the judge on the new names, `moviegraph cluster-table`, and `moviegraph evals`.
+
+### 2026-12-26 (name gate: membership claims checked by code; E37: 12 false claims, FAIL)
+
+- User approved Claude's recommendations. In the spec: the sentence about the new labels corrected (they are the earlier AI drafts the user accepts), and a second decision. The name check gates on membership claims checked by code (`cluster_name_false_claims_max` = 0); the calibrated fit is reported without a threshold, because at 53 labels it passes 0.90 only if every labelled name fits. The gate table has the new row "Cluster name claims", and the old row is marked reported. Spec back to read-only.
+- `evals/metrics/name_claims.py` (llm-findings F46): on the 53 labels it flags 0 of 23 `y` and 6 of 30 `n`, each for the fault in the label note. It is wired into `evals/run.py` and `gate.py`, with tests updated and one added; 107 tests and ruff pass.
+- E37: 12 of 217 names have a false claim, FAIL. Every other measured check passes.
+- **Next (approval):** rename the 12, feeding each false claim back to the namer, as the duplicate-name round does. This needs a prompt version with a line for rejected claims and a short llama3.1 run of 12 items.
+
+### 2026-12-26 (labels under the new rule: AI drafts accepted again; evals E36: name fit 0.423, FAIL)
+
+- The user filled `cluster_name_labels.csv`. Claude found every label and note identical to the AI drafts in `cluster_name_labels_8of10.csv`, minus the "AI draft:" prefix, and flagged it. The user said they agree with the file as is. Recorded as AI drafts the user accepts under the new rule (datasets README, eval-runs E36). The file is left as the user saved it.
+- **Correction:** the spec decision of 2026-12-26 says the labels under the new rule are "the user's own, written blind". That does not hold for this sheet. The spec sentence is not yet edited, because the spec is read-only and an edit needs the user's approval.
+- `moviegraph evals` (E36): `cluster_name_fit` 0.423, FAIL, the same as E34, because no label changed. Every other measured check passes.
+
+### 2026-12-26 (decision: a cluster name is a fair summary; new blind label sheet)
+
+- **Decision** (user approved; spec "Decisions (2026-12-26)" and the gate table row): a name fits when the name and description are true of at least 6 of the 10 titles and no word is false for most of them; a claim of membership (franchise, studio, series, country, language, film industry, film movement) needs 8 of 10. The 0.90 bar and the calibrated lower bound are unchanged. **The rule was changed after seeing the results** (F36–F45); under the earlier rule (8 of 10 for every word) the check failed at 0.423 (eval-runs E34), and that stays the recorded result for that rule.
+- Spec edited with `attrib -R`, then set back to read-only.
+- Labels: the AI-drafted labels moved with `git mv` to `cluster_name_labels_8of10.csv`. A new blank `cluster_name_labels.csv` holds the same 53 rows, reshuffled (seed 20261226), with `fits` and `note` emptied and `sampled_by` judge v1 (it matches `name_fit.parquet`). The README gives the new rule with examples.
+- Gate fix: without calibrated labels, `name_labels.gate_value` no longer reports the raw judge share as `cluster_name_fit` (0.903, which would have passed with the blank sheet); the value is now missing and the gate fails. Tests updated plus one new; 106 pass, ruff passes.
+- **Next:** the user labels the 53 under the new rule, with their own calls; then `moviegraph evals`, an eval-runs row, and step 4's status.
+
+### 2026-12-26 (sub-level sweep: smaller clusters are not tighter)
+
+- At the user's request: `cluster_coherence.sweep_sub`, five sub-level settings on the cached UMAP, nothing written. Tight share 0.22 at production's 217 clusters, 0.28 at 697; a film and its 9 nearest popular neighbours are about as coherent (0.785) as a typical cluster's titles (0.780) (llm-findings F45). 105 tests and ruff pass.
+- Conclusion across F36–F45: with the current label rule (8 of 10 titles) and the 0.90 bar, name fit is limited by the vector space, not by the namer, judge or cluster settings. Step 4's name-fit check needs the user's decision at spec level.
+
+### 2026-12-26 (loose clusters get bad names)
+
+- At the user's request: `evals/metrics/cluster_coherence.py`. The coherence of a cluster's 10 shown titles separates the 53 name labels: AUC 0.79 (95% CI 0.66–0.90); labelled names fit 0.13 below 0.87 and 7 of 7 at 0.89 and above; only 47 of 217 clusters are that tight (llm-findings F44). The representatives are no worse than their clusters, so the issue is cluster tightness, not which titles are shown. Test added; 104 tests and ruff pass.
+- This reopens step 4's sub-level settings for the name-fit check. Next (approval): an offline sweep of the sub-level settings with coherence, DBCV and size side by side.
+
+### 2026-12-26 (cluster_name v8: little change; prompt back to v6)
+
+- v8 = v6 + theme shares, on the same 53 clusters: 11 names identical to v6, most labelled faults remain, "Classics" added 4 times (llm-findings F43). Not run in full. The prompt file is back to v6, so the work tree matches production (225 items, fingerprint `d61470097baa9ac3`); theme shares are shown only for v7 and v8 (`SHARE_VERSIONS`). 103 tests and ruff pass.
+- Four namer versions (v5–v8) and four judge versions have not moved the name-fit gate. A decision for the user: how to proceed on step 4's name fit (see the reply of 2026-12-26).
+
+### 2026-12-26 (cluster_name v7 benchmarked: primes countries and periods)
+
+- The user ran v7 on the 53 labelled clusters. "American" in 20 names (v6: 3), era words 11 (v6: 5), several false against the years; the movement and Bollywood names it targeted mostly stay (llm-findings F42). `country_words` added to `cluster_name_measures`. Not run in full; production names are still v6.
+- Next (approval): v8 = v6 + theme shares only, the same 53 clusters.
+
+### 2026-12-26 (cluster_name v7 written)
+
+- At the user's request: cluster_name v7 (`d84d2a526bc38923`): themes with their member share, and the 8-of-10 bar for every word of the name and description, aimed at the label causes (llm-findings Appendix A). `benchmark_items --source` gives the 53 labelled clusters, so v7's names can be set beside the labelled v6 names. Test added; 103 tests and ruff pass.
+- The production names are still v6; `make` or `llm-job cluster_name` would now rename every cluster with v7.
+- Next (approval): benchmark v7 on the 53 labelled clusters (a few minutes).
+
+### 2026-12-26 (name judge v4 not kept; v1 restored)
+
+- The user ran v4 on the 53 labelled names. Agreement 0.620 against v1's 0.720 on the same 50; too strict, it rejects 16 of 22 good names, often over a description word (llm-findings F41; benchmarks.md).
+- v1 restored as planned: prompt and schema from `6bb1be6`, the `models.yaml` line removed; fingerprints match the production verdicts. The per-prompt `num_ctx`, the 600 s timeout and `benchmark_items --source` stay. 102 tests and ruff pass. Gate unchanged: `cluster_name_fit` 0.423, FAIL.
+- Three judge versions (v2 out of tokens, v3 0.49, v4 0.62) and a metadata measure (F39) have not beaten v1. Next is the user's decision on how to check names (see the reply of 2026-12-26).
+
 ### 2026-12-25 (where to resume)
 
 - **Gate now:** six of seven measured checks pass. `cluster_name_fit` fails: 0.423, calibrated on the 53 AI-drafted v6 labels the user accepted (eval-runs E34). Reason faithfulness passes, 0.954 (E31). The search checks and `judge_human_agreement` are not measured.
 - **Uncommitted:** judge_cluster_name v4 (prompt, schema, `postprocess`, `benchmark_items --source`, `export` columns), the per-prompt `num_ctx` in `ollama_client.py` and its 600 s timeout, `models.yaml` `prompt_options.judge_cluster_name`, `evals/metrics/name_coverage.py` (unused, F39) with its test, and these docs.
-- **Careful:** the judge prompt file is v4 now, but `name_fit.parquet` holds v1's verdicts. `uv run moviegraph llm-job judge_cluster_name` would start a full v4 run (217 names, about an hour). `moviegraph evals` alone is safe.
+- **Careful (resolved 2026-12-26: v1 restored):** the judge prompt file was v4 while `name_fit.parquet` held v1's verdicts.
 - **Next step, awaiting approval:** v4 on the 53 labelled names, about 20 min: `uv run moviegraph benchmark --prompt judge_cluster_name --n 53 --source evals/datasets/cluster_name_labels.csv`. Keep v4 only if its agreement is clearly above v1's 0.717. Otherwise restore v1 (the prompt, schema and job from git, and remove the `models.yaml` line).
 - **Then:** if v4 holds, its full run on 217 names in the user's terminal (about 1 h), and evals. Before that, the labels need `sampled_by` handling: they were drawn on v1, so under v4 the gate will mark them stale and fall back to v4's raw share. A new blind sample on v4's verdicts would restore calibration. After that, the names (v7: theme shares; F39 says metadata can disprove franchise, country and language words, but not subjects).
 - **Still open from before:** the user's review of the 200 reason labels, then `judge_human_agreement` in the gate; the eval harness in CI; joining the reasons into the graph edges and publish.

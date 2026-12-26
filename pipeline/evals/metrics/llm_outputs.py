@@ -212,6 +212,11 @@ BRAND_WORDS = re.compile(r"\b(marvel|mcu|dc|dceu|pixar|ghibli|disney|dreamworks|
                          r"tollywood|kollywood|mollywood|telugu|tamil|hindi|malayalam|kannada)\b", re.IGNORECASE)
 
 
+COUNTRY_WORDS = re.compile(r"\b(american|us|u\.s\.|british|english|indian|japanese|french|italian|korean|spanish|"
+                           r"mexican|chinese|hong kong|german|latin american|nordic|scandinavian|european|asian|"
+                           r"australian|canadian|irish|russian|soviet)\b", re.IGNORECASE)  # cluster_name v7 (F42)
+
+
 ERA_WORDS = re.compile(r"\b(\d0s|19\d0s|20\d0s|classic|classics|modern|recent|retro|golden age|new wave|"
                        r"contemporary|vintage|old school)\b", re.IGNORECASE)
 
@@ -237,6 +242,7 @@ def cluster_name_measures(records: list[dict[str, Any]]) -> dict[str, Any]:
         "anthology": sum("antholog" in r["name"].lower() for r in records),
         "brand_words": sum(bool(BRAND_WORDS.search(r["name"])) for r in records),
         "era_words": sum(bool(ERA_WORDS.search(r["name"])) for r in records),
+        "country_words": sum(bool(COUNTRY_WORDS.search(r["name"])) for r in records),
     }
 
 
