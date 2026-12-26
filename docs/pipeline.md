@@ -273,7 +273,13 @@ Clusters and the graph use the same film vectors as the similars, but in a reduc
 
 1. `edges.py` (built) → `edges.parquet`: each film's top 5 similars under the default ranking become undirected, deduplicated edges: `source` < `target`, `score` (the cosine, equal from both sides), `reason_text` (from the direction where the pair ranks higher; null until the reason job runs, step 5), `cross_cluster` (different broad clusters), `mutual`. B9: 40,303 edges from 50,000 directed pairs (9,697 mutual), 26% cross-cluster, one connected component; degree median 6, max 135.
 2. `bridges.py` (built) → `bridges.parquet` (`qid`, `degree`, `clusters_reached`, `betweenness`, `bridge`): a bridge film has neighbours in 3+ broad clusters and betweenness in the top 5%. Betweenness is exact: sampling 500 sources matched the exact bridge set at Jaccard 0.66, 2,000 at 0.84. The cluster test alone is too loose (41% of films reach 3+ clusters). B9: 417 bridge films.
-3. `export.py` (built) → `json/map.json` (contract `contracts/json/map.schema.json`): the 2,000 most popular films at their 2D UMAP position, the edges among them, and the broad clusters for colours; and `json/graph/<qid>.json` (`graph.schema.json`), one per film: its 2-hop neighbourhood over each film's own top 5 (at most 1 + 5 + 25 = 31 films, the spec's "about 30"; median 23), each node with its `hop`, plus every edge among those films. Following undirected edges instead gives a median of 64 films and up to 546, because popular films sit in many other films' top 5. B9: `map.json` 539 KB with 2,159 edges; the 10,000 files total 79 MB.
+3. `export.py` (built) → `data/site/<variant>/map.json` (until 2026-12-26 `data/graph/<variant>/json/`; contract `contracts/json/map.schema.json`): the 2,000 most popular films at their 2D UMAP position, the edges among them, and the broad clusters for colours; and `json/graph/<qid>.json` (`graph.schema.json`), one per film: its 2-hop neighbourhood over each film's own top 5 (at most 1 + 5 + 25 = 31 films, the spec's "about 30"; median 23), each node with its `hop`, plus every edge among those films. Following undirected edges instead gives a median of 64 films and up to 546, because popular films sit in many other films' top 5. B9: `map.json` 539 KB with 2,159 edges; the 10,000 files total 79 MB.
+
+**Site JSON** (`site/__init__.py`, `moviegraph site-json`, about 10 seconds): the per-movie and per-cluster files the site reads, written into `data/site/<variant>/` beside the graph files, so that folder is exactly what the CDN serves.
+
+- `movie/<qid>.json` (`contracts/json/movie.schema.json`): the catalog fields, the top-level genres, the broad cluster, the films of the same Wikidata series by year, up to 10 more films by the same directors, the director cap, and the 50 candidates in default rank. Each candidate carries its per-block scores, short reason labels (`moviegraph evidence`) and the reason sentence. The reason job writes one sentence per undirected pair, so the sentence is joined in either direction; it is null for most candidates past the top 5.
+- `cluster/<id>.json` (`cluster.schema.json`): the clusters-table row, the parent or the sub-clusters, the representatives, and every member, most popular first.
+- In development, `npm run data` (web) serves that folder on port 3001 with CORS, and `web/.env.local` points `NEXT_PUBLIC_CDN_BASE` at it. `npm run check:site` validates map.json and a sample of the other files against the contracts.
 
 ## Step 5: LLM jobs
 
@@ -343,19 +349,22 @@ The Node app on Vercel only serves results; nothing is computed per visit except
 | Page or route | Reads | How |
 | --- | --- | --- |
 | `/movie/[qid]` | `movie/<qid>.json` on R2 | `lib/cdn.ts` fetches it, cached for 24 hours |
-| Weight sliders on the movie page | The 50 candidates' `block_scores` in that JSON | `lib/reweight.ts` re-ranks in the browser and shows the top 20 |
+| Weight sliders on the movie page | The 50 candidates' `block_scores` in that JSON | Built (2026-12-26): four slider groups (`lib/blocks.ts`); untouched they show the stored top 20, moved they re-rank with `lib/reweight.ts` |
 | `/cluster/[id]` | Cluster JSON on R2 | Static fetch |
-| `/graph` | `map.json`, then `graph/<qid>.json` on click | Sigma.js over static JSON |
+| `/graph` | `map.json`, then `graph/<qid>.json` on click | Built (2026-12-26): Sigma.js 4 (`components/MovieMap.tsx`, `lib/graph.ts`). The full map draws the 2,000 films at their UMAP positions, coloured by broad cluster and sized by log pageviews; hover lights a film's links, a toggle shows the 68 bridge films, the legend picks one cluster. `?focus=<qid>` (a click, a map search result or the movie page's link) draws that film's 2-hop file in a radial layout: the film, its top 5 on a ring, each second-hop film beside the first-hop film it is most similar to. Hovering a line shows the pair's reason; the side panel lists the top 5 with their reasons as text. A qid with no file falls back to the full map |
 | `/api/search?q=` | `movie_docs` + `movies` on Neon | The only server code (below) |
 
-**Search** (`web/app/api/search/route.ts`):
+**Search** (`web/app/api/search/route.ts`, `lib/search/`; built 2026-12-26, the same as the Python search the evals measured):
 
-1. Rejects queries under 2 or over 200 characters.
-2. Embeds the query in Node with transformers.js (`lib/embed.ts`: `Xenova/bge-small-en-v1.5`, CLS pooling, normalized). This must match the pipeline's `bge_small` embedding of the movie documents exactly, or the cosines are meaningless.
-3. Runs one pgvector query (`lib/db.ts`, Neon serverless driver): the 50 nearest `movie_docs` by cosine, joined to `movies`.
-4. Returns JSON with `s-maxage=86400`, so identical queries are cached for 24 hours.
+1. Rejects queries under 2 or over 200 characters; limits each IP to 30 a minute in production (in memory, per server instance).
+2. Parses the query (`lib/search/parse.ts`), a port of `pipeline/src/moviegraph/search`. It reads "like <title>" (with a port of Python's `difflib` close matching), genre words and years. The rules are `lib/search-rules.json`, generated from `config/search.yaml` by `moviegraph search-parity`; a pipeline test fails if they drift. `npm run check:search-parse` runs the shared cases (`contracts/search_parse_cases.json`, in CI) and, locally, Python's own parses of 77 queries (`data/search/parity.json`): all match.
+3. Embeds the search text in Node with transformers.js (`lib/embed.ts`: `Xenova/bge-small-en-v1.5`, CLS pooling, normalized). Checked against the pipeline's `bge_small`: cosine 1.000000 and the same top 50 on three queries.
+4. Runs one SQL query on Neon (`lib/search/run.ts`). It takes the top 50 searchable films by cosine, with the genre and year filters, minus the reference film, then adds the reference's first 20 stored similars that pass the filters. With a reference, the score is 0.5 × cosine to the query + 0.5 × cosine to the reference's document. The top 10 are returned. The scan is exact (ordering by an expression the HNSW index cannot serve): about 50 ms on 8,546 rows, and exactly the Python top 50, where the index at pgvector's default `ef_search` (40) returned 80% of them.
+5. Returns JSON with `s-maxage=86400`, so identical queries are cached for 24 hours.
 
-The rule-based query parser ("like &lt;title&gt;", genre words, years) and the rate limits come in milestone 6. The page routes exist; the sliders, similars list and graph view are still TODOs in the code.
+`npm run check:search-results` (needs `npm run dev` and the database) compares the route's top 10 with Python's: 77 of 77 identical, median 78 ms, p95 101 ms from the dev machine (2026-12-26). The cluster page is still a TODO.
+
+**Development database:** `moviegraph dev-db` loads `contracts/schema.sql` and the active variant's tables into the database in `NEON_DATABASE_URL`: 10,000 movies, 243 clusters, 8,546 movie documents and 500,000 similar-movie rows without the evidence JSON, 197 MB. It skips the eval gate, tags rows `dev-<time>` and marks nothing published, so it is not the publish step. It refuses to touch existing tables without `--replace`. `web/next.config.ts` reads the repo-root `.env`, so the database URL lives in one file.
 
 ## Running it end to end
 
@@ -388,7 +397,8 @@ make publish                                              # milestone 7, gated o
 | Evals: co-rating (plain and year-matched), `co-rating-ci`, must-include pairs, genre coherence, coverage, same-director/year/country shares, spot-check, run registry, gate | Built |
 | Clustering, 2D map | Built; DBCV and size checks pass on B9 (noise check dropped, eval-runs E22) |
 | Cluster names, `clusters` table export | Built; v9 names; no false claims (E39); `clusters_table.parquet` rebuilt 2026-12-26 |
-| Graph: edges, bridges, `map.json`, 2-hop files | Built (2026-12-24); 40,303 edges, 417 bridge films |
+| Graph: edges, bridges, `map.json`, 2-hop files | Built (2026-12-24); 40,303 edges, 417 bridge films; reasons joined into the edges (2026-12-26) and the JSON moved to `data/site/<variant>/` |
+| Site JSON: `movie/<qid>.json`, `cluster/<id>.json` (`moviegraph site-json`) | Built (2026-12-26); 10,000 movie files (49,021 of the 50,000 top-5 candidates with a reason), 243 cluster files; contracts `movie` and `cluster`; served locally by `npm run data` in `web/` |
 | LLM reasons and judge | Stubs (milestone 5) |
-| Search parser, eval set | Parser and offline retrieval built in Python (`pipeline/src/moviegraph/search`, rules in `config/search.yaml`, shared parse cases in `contracts/search_parse_cases.json`); the web route does not apply the rules yet; the 60-query set is not written |
+| Search parser, eval set, web route | Built (2026-12-26): Python search and the 60-query eval (E40); the web route ports the parser and retrieval and matches Python on 77 of 77 queries; home-page search box; dev database loaded (`moviegraph dev-db`) |
 | Publish to Neon and R2, live site | Stubs (milestone 7) |

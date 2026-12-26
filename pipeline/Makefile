@@ -2,7 +2,7 @@
 HOURS ?= 1.5
 MG = uv run moviegraph
 
-.PHONY: ingest features similars clusters graph summaries themes reasons names evals publish test benchmark
+.PHONY: ingest features similars clusters graph site summaries themes reasons names evals publish test benchmark
 
 ingest:     ; $(MG) ingest
 summaries:  ; $(MG) llm-job reception_summary --hours $(HOURS)
@@ -13,6 +13,7 @@ clusters:   ; $(MG) clusters
 names:      ; $(MG) llm-job cluster_name --hours $(HOURS) && $(MG) cluster-table
 reasons:    ; $(MG) llm-job reason --hours $(HOURS)
 graph:      ; $(MG) graph
+site:       ; $(MG) site-json
 evals:      ; $(MG) evals
 publish: evals ; $(MG) publish
 benchmark:  ; $(MG) benchmark --prompt themes --n 100   # reason prompt: rerun in step 5 (needs evidence)

@@ -15,8 +15,8 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 | 3. LLM embeddings | 3 | Done (2026-12-22) | 20 variants scored; B9 (blend of premise v3 and v5, with style blocks) is the working base: best co-rating (E17) and best dev recall@20 on 110 must-include pairs, 91 blind (E18); by eye B7 to B9 have plateaued at about 37 of 47 (E16); comedy is the weak spot; co-rating rewards release year (E9) |
 | 4. Groups | 4 | Exit check passes again (2026-12-26): names v9, false membership claims 0 (E39); name fit reported, raw judge 0.912, uncalibrated | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27), challenged 2026-12-25: a second review would set 13 of the 60 labels to `n`, giving 0.774, FAIL; names v5 (F36) judge 0.894, FAIL (E32); v6 with duplicate regeneration (F37) 0.903 on the raw judge share (E33); on 53 AI-drafted labels the user accepted, the calibrated fit is 0.423, FAIL (E34); next: names v7 or the judge's question; `clusters` table export built |
 | 5. Reasons and eval gate | 5 | Exit check passed (2026-12-25); open items | Reason faithfulness PASS: 967 of 1,000 supported, 95% low 0.954 (E31), with reason v7, evidence without per-film premise lines (F35), and the copied-name and mixed-line checks with a retry (F34). History: v5 0.691 (E28), v7 0.925 (E29), with the retry 0.9494 (E30). Open: `judge_human_agreement` left unmeasured by the user's decision (2026-12-26; no human labels; the reasoning judge agrees 0.906 with the AI-assisted labels, F28), so the full gate cannot pass yet; the eval harness in CI. The margin is 3 sentences |
-| 6. Search, graph, publish (Python) | 6, back half of 7 | In progress | Graph built early (2026-12-24): edges, bridges, `map.json`, 2-hop files, with contracts. Search v1 in Python and its checks PASS (2026-12-26, E40: nDCG@10 0.632 on AI-drafted queries with pooled AI grades, grounding 1.0). Still to do: the parse rules in the web route; the first gated run in Neon and R2 (blocked while judge_human_agreement is unmeasured) |
-| 7. Web, write-up | 7 | Not started | Includes the Python vs transformers.js embedding parity test |
+| 6. Search, graph, publish (Python) | 6, back half of 7 | In progress | Graph built early (2026-12-24): edges, bridges, `map.json`, 2-hop files, with contracts. Search v1 in Python and its checks PASS (2026-12-26, E40: nDCG@10 0.632 on AI-drafted queries with pooled AI grades, grounding 1.0). Web search route built and matching Python 77/77 (2026-12-26). Still to do: the first gated run in Neon and R2 (blocked while judge_human_agreement is unmeasured) |
+| 7. Web, write-up | 7 | In progress (2026-12-26) | Web plan steps 1–4 built locally: site JSON and a dev CDN, the movie page, search (embedding parity checked: cosine 1.000000), the graph page. Next: the cluster and about pages; deploy waits on the gate |
 
 ### Step 0 checklist
 
@@ -80,6 +80,70 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Spot-check of the winner reviewed by eye: about 38 of 47 (user, E21)
 
 ## Log
+
+### 2026-12-26 (web step 4: the graph page)
+
+- **`/graph`** (`components/MovieMap.tsx`, `lib/graph.ts`, `app/graph/page.tsx`), Sigma.js 4.1.2 with graphology, loaded in the browser only.
+  - **Full map:** the 2,000 films of `map.json` at their UMAP positions, coloured by broad cluster (hues a golden angle apart) and sized by log pageviews; 2,159 edges, cross-cluster ones a shade darker.
+  - **Interactions:** hovering a film lights it and its links and dims the rest; hovering a line shows the pair's reason and score in the side panel; "Show bridge films" leaves only the 68 bridges lit, with labels; the cluster legend (66, by size) lights one cluster.
+  - **Neighbourhood:** `?focus=<qid>` (from a click, the panel's search or the movie page's "Show on the map") loads `graph/<qid>.json` and draws it radially: the film at the centre, its top 5 on a ring, each second-hop film beside the first-hop film it is most similar to. UMAP positions are not used here, because neighbours can sit far apart on the full map. The panel lists the top 5 with their reasons as text, so the view does not depend on the canvas.
+  - **Search on the map:** the panel calls `/api/search`; a result opens that film's neighbourhood.
+- **Sigma 4 differences found while building:** node sizes are in graph units by default (`itemSizesReference: "positions"`), which drew 2,000 overlapping discs; set to `"screen"`. Sigma clears its container on teardown, so a React child inside it crashed the page on the first click ("removeChild"); Sigma now gets an empty div of its own.
+- **Fixed during the Chrome check:** the hover state of the clicked film carried into the new graph and dimmed the outer ring; it is now reset on every rebuild. A qid with no graph file (e.g. Q1) now shows a note and the full map instead of an empty canvas.
+- **Checked in Chrome** (dark mode): full map, hover, bridges toggle, click to The Odyssey (2026) with its top 5 (Ulysses, The Return, both Clash of the Titans, Hercules) and their reasons, edge hover ("The Odyssey and Ulysses · 0.87"), map search "like Arrival" to Sphere's neighbourhood, Sphere's movie page link, and Q1. Not checked: light mode and a phone-width layout (CSS has a one-column rule under 760 px). The first map search after a server start is slow (the embedder loads); later ones are fast.
+- typecheck and `next build` pass. Next: step 5, the cluster and about pages.
+
+### 2026-12-26 (web step 3: search in the web route, matching the evaluated search)
+
+- **Dev database.**
+  - The user pointed to the Neon database in the repo-root `.env`. Checked first: it was empty, with pgvector available.
+  - With the user's approval, `moviegraph dev-db` (new, `publish/dev_db.py`) created `contracts/schema.sql` and loaded 10,000 movies, 243 clusters, 8,546 movie documents and 500,000 similar-movie rows (no evidence JSON) in 27 s; 197 MB.
+  - It is not the gated publish: rows are tagged `dev-<time>`, nothing is marked published, and it refuses existing tables without `--replace`.
+- **Retrieval measurements.**
+  - pgvector HNSW at its default `ef_search` (40) returned only 80% of the exact top 50 (min 76%). With `ef_search` 200 it returned 99.2%.
+  - A forced exact scan returns 100% in about 54 ms, so the route uses the exact scan. A first "exact" try with `enable_indexscan = off` still used the index; that result was discarded.
+  - The transformers.js query embedding equals the pipeline's `bge_small` (cosine 1.000000, same top 50, on three queries).
+- **Web search** (`lib/search/parse.ts`, `lib/search/run.ts`, `app/api/search/route.ts`): a TypeScript port of the Python parser, including `difflib` close matching for "like <title>", and the Python retrieval in one SQL query.
+  - Rules in `lib/search-rules.json`, generated by the new `moviegraph search-parity`; a pipeline test fails on drift.
+  - Parity: shared cases 8/8; Python's parses 77/77; route top 10 equal to Python's on 77 of 77 queries; median 78 ms, p95 101 ms.
+  - Per-IP limit (30 a minute, production only, in memory) and a 24-hour CDN cache header.
+- **Home page:** a search box (`components/Search.tsx`), the query in the URL, the understood filters shown as chips, and example queries. Checked in Chrome: "romantic comedies from the 1980s" reads as comedy, romance, 1980–1989 and lists Heartburn, Say Anything..., Tootsie and Pretty in Pink.
+- **Config and CI.**
+  - `web/next.config.ts` reads the repo-root `.env`, with the same rules as `settings.load_env`, so the database URL stays in one file. Next's `loadEnvConfig` did not work there, because Next had already loaded its env.
+  - `lib/db.ts` is lazy, so a build without the URL does not fail.
+  - web CI: Node 24 (built-in type stripping for the `.ts` check scripts) and `check:search-parse`; it now also runs on `pipeline/config/search.yaml` changes.
+- 122 tests, ruff, typecheck, contracts and the parse checks pass. Next: step 4, the graph page.
+
+### 2026-12-26 (web step 2: the movie page)
+
+- Built the movie page (`web/app/movie/[qid]/page.tsx`).
+  - **Content:** title, genres, broad cluster (linked), Wikipedia overview, outbound Wikipedia / TMDB / IMDb links and a "Show on the map" link (the graph page reads `?focus=`, step 4). Then the top 20 similar films with reason sentences and labels, the "Same series" and "More from this director" rows, and a CC BY-SA / CC0 credit. A not-found page for qids outside the catalog.
+  - **Sliders** (`components/Similars.tsx`, `lib/blocks.ts`): four sliders (Overall description 60, Premise 25, Style 10, Era 5). Each splits evenly over its blocks, so the defaults equal B9's six weights. Untouched sliders show the pipeline's stored top 20, the order the evals measured, and checked to keep the director cap (no film has more than 2 same-director entries). A moved slider re-ranks the 50 in the browser (`reweight`), and Reset restores the defaults.
+  - **Data and styles:** `lib/cdn.ts` returns null on 404. Plain CSS (`app/globals.css`), light and dark, a narrow column; a top nav (MovieGraph, Map, About).
+- **Checked in Chrome (dev, local CDN).**
+  - Arrival renders; the page responds in about 85 ms locally.
+  - Era to 100 drops 2001: A Space Odyssey (1968) and lifts 2011–2023 films.
+  - The Godfather shows Part II and III under Same series.
+- **Fixes found in testing:**
+  - The director row repeated the series films; the exporter now leaves them out (test updated).
+  - `serve-data.mjs` sent its 200 header before reading the file, so a missing file reset the connection instead of returning 404; it now reads first.
+- 121 tests, ruff and typecheck pass. Next: step 3, search in the web route.
+
+### 2026-12-26 (web step 1: site JSON and a local CDN)
+
+- Web plan agreed with the user: (1) local data first, (2) the movie page, (3) search in the route, (4) the graph page, (5) the cluster and about pages, (6) deploy, which is blocked by the gate while `judge_human_agreement` is unmeasured.
+- **Step 1 done.**
+  - `moviegraph site-json` (`pipeline/src/moviegraph/site`) writes `data/site/<variant>/movie/<qid>.json` (10,000) and `cluster/<id>.json` (243), with a new contract `contracts/json/cluster.schema.json`, its sample and `ClusterFile` in `web/lib/types.ts`.
+  - `graph` now writes map.json and graph/ into the same folder, so it is what R2 will serve as is.
+  - The reason sentences are joined into the graph edges and the movie candidates: one per undirected pair, so either direction counts. Before, the edges matched on direction and had none; now 49,021 of the 50,000 top-5 candidates have a reason.
+  - `make site`.
+- **Local CDN.** `npm run data` serves the folder on :3001 (it refuses non-JSON and paths outside the folder); `web/.env.local` sets `NEXT_PUBLIC_CDN_BASE`. `npm run dev` rendered the Arrival page from it.
+- **Pre-existing faults fixed.**
+  - `check:contracts` failed on every schema: the default Ajv build lacks the draft 2020-12 meta-schema the schemas declare. It now uses `ajv/dist/2020`.
+  - `typecheck` failed, since `next-env.d.ts` had never been generated. It now runs `next typegen && tsc --noEmit`, and `next-env.d.ts` is git-ignored as Next.js recommends.
+  - `.env*.local` is git-ignored.
+- `npm run check:site` validated map.json, all 243 cluster files and 200 each of the movie and 2-hop files: all valid. 121 tests and ruff pass.
+- Next.js 16's first `next dev` reformatted `tsconfig.json` (jsx `react-jsx`, `allowJs`, `.next` type paths) and wrote `web/AGENTS.md`, its agent notes: read the version's docs in `node_modules/next/dist/docs/` before writing Next code. Left for the user to keep or drop.
 
 ### 2026-12-26 (decision: AI-drafted search set counts; evals E40, search PASS)
 

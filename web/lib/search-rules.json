@@ -1,0 +1,48 @@
+{
+  "generated_from": "pipeline/config/search.yaml (moviegraph search-parity); do not edit",
+  "version": 1,
+  "genre_words": {
+    "sci-fi": "science fiction",
+    "scifi": "science fiction",
+    "science fiction": "science fiction",
+    "horror": "horror",
+    "comedy": "comedy",
+    "comedies": "comedy",
+    "thriller": "thriller",
+    "thrillers": "thriller",
+    "western": "western",
+    "westerns": "western",
+    "war film": "war",
+    "war movie": "war",
+    "musical": "musical",
+    "musicals": "musical",
+    "animated": "animation",
+    "animation": "animation",
+    "cartoon": "animation",
+    "documentary": "documentary",
+    "documentaries": "documentary",
+    "romance": "romance",
+    "romantic": "romance",
+    "rom-com": [
+      "romance",
+      "comedy"
+    ],
+    "romcom": [
+      "romance",
+      "comedy"
+    ],
+    "noir": "film noir",
+    "fantasy": "fantasy",
+    "crime": "crime",
+    "mystery": "mystery",
+    "biopic": "biography",
+    "sports": "sport",
+    "family film": "family",
+    "kids": "family"
+  },
+  "candidates": 50,
+  "results": 10,
+  "like_similars": 20,
+  "like_weight": 0.5,
+  "title_cutoff": 0.85
+}

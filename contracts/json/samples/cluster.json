@@ -1,0 +1,12 @@
+{
+  "cluster_id": 3,
+  "name": "Example Crime Thrillers",
+  "description": "Placeholder description used only to test the contract.",
+  "size": 2,
+  "top_keywords": ["revenge", "corruption"],
+  "parent": null,
+  "subclusters": [{"cluster_id": 70, "name": "Example Heist Films", "size": 1}],
+  "representatives": [{"qid": "Q1", "title": "Example Film", "year": 1995}],
+  "films": [{"qid": "Q1", "title": "Example Film", "year": 1995, "popularity": 120.5},
+            {"qid": "Q2", "title": "Another Film", "year": 2010, "popularity": 40.0}]
+}

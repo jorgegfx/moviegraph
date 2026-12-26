@@ -19,7 +19,8 @@ FEATURES = DATA / "features"   # one Parquet per feature block: qid + vector
 SIMILARS = DATA / "similars"   # one Parquet per weights variant
 EVALS = DATA / "evals"         # MovieLens join and co-like counts (local only, never published)
 RUNS = DATA / "runs"           # local run registry: one folder per run
-GRAPH = DATA / "graph"         # one folder per variant: edges, bridges, and the map and 2-hop JSON
+GRAPH = DATA / "graph"         # one folder per variant: edges and bridges
+SITE = DATA / "site"           # one folder per variant: the static JSON the site reads, synced to the CDN as is
 
 
 def load_config(name: str) -> dict[str, Any]:

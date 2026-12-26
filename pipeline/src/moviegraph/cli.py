@@ -360,6 +360,55 @@ def graph(variant: Variant = None) -> None:
                f"{x['files']} 2-hop files (median {x['hood_median']}, max {x['hood_max']} films)")
 
 
+@app.command("site-json")
+def site_json(variant: Variant = None) -> None:
+    """The site's per-movie and per-cluster JSON -> data/site/<variant>/movie/, cluster/ (contracts/json; needs
+    `similars`, `evidence`, `cluster-table` and the reason job's output). `graph` writes map.json and graph/ there."""
+    from . import site
+
+    _logged("site-json")
+    r = site.run(variant)
+    typer.echo(f"{r['movies']} movie files ({r['top5_with_reason']} of the top-5 candidates with a reason, "
+               f"{r['candidates_with_reason']} in all); {r['clusters']} cluster files")
+
+
+@app.command("search-parity")
+def search_parity(variant: Variant = None) -> None:
+    """Write web/lib/search-rules.json (from config/search.yaml) and data/search/parity.json (Python's parses and
+    top-10 results for the 60 eval queries, the shared parse cases and fuzzy-title variants), which the web search
+    must match (web: npm run check:search-parse)."""
+    import json
+
+    import polars as pl
+
+    from evals.metrics.search import QUERIES
+
+    from .search import RULES_JSON, Searcher, parity, rules
+    from .settings import DATA, REPO
+
+    (REPO / RULES_JSON).write_text(json.dumps(rules(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    cases = json.loads((REPO / "contracts" / "search_parse_cases.json").read_text(encoding="utf-8"))["cases"]
+    extra = ["something like Arival", "films like The Godfathr", "like Zzzz Unknown", "movies like Heat, from the 90s",
+             "westerns 1960 to 1975", "dramas since 2015", "the 70s", "comedies until 1990", "sci-fi in 1999"]
+    queries = pl.read_csv(QUERIES)["query"].to_list() + [c["query"] for c in cases] + extra
+    out = DATA / "search" / "parity.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(parity(Searcher(variant), queries), ensure_ascii=False), encoding="utf-8")
+    typer.echo(f"{RULES_JSON}; {out} ({len(queries)} queries)")
+
+
+@app.command("dev-db")
+def dev_db(variant: Variant = None, replace: bool = typer.Option(False, help="drop and recreate existing tables")) -> None:
+    """Development load of the published tables into NEON_DATABASE_URL, for building the search route. Not the
+    gated publish: rows are tagged dev-<time> and nothing is marked published (publish/dev_db.py)."""
+    import json
+
+    from .publish import dev_db as d
+
+    _logged("dev-db")
+    typer.echo(json.dumps(d.run(variant, replace), indent=2))
+
+
 for name in ["publish"]:
     def _cmd(name: str = name) -> None:
         raise NotImplementedError(f"'{name}' is not implemented yet; see docs/spec.md milestones")

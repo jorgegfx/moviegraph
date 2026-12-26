@@ -1,4 +1,4 @@
-"""Static graph JSON for the site (contracts/json/map.schema.json, graph.schema.json) -> data/graph/<variant>/json/.
+"""Static graph JSON for the site (contracts/json/map.schema.json, graph.schema.json) -> data/site/<variant>/.
 
 - `map.json`: the `graph.map_top_n` most popular films, the edges among them, and the broad clusters (for colours
   and the legend). Nodes sit at their 2D UMAP position (`map.parquet`); the site sizes them by popularity.
@@ -16,7 +16,7 @@ from typing import Any
 
 import polars as pl
 
-from ..settings import CATALOG, DATA, GRAPH, SIMILARS, load_config
+from ..settings import CATALOG, DATA, GRAPH, SIMILARS, SITE, load_config
 
 
 def nodes(films: pl.DataFrame, assignments: pl.DataFrame, map2d: pl.DataFrame, bridges: pl.DataFrame) -> pl.DataFrame:
@@ -80,9 +80,10 @@ def run(variant: str | None = None) -> dict[str, int]:
     edges = pl.read_parquet(gdir / "edges.parquet")
     node_df = nodes(pl.read_parquet(CATALOG / "films.parquet"), pl.read_parquet(cdir / "assignments.parquet"),
                     pl.read_parquet(cdir / "map.parquet"), pl.read_parquet(gdir / "bridges.parquet"))
-    out = gdir / "json"
-    shutil.rmtree(out, ignore_errors=True)  # this step's own output: no stale per-film files
+    out = SITE / variant
+    shutil.rmtree(out / "graph", ignore_errors=True)  # this step's own output: no stale per-film files
     (out / "graph").mkdir(parents=True)
+    shutil.rmtree(gdir / "json", ignore_errors=True)  # the old location (before 2026-12-26)
     m = map_file(node_df, edges, pl.read_parquet(cdir / "clusters_table.parquet"), g["map_top_n"])
     (out / "map.json").write_text(json.dumps(m, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 

@@ -1,13 +1,42 @@
-import { getMovie } from "@/lib/cdn";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import FilmRow from "@/components/FilmRow";
+import Similars from "@/components/Similars";
+import { getCluster, getMovie } from "@/lib/cdn";
 
-export default async function MoviePage({ params }: { params: Promise<{ qid: string }> }) {
+export async function generateMetadata({ params }: PageProps<"/movie/[qid]">) {
+  const movie = await getMovie((await params).qid);
+  return { title: movie ? `${movie.title} (${movie.year}) · MovieGraph` : "Not found · MovieGraph" };
+}
+
+export default async function MoviePage({ params }: PageProps<"/movie/[qid]">) {
   const { qid } = await params;
   const movie = await getMovie(qid);
+  if (!movie) notFound();
+  const cluster = await getCluster(movie.cluster_id);
+
   return (
-    <main>
-      <h1>{movie.title} ({movie.year})</h1>
-      <p>{movie.overview} <a href={movie.wikipedia_url}>Wikipedia</a></p>
-      {/* TODO: weight sliders (client component using lib/reweight), similars list, "Same series" row, TMDB/IMDb links */}
+    <main className="movie">
+      <header>
+        <h1>{movie.title} <span className="muted">({movie.year})</span></h1>
+        <p className="meta">
+          {movie.genres.join(" · ")}
+          {cluster && <> · in <Link href={`/cluster/${cluster.cluster_id}`}>{cluster.name}</Link></>}
+        </p>
+      </header>
+      <p className="overview">{movie.overview}</p>
+      <p className="links">
+        <a href={movie.wikipedia_url}>Wikipedia</a>
+        {movie.tmdb_id && <a href={`https://www.themoviedb.org/movie/${movie.tmdb_id}`}>TMDB</a>}
+        {movie.imdb_id && <a href={`https://www.imdb.com/title/${movie.imdb_id}/`}>IMDb</a>}
+        <Link href={`/graph?focus=${movie.qid}`}>Show on the map</Link>
+      </p>
+      <Similars candidates={movie.candidates} directorCap={movie.director_cap ?? null} />
+      <FilmRow title="Same series" films={movie.same_series} />
+      <FilmRow title="More from this director" films={movie.more_from_director} />
+      <footer className="credit">
+        Overview from <a href={movie.wikipedia_url}>Wikipedia</a> (CC BY-SA 4.0); data from Wikidata (CC0).
+      </footer>
     </main>
   );
 }

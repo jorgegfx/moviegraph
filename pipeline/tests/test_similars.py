@@ -487,3 +487,39 @@ def test_repaired_name_drops_false_words_or_falls_back_to_genre():
         == "Drama Films"
     assert repaired_name("Pixar's Whimsical Animated Classics", ["pixar"], "animation (99%)") \
         == "Whimsical Animated Classics"
+
+
+def test_site_movie_and_cluster_files():
+    from moviegraph.site import candidates, cluster_files, movie_files
+
+    films = pl.DataFrame({"qid": ["Q1", "Q2", "Q3"], "title": ["A", "B", "C"], "year": [2000, 2001, 1990],
+                          "popularity": [9.0, 5.0, 7.0], "overview": ["o", None, "c"], "wikipedia_url": ["u"] * 3,
+                          "tmdb_id": [None, "1", None], "imdb_id": [None, None, "tt1"],
+                          "series_qids": [["S"], ["S"], []], "director_qids": [["D"], ["D"], ["D"]]})
+    sim = pl.DataFrame({"qid": ["Q1", "Q1"], "similar_qid": ["Q3", "Q2"], "rank": [1, 2], "score": [0.9, 0.8],
+                        "bs_movie_doc": [0.9, 0.7], "bs_era": [1.0, 0.5], "same_director": [True, False]})
+    labels = pl.DataFrame({"qid": ["Q1"], "similar_qid": ["Q3"], "reason_labels": [["similar premise"]]})
+    reasons = pl.DataFrame({"source": ["Q1"], "target": ["Q3"], "reason_text": ["Both are tense."]})
+    c = candidates(sim, labels, reasons, films)["Q1"]
+    assert [x["qid"] for x in c] == ["Q3", "Q2"] and c[0]["reason_text"] == "Both are tense."
+    assert c[1]["reason_text"] is None and c[1]["reason_labels"] == [] and c[0]["block_scores"] == {"movie_doc": 0.9, "era": 1.0}
+    m = movie_files(films, {"Q1": {"drama"}}, {"Q1": 0, "Q2": 0, "Q3": 1}, {"Q1": c}, 2)
+    assert set(m) == {"Q1"}
+    m = m["Q1"]
+    assert m["same_series"] == [{"qid": "Q2", "title": "B", "year": 2001}]
+    assert [x["qid"] for x in m["more_from_director"]] == ["Q3"] and m["director_cap"] == 2 and m["genres"] == ["drama"]
+    table = pl.DataFrame({"cluster_id": [0, 5], "parent_id": [None, 0], "name": ["Broad", "Sub"], "description": ["d", "s"],
+                          "size": [3, 2], "top_keywords": [["k"], []], "representative_qids": [["Q1"], ["Q2"]]})
+    a = pl.DataFrame({"qid": ["Q1", "Q2", "Q3"], "cluster_id": [0, 0, 0], "subcluster_id": [5, 5, None]})
+    cl = cluster_files(table, a, films)
+    assert [f["qid"] for f in cl[0]["films"]] == ["Q1", "Q3", "Q2"] and cl[0]["subclusters"][0]["cluster_id"] == 5
+    assert cl[5]["parent"] == {"cluster_id": 0, "name": "Broad"} and len(cl[5]["films"]) == 2
+
+
+def test_edges_take_pair_reasons():
+    from moviegraph.graph.edges import build
+
+    sim = pl.DataFrame({"qid": ["Q2"], "similar_qid": ["Q1"], "rank": [1], "score": [0.9]})
+    a = pl.DataFrame({"qid": ["Q1", "Q2"], "cluster_id": [0, 0]})
+    r = pl.DataFrame({"source": ["Q1"], "target": ["Q2"], "reason_text": ["Both are tense."]})
+    assert build(sim, a, 5, r)["reason_text"].to_list() == ["Both are tense."]

@@ -1,5 +1,5 @@
 // Validates sample JSON files against contracts/json schemas (run in CI).
-import Ajv from "ajv";
+import Ajv from "ajv/dist/2020.js"; // the schemas declare draft 2020-12
 import { readFileSync, readdirSync } from "node:fs";
 
 const dir = new URL("../../contracts/json/", import.meta.url);

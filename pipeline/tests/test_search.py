@@ -81,3 +81,12 @@ def test_search_scores_with_pooled_grades(tmp_path):
     pl.DataFrame({"query_id": ["s1", "s1"], "qid": ["Q9", "Q8"], "grade": ["3", ""]}).write_csv(pool)
     s = scores(Fake(), path, pool)
     assert s["search_ndcg10"] == 1.0 and s["search_ndcg10_listed"] < 1.0 and s["search_ndcg10_source"] == "listed+pooled"
+
+
+def test_web_search_rules_match_config():
+    """web/lib/search-rules.json is generated from config/search.yaml (`moviegraph search-parity`); rerun it after
+    changing the config, or the web route parses differently from the evaluated search."""
+    from moviegraph.search import RULES_JSON, rules
+    from moviegraph.settings import REPO
+
+    assert json.loads((REPO / RULES_JSON).read_text(encoding="utf-8")) == rules()

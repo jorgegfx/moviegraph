@@ -60,3 +60,21 @@ export interface NeighbourhoodFile {
   nodes: (GraphNode & { hop: 0 | 1 | 2 })[]; // at most 31: the film, its top 5, their top 5
   edges: GraphEdge[];
 }
+
+// Mirrors contracts/json/cluster.schema.json (pipeline: site/__init__.py). Keep in sync.
+export interface ClusterRef {
+  cluster_id: number;
+  name: string;
+}
+
+export interface ClusterFile {
+  cluster_id: number;
+  name: string;
+  description: string | null;
+  size: number;
+  top_keywords: string[];
+  parent: ClusterRef | null; // the broad cluster of a sub-cluster
+  subclusters: (ClusterRef & { size: number })[];
+  representatives: { qid: string; title: string; year: number }[];
+  films: { qid: string; title: string; year: number; popularity: number }[]; // every member, most popular first
+}

@@ -194,3 +194,23 @@ class Searcher:
         results = sorted(cands, key=lambda q: -score[q])[: self.cfg["results"]]
         return {"query": query, "parsed": p.as_dict(), "candidates": cands, "results": results,
                 "scores": [round(score[q], 4) for q in results], "grounding": grounding(results, cands)}
+
+
+RULES_JSON = "web/lib/search-rules.json"  # generated from config/search.yaml by `moviegraph search-parity`
+
+
+def rules(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The parse and retrieval settings the web route needs, in config order (the order breaks ties in genre
+    matching, as in `Parser`)."""
+    cfg = cfg or load_config("search")
+    keys = ["candidates", "results", "like_similars", "like_weight", "title_cutoff"]
+    return {"generated_from": "pipeline/config/search.yaml (moviegraph search-parity); do not edit",
+            "version": cfg["version"], "genre_words": cfg["genre_words"], **{k: cfg[k] for k in keys}}
+
+
+def parity(searcher: Searcher, queries: list[str]) -> dict[str, Any]:
+    """Python's parses and top-10 results for `queries`, with the title index in the parser's order, for the web
+    route's parity checks (web/scripts/check-search-parse.ts)."""
+    return {"titles": list(searcher.parser.titles.items()),
+            "cases": [{"query": q, "parsed": searcher.parser.parse(q).as_dict(), "results": searcher.search(q)["results"]}
+                      for q in queries]}

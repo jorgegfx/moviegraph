@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cluster/{id}.json",
+  "description": "One cluster, broad or sub (pipeline: site/__init__.py; the clusters table in contracts/schema.sql).",
+  "type": "object",
+  "required": ["cluster_id", "name", "description", "size", "top_keywords", "parent", "subclusters", "representatives", "films"],
+  "properties": {
+    "cluster_id": {"type": "integer", "minimum": 0},
+    "name": {"type": "string"},
+    "description": {"type": ["string", "null"]},
+    "size": {"type": "integer", "minimum": 0},
+    "top_keywords": {"type": "array", "items": {"type": "string"}},
+    "parent": {
+      "description": "The broad cluster of a sub-cluster; null for a broad cluster.",
+      "type": ["object", "null"],
+      "required": ["cluster_id", "name"]
+    },
+    "subclusters": {
+      "type": "array",
+      "items": {"type": "object", "required": ["cluster_id", "name", "size"]}
+    },
+    "representatives": {
+      "type": "array",
+      "items": {"type": "object", "required": ["qid", "title", "year"]}
+    },
+    "films": {
+      "description": "Every member, most popular first.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["qid", "title", "year", "popularity"],
+        "properties": {"qid": {"type": "string", "pattern": "^Q[0-9]+$"}, "popularity": {"type": "number"}}
+      }
+    }
+  }
+}

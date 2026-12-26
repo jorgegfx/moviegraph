@@ -5,8 +5,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
-    "check:contracts": "node scripts/check-contracts.mjs"
+    "typecheck": "next typegen && tsc --noEmit",
+    "check:contracts": "node scripts/check-contracts.mjs",
+    "data": "node scripts/serve-data.mjs",
+    "check:site": "node scripts/check-site-files.mjs",
+    "check:search-parse": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-search-parse.ts",
+    "check:search-results": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-search-results.ts"
   },
   "dependencies": {
     "next": "latest",
