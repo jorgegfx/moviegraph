@@ -16,7 +16,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 | 4. Groups | 4 | Exit check passes again (2026-12-26): names v9, false membership claims 0 (E39); name fit reported, raw judge 0.912, uncalibrated | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27), challenged 2026-12-25: a second review would set 13 of the 60 labels to `n`, giving 0.774, FAIL; names v5 (F36) judge 0.894, FAIL (E32); v6 with duplicate regeneration (F37) 0.903 on the raw judge share (E33); on 53 AI-drafted labels the user accepted, the calibrated fit is 0.423, FAIL (E34); next: names v7 or the judge's question; `clusters` table export built |
 | 5. Reasons and eval gate | 5 | Exit check passed (2026-12-25); open items | Reason faithfulness PASS: 967 of 1,000 supported, 95% low 0.954 (E31), with reason v7, evidence without per-film premise lines (F35), and the copied-name and mixed-line checks with a retry (F34). History: v5 0.691 (E28), v7 0.925 (E29), with the retry 0.9494 (E30). Open: `judge_human_agreement` left unmeasured by the user's decision (2026-12-26; no human labels; the reasoning judge agrees 0.906 with the AI-assisted labels, F28), so the full gate cannot pass yet; the eval harness in CI. The margin is 3 sentences |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | In progress | Graph built early (2026-12-24): edges, bridges, `map.json`, 2-hop files, with contracts. Search v1 in Python and its checks PASS (2026-12-26, E40: nDCG@10 0.632 on AI-drafted queries with pooled AI grades, grounding 1.0). Web search route built and matching Python 77/77 (2026-12-26). Still to do: the first gated run in Neon and R2 (blocked while judge_human_agreement is unmeasured) |
-| 7. Web, write-up | 7 | In progress (2026-12-26) | Web plan steps 1–4 built locally: site JSON and a dev CDN, the movie page, search (embedding parity checked: cosine 1.000000), the graph page. Next: the cluster and about pages; deploy waits on the gate |
+| 7. Web, write-up | 7 | In progress (2026-12-26) | Web plan steps 1–5 built locally: site JSON and a dev CDN, the movie page, search (embedding parity checked: cosine 1.000000), the graph page, the cluster and about pages. Next: deploy (step 6), which waits on the gate |
 
 ### Step 0 checklist
 
@@ -80,6 +80,39 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Spot-check of the winner reviewed by eye: about 38 of 47 (user, E21)
 
 ## Log
+
+### 2026-12-26 (R2 credentials checked)
+
+- The user filled the R2 settings in the repo-root `.env`. Checked without printing values: account id, key id, secret and bucket (`moviegraph`) set; `R2_PUBLIC_BASE` empty.
+- With the publish client (`publish/to_r2.py`): the bucket is reachable and empty; a test object was written gzipped with its headers kept, read back and deleted (bucket empty again). Reading the bucket's CORS settings is denied, as expected for an object-only token, so CORS has to be set in the Cloudflare dashboard.
+- Still needed before a publish: the bucket's public URL in `R2_PUBLIC_BASE`, a CORS rule for GET (the map page fetches `map.json` and the graph files from the browser), and the gate decision.
+
+### 2026-12-26 (publish code: R2 and Neon, gated)
+
+- The user asked for the deploy steps, then for the R2 and Neon publish code to be written while they set up the accounts and decide on the gate (label reasons, change the spec, or stay blocked).
+- **`moviegraph publish`** (`publish/release.py`, `to_r2.py`, `to_postgres.py`; `make publish` runs evals first). It refuses unless every gate check passes on the run, the run's inputs are unchanged since it started, and the site JSON is complete and newer than those inputs. Then R2 (gzipped JSON under `<run_id>/`, resumable by ETag, manifest last), then Neon (one transaction; `pipeline_runs` keeps its history), then the local run record. There is no flag to skip the gate.
+- **Switching:** Neon at the commit; the pages when Vercel's `NEXT_PUBLIC_CDN_BASE` points at `<R2_PUBLIC_BASE>/<run_id>` and the site redeploys (new `.env` key `R2_PUBLIC_BASE`). Old prefixes are the rollback. Threat: for the minutes between the commit and the redeploy, search reads the new tables while pages read the old JSON.
+- **Storage:** the user reports 0.23 GB used in Neon for the dev load. Measured: the database is 198 MB: `similar_movies` 115 MB (96 heap, 19 index; 500,000 rows), `movie_docs` 65 MB (doc text 24 MB, embeddings 13 MB, HNSW index 17 MB), `movies` 9 MB. A publish over a live run would hold two copies until the commit, about 0.43 GB of the 0.5 GB. So when no run is published yet (the first publish, over the dev tables), the loader now drops and commits the old tables first, and the peak stays at one copy. Later publishes still peak at two copies. Option, not taken: Neon only needs the first 20 similars per film (the search route's limit; the pages read all 50 from R2), which would cut 300,000 rows; that is a contract and spec change.
+- **Checks:** 6 new tests (fake R2 client: gzip, headers, resume, manifest last; gate missing or failing; stale inputs, changed config, incomplete site; the schema keeps `pipeline_runs`); 128 tests and ruff pass. The dry run on the real data (E40) refuses with one problem only, `judge_human_agreement: missing`, so the freshness and completeness checks pass on the real files. Not yet run against R2 or a production database. boto3 added to the pipeline dependencies (already in the environment, 1.45.5).
+
+### 2026-12-26 (web step 5: the cluster and about pages)
+
+- **`/cluster/[id]`:** name, size and level, the LLM-written description, the shared themes (`top_keywords`), a "Part of" link for a sub-cluster or the list of sub-clusters for a broad one, the typical films, then every member most viewed first (60, then "Show all"). A credit line says the name and description were written by a local model. Non-numeric or unknown ids give a not-found page.
+- **`/graph?cluster=<id>`** (the cluster page's "Show on the map"; a sub-cluster links to its broad parent, since the map colours broad clusters): lights that cluster, opens the legend and moves the camera to it. Choosing a cluster in the legend does the same; clearing it zooms back out.
+  - Found in Chrome: with every title of a lit cluster forced on, the cluster was an unreadable blob. Titles are now forced only for a hover and for bridges; a lit cluster keeps Sigma's label density.
+- **`/about`:** how the similar films (the four default slider groups), reasons (Llama 3.1 8B writes, Qwen3 8B checks a 1,000 sample), clusters, the map and search are made; the gate table from E40 with `judge_human_agreement` shown as not measured; the threats (AI-drafted search queries and pooled grades, listed-only nDCG 0.24; an LLM judge without measured human agreement; co-rating is not similarity); credits (Wikidata CC0, Wikipedia CC BY-SA 4.0, MovieLens offline only, no TMDB or IMDb data, no posters and why).
+  - The numbers are copied by hand from eval-runs E40 and have to be updated with each published run. Claims checked against the records before writing: test recall@20 0.554 against 0.330 on 112 held-out pairs (E20, not 110 as first drafted); style is the film movement or tradition from the premise prompt, not tone words (first draft was wrong).
+- Checked in Chrome: cluster 2 (broad, 504 films, 9 sub-clusters), cluster 100 (sub, "Part of Modern Horror Anthologies"), `/graph?cluster=2`, `/cluster/9999` and `/cluster/abc`, `/about`; no console errors. typecheck and `next build` pass. Next: step 6, deploy, blocked by the gate.
+
+### 2026-12-26 (film images measured; the user keeps the site without them)
+
+- The user asked whether the site can show each film's image, if that is legal. ADR 0001 says "No posters"; any images need a decision recorded there first.
+- **Measured on Wikidata** (one-off script, not in the repo; Commons files only, which are freely licensed by Commons policy):
+  - Film poster (P3383): 44 of the top 2,000 films (2.2%), 260 of 10,000 (2.6%), almost all from before 1970, when US posters often entered the public domain.
+  - Poster or any image (P18): 424 of 2,000 (21.2%), 1,516 of 10,000 (15.2%). By eye these are often not posters: trailer frames, cast photos at premieres, title logos (e.g. "Men in black 3.svg", "Time Travel Method-2.svg").
+  - Licences, random 50 of those files: public domain 23, CC BY-SA (1.0–4.0) 20, CC BY (2.0–4.0) 6, CC0 1. CC BY and BY-SA need per-image credit (author, licence, link).
+- **Not usable:** the posters on English Wikipedia are non-free files used under Wikipedia's own fair-use policy; that claim does not pass to reusers, and the CC BY-SA licence of the text does not cover them. TMDB images are excluded by ADR 0001 (AI clause) and are studio-copyrighted. Not legal advice.
+- **Decision (user, same day): keep the site without images.** ADR 0001 stands unchanged.
 
 ### 2026-12-26 (web step 4: the graph page)
 

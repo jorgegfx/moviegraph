@@ -409,10 +409,16 @@ def dev_db(variant: Variant = None, replace: bool = typer.Option(False, help="dr
     typer.echo(json.dumps(d.run(variant, replace), indent=2))
 
 
-for name in ["publish"]:
-    def _cmd(name: str = name) -> None:
-        raise NotImplementedError(f"'{name}' is not implemented yet; see docs/spec.md milestones")
-    app.command(name=name)(_cmd)
+@app.command()
+def publish(variant: Variant = None,
+            run: str = typer.Option(None, help="run_id to publish (default: the variant's latest eval run)"),
+            dry_run: bool = typer.Option(False, "--dry-run", help="only the gate and freshness checks")) -> None:
+    """Publish one evaluated run: R2 (site JSON under <run_id>/), then Neon (tables in one transaction). Refuses
+    unless every gate check passes and the run's inputs are unchanged (publish/release.py)."""
+    from .publish import release
+
+    _logged("publish")
+    release.run(variant, run, dry_run, say=typer.echo)
 
 
 if __name__ == "__main__":

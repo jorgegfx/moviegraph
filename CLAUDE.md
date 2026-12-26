@@ -22,6 +22,7 @@ uv run moviegraph pairs llm_embedding_style hand_built --baseline llm_embedding_
 uv run moviegraph benchmark --prompt premise --spotcheck   # one prompt on the 50 spot-check films (or --n 100 random); needs Ollama
 uv run moviegraph search-parity                    # web/lib/search-rules.json + data/search/parity.json
 uv run moviegraph dev-db                           # dev load into NEON_DATABASE_URL (not the gated publish; --replace)
+uv run moviegraph publish --dry-run                # gate + freshness checks only; without the flag: R2 then Neon (make publish runs evals first)
 make reasons HOURS=1.5                             # resumable LLM session; needs Ollama running
 ```
 

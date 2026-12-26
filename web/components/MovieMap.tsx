@@ -15,6 +15,17 @@ import type { SearchResponse } from "@/lib/search/run";
 type MapSigma = Sigma<NodeAttrs, EdgeAttrs>;
 type Hover = { kind: "node"; qid: string } | { kind: "edge"; edge: GraphEdge } | null;
 
+/** Move the camera to a cluster's films (display coordinates are 0–1 across the whole graph). */
+function frameCluster(s: MapSigma, cluster: number) {
+  const g = s.getGraph();
+  const pts = g.filterNodes((_, a) => a.cluster_id === cluster).map((n) => s.getNodeDisplayData(n)).filter((d) => d != null);
+  if (pts.length === 0) return;
+  const xs = pts.map((d) => d.x), ys = pts.map((d) => d.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const ratio = Math.min(1, Math.max(0.12, 1.3 * Math.max(x1 - x0, y1 - y0)));
+  s.getCamera().animate({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, ratio }, { duration: 400 });
+}
+
 function MapSearch({ onPick }: { onPick: (qid: string) => void }) {
   const [q, setQ] = useState("");
   const [res, setRes] = useState<SearchResponse | null>(null);
@@ -50,7 +61,7 @@ function MapSearch({ onPick }: { onPick: (qid: string) => void }) {
   );
 }
 
-export default function MovieMap({ focus }: { focus: string | null }) {
+export default function MovieMap({ focus, initialCluster = null }: { focus: string | null; initialCluster?: number | null }) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const sigmaRef = useRef<MapSigma | null>(null);
@@ -59,10 +70,10 @@ export default function MovieMap({ focus }: { focus: string | null }) {
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState<string | null>(null); // a ?focus= film with no graph file: show the full map
   const [hover, setHover] = useState<Hover>(null);
-  const [cluster, setCluster] = useState<number | null>(null);
+  const [cluster, setCluster] = useState<number | null>(initialCluster);
   const [bridges, setBridges] = useState(false);
   // The reducers read the latest view state from here, so a hover only refreshes Sigma instead of rebuilding it.
-  const view = useRef({ hover: null as Hover, cluster: null as number | null, bridges: false });
+  const view = useRef({ hover: null as Hover, cluster: initialCluster, bridges: false });
 
   useEffect(() => {
     getMap().then(setMap).catch((e) => setError(`Could not load the map: ${e.message ?? e}`));
@@ -110,8 +121,8 @@ export default function MovieMap({ focus }: { focus: string | null }) {
       const out: Partial<NodeDisplayData> = { labelColor: fg, backdropColor: bg };
       const hop = graph.getNodeAttribute(key, "hop");
       if (!keep(key)) return { ...out, color: dim, label: null };
-      if (hop === 0 || hop === 1 || (filtering() && !view.current.bridges) || (view.current.bridges && !view.current.hover))
-        out.labelVisibility = "visible";
+      // Force titles only where few films are lit (a hover, the bridges); a lit cluster keeps Sigma's label density.
+      if (hop === 0 || hop === 1 || view.current.hover != null || view.current.bridges) out.labelVisibility = "visible";
       if (view.current.hover?.kind === "node" && key === view.current.hover.qid) out.size = data.size * 1.3;
       return out;
     };
@@ -142,15 +153,26 @@ export default function MovieMap({ focus }: { focus: string | null }) {
       s.on("clickNode", ({ node }) => { if (node !== focus) router.push(`/graph?focus=${node}`); });
       sigma = s;
       sigmaRef.current = s;
+      if (view.current.cluster != null) frameCluster(s, view.current.cluster);
     });
     return () => { dead = true; sigma?.kill(); sigmaRef.current = null; };
   }, [map, nb, focus, missing, router]);
 
   useEffect(() => {
-    view.current.cluster = cluster;
     view.current.bridges = bridges;
     sigmaRef.current?.refresh();
-  }, [cluster, bridges]);
+  }, [bridges]);
+
+  const firstCluster = useRef(true);
+  useEffect(() => {
+    view.current.cluster = cluster;
+    const s = sigmaRef.current;
+    if (firstCluster.current) { firstCluster.current = false; return; } // the initial cluster is framed on build
+    if (!s) return;
+    s.refresh();
+    if (cluster != null) frameCluster(s, cluster);
+    else s.getCamera().animate({ x: 0.5, y: 0.5, ratio: 1, angle: 0 }, { duration: 400 });
+  }, [cluster]);
 
   const pick = (qid: string) => router.push(`/graph?focus=${qid}`);
   const centre = nb?.nodes.find((n) => n.hop === 0);
@@ -196,7 +218,7 @@ export default function MovieMap({ focus }: { focus: string | null }) {
               <>
                 <label className="toggle"><input type="checkbox" checked={bridges} onChange={(e) => { setBridges(e.target.checked); setCluster(null); }} />
                   {" "}Show bridge films ({bridgeCount}): films linked into three or more clusters</label>
-                <details className="legend">
+                <details className="legend" open={initialCluster != null}>
                   <summary>Clusters ({map.clusters.length}){cluster != null && <>: {clusterName(cluster)}</>}</summary>
                   <ul>
                     {[...map.clusters].sort((a, b) => b.size - a.size).map((c) => (

@@ -37,7 +37,9 @@ def _vec(v: np.ndarray) -> str:
     return "[" + ",".join(f"{x:.6f}" for x in v) + "]"
 
 
-def rows(variant: str) -> dict[str, list[tuple[Any, ...]]]:
+def rows(variant: str, run_id: str | None = None) -> dict[str, Any]:
+    """The four published tables' rows for the variant, tagged with run_id (default: a `dev-<time>` id). Also used
+    by the gated publish (publish/to_postgres.py)."""
     from ..features.genres import top_level_genres
 
     films = pl.read_parquet(CATALOG / "films.parquet")
@@ -46,7 +48,7 @@ def rows(variant: str) -> dict[str, list[tuple[Any, ...]]]:
     cdir = DATA / "clusters" / variant
     a = {q: (c, s) for q, c, s in pl.read_parquet(cdir / "assignments.parquet").select("qid", "cluster_id", "subcluster_id").iter_rows()}
     m2 = {q: (x, y) for q, x, y in pl.read_parquet(cdir / "map.parquet").select("qid", "map_x", "map_y").iter_rows()}
-    run_id = time.strftime("dev-%Y%m%d-%H%M%S")
+    run_id = run_id or time.strftime("dev-%Y%m%d-%H%M%S")
     people = lambda qs: [names[q] for q in qs or [] if q in names] or None
     movies = [(r["qid"], r["title"], r["year"], sorted(genres.get(r["qid"], set())) or None, people(r["director_qids"]),
                people(r["writer_qids"]), r["overview"], r["wikipedia_url"], r["tmdb_id"], r["imdb_id"],

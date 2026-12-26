@@ -130,7 +130,7 @@ LLM outputs ──┘        │
                    knn.run ──► data/similars/<variant>.parquet   (rank, score, bs_<block>, same_director)
                        │
                        ▼
-          publish (not built) ──► per-film JSON ──► web/lib/reweight.ts (slider re-rank of the 50)
+          publish (built)     ──► per-film JSON ──► web/lib/reweight.ts (slider re-rank of the 50)
 ```
 
 ### 1. The variant picks the blocks and their settings
@@ -326,7 +326,14 @@ No winner yet (2026-12-21). By the user's spot-check, the best lists come from t
 
 ## Step 7: Publish
 
-`make publish` runs only after `make evals` passes the gate, and it sends results to two places, both tagged with the run's `run_id`. It is a stub today (`publish/to_postgres.py`, `publish/to_r2.py`) and comes in milestone 7.
+`make publish` runs `make evals`, then `moviegraph publish` (`publish/release.py`, built 2026-12-26, not yet run against R2 or a production database). It sends results to two places, both tagged with the run's `run_id`.
+
+1. **Checks** (all refuse; `--dry-run` stops after them): every gate threshold passes on the run's `eval_scores` (the variant's latest run in `data/runs/`, or `--run`); the config hashes equal today's; the measured inputs (similars, cluster assignments, the clusters table, `reasons.parquet`, movie documents and their embeddings) are no newer than the run; `data/site/<variant>/` has one movie and one graph file per film, one cluster file per cluster, and a `map.json` newer than those inputs. On 2026-12-26 the dry run on E40 refuses with one problem only: `judge_human_agreement: missing`.
+2. **R2** (`publish/to_r2.py`, boto3 on R2's S3 API): every JSON file under `<bucket>/<run_id>/`, gzipped (`Content-Encoding: gzip`), `Cache-Control: public, max-age=31536000, immutable`. A rerun skips files whose ETag (MD5 of the gzipped bytes) already matches, so an interrupted upload resumes. After a count check it writes `<run_id>/_manifest.json` (file counts, bytes, a digest), the completion marker.
+3. **Neon** (`publish/to_postgres.py`): in one transaction, drops and recreates the four data tables from `contracts/schema.sql`, COPYs the same rows as the dev load with the real `run_id`, unmarks every `pipeline_runs` row and inserts this run marked published. `pipeline_runs` is never dropped. When a run is already published, the database holds the old and new tables until the commit (2 × 198 MB of tables; Neon showed 0.23 GB used for one copy on 2026-12-26, against the free tier's 0.5 GB); when none is (the first publish, over the dev tables), the old tables are dropped and committed first, so the peak is one copy. The sizes before, at the peak and after are printed. `reason_evidence` stays empty, as in the dev load (nothing reads it).
+4. The local `run.json` gets `published: true`, `published_at` and `cdn_prefix`.
+
+Settings in the repo-root `.env`: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE` (the bucket's public URL) and `NEON_DATABASE_URL`.
 
 - **Neon (Postgres + pgvector):** the tables are loaded with `COPY`. The schema is [`contracts/schema.sql`](../contracts/schema.sql).
 - **Cloudflare R2 (static JSON):** one file per film, the cluster files, `map.json` and the 2-hop graph files. Their shapes are the JSON Schemas in [`contracts/json/`](../contracts/json/), each with a sample in `samples/`.
@@ -338,9 +345,9 @@ No winner yet (2026-12-21). By the user's spot-check, the best lists come from t
 | `clusters` | Name, description, parent, size, keywords, 10 representative QIDs | Exported to cluster JSON |
 | `movie_docs` | Document text, reception summary, 384-dim bge-small embedding (HNSW index) | The search API route |
 | `pipeline_runs` | Run ID, weights version, model versions, prompt fingerprints, scores, `published` | Audit and the write-up |
-| `graph_edges` | Source, target, score, reason, cluster-crossing flag | Exported to graph JSON |
+| `graph_edges` | Source, target, score, reason, cluster-crossing flag | Not in `schema.sql`: the edges are published only inside the graph JSON |
 
-The site switches to a new run atomically, so a visitor never sees half of one run and half of another. A change to a published shape means updating the contract, its sample, `web/lib/types.ts` and the pipeline writer together.
+Each side switches atomically: Neon at the commit, the pages when `NEXT_PUBLIC_CDN_BASE` (Vercel) is set to `<R2_PUBLIC_BASE>/<run_id>` and the site redeploys. Older prefixes stay in R2 as a rollback (point the variable back). Between the commit and the redeploy, pages read the previous run's JSON while search reads the new tables. A change to a published shape means updating the contract, its sample, `web/lib/types.ts` and the pipeline writer together.
 
 ## Step 8: Serving in the Next.js app
 
@@ -350,7 +357,8 @@ The Node app on Vercel only serves results; nothing is computed per visit except
 | --- | --- | --- |
 | `/movie/[qid]` | `movie/<qid>.json` on R2 | `lib/cdn.ts` fetches it, cached for 24 hours |
 | Weight sliders on the movie page | The 50 candidates' `block_scores` in that JSON | Built (2026-12-26): four slider groups (`lib/blocks.ts`); untouched they show the stored top 20, moved they re-rank with `lib/reweight.ts` |
-| `/cluster/[id]` | Cluster JSON on R2 | Static fetch |
+| `/cluster/[id]` | `cluster/<id>.json` on R2 | Built (2026-12-26): name, LLM description, shared themes, parent or sub-clusters, typical films, every member film (60 shown, then "Show all"), and a link to `/graph?cluster=<broad id>`, which lights that cluster and frames it |
+| `/about` | Nothing (static) | Built (2026-12-26): how similars, reasons, clusters and search are made, the gate table copied from eval-runs E40 (update it with each published run), its threats, and the CC BY-SA / CC0 credits |
 | `/graph` | `map.json`, then `graph/<qid>.json` on click | Built (2026-12-26): Sigma.js 4 (`components/MovieMap.tsx`, `lib/graph.ts`). The full map draws the 2,000 films at their UMAP positions, coloured by broad cluster and sized by log pageviews; hover lights a film's links, a toggle shows the 68 bridge films, the legend picks one cluster. `?focus=<qid>` (a click, a map search result or the movie page's link) draws that film's 2-hop file in a radial layout: the film, its top 5 on a ring, each second-hop film beside the first-hop film it is most similar to. Hovering a line shows the pair's reason; the side panel lists the top 5 with their reasons as text. A qid with no file falls back to the full map |
 | `/api/search?q=` | `movie_docs` + `movies` on Neon | The only server code (below) |
 
@@ -362,7 +370,7 @@ The Node app on Vercel only serves results; nothing is computed per visit except
 4. Runs one SQL query on Neon (`lib/search/run.ts`). It takes the top 50 searchable films by cosine, with the genre and year filters, minus the reference film, then adds the reference's first 20 stored similars that pass the filters. With a reference, the score is 0.5 × cosine to the query + 0.5 × cosine to the reference's document. The top 10 are returned. The scan is exact (ordering by an expression the HNSW index cannot serve): about 50 ms on 8,546 rows, and exactly the Python top 50, where the index at pgvector's default `ef_search` (40) returned 80% of them.
 5. Returns JSON with `s-maxage=86400`, so identical queries are cached for 24 hours.
 
-`npm run check:search-results` (needs `npm run dev` and the database) compares the route's top 10 with Python's: 77 of 77 identical, median 78 ms, p95 101 ms from the dev machine (2026-12-26). The cluster page is still a TODO.
+`npm run check:search-results` (needs `npm run dev` and the database) compares the route's top 10 with Python's: 77 of 77 identical, median 78 ms, p95 101 ms from the dev machine (2026-12-26). All four pages are built.
 
 **Development database:** `moviegraph dev-db` loads `contracts/schema.sql` and the active variant's tables into the database in `NEON_DATABASE_URL`: 10,000 movies, 243 clusters, 8,546 movie documents and 500,000 similar-movie rows without the evidence JSON, 197 MB. It skips the eval gate, tags rows `dev-<time>` and marks nothing published, so it is not the publish step. It refuses to touch existing tables without `--replace`. `web/next.config.ts` reads the repo-root `.env`, so the database URL lives in one file.
 
@@ -382,7 +390,8 @@ uv run moviegraph clusters                                # milestone 4
 uv run moviegraph cluster-table                           # the published clusters table, after the names
 uv run moviegraph graph                                   # edges, bridges, map.json and the 2-hop files
 make reasons HOURS=1.5                                    # milestone 5
-make publish                                              # milestone 7, gated on evals
+make publish                                              # evals, then moviegraph publish (gated)
+uv run moviegraph publish --dry-run                       # only the gate, freshness and completeness checks
 ```
 
 | Stage | State on 2026-12-21 |
@@ -401,4 +410,4 @@ make publish                                              # milestone 7, gated o
 | Site JSON: `movie/<qid>.json`, `cluster/<id>.json` (`moviegraph site-json`) | Built (2026-12-26); 10,000 movie files (49,021 of the 50,000 top-5 candidates with a reason), 243 cluster files; contracts `movie` and `cluster`; served locally by `npm run data` in `web/` |
 | LLM reasons and judge | Stubs (milestone 5) |
 | Search parser, eval set, web route | Built (2026-12-26): Python search and the 60-query eval (E40); the web route ports the parser and retrieval and matches Python on 77 of 77 queries; home-page search box; dev database loaded (`moviegraph dev-db`) |
-| Publish to Neon and R2, live site | Stubs (milestone 7) |
+| Publish to Neon and R2, live site | Publish built (2026-12-26): `moviegraph publish` with gate, freshness and completeness checks, R2 sync under `<run_id>/`, Neon load in one transaction; tested with a fake R2 client, not yet run for real (the gate fails on `judge_human_agreement`, and the R2 bucket and Vercel project are not set up) |

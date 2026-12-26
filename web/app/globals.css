@@ -92,3 +92,19 @@ main.graph-page { max-width: none; padding: 0; }
   .map-layout { grid-template-columns: 1fr; height: auto; }
   .map-canvas { height: 60vh; border-right: 0; border-bottom: 1px solid var(--line); }
 }
+
+/* Cluster page */
+.crumb { margin: 0 0 4px; font-size: 0.9rem; }
+.small-head { font-size: 0.95rem; margin-top: 4px; }
+.cluster .links { margin-top: 16px; }
+.subclusters { flex-direction: column; gap: 4px !important; }
+.members details summary { cursor: pointer; color: var(--accent); margin-top: 10px; }
+.members details ul { margin-top: 8px; }
+
+/* About page */
+.about h2 { margin-top: 28px; }
+.checks { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 8px 0; }
+.checks th, .checks td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.checks td:nth-child(2), .checks td:nth-child(3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.checks .pass { color: #2e8b57; }
+.checks .open { color: var(--muted); }
