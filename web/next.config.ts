@@ -14,6 +14,22 @@ if (existsSync(rootEnv)) {
   }
 }
 
-const nextConfig: NextConfig = {};
+// The search route's embedder (lib/embed.ts). transformers.js loads onnxruntime-node with createRequire, which the
+// file tracer cannot follow, so the runtime is listed by hand, Linux x64 only (Vercel's platform); the model comes from
+// web/models/ (scripts/fetch-model.mjs). Everything else onnxruntime ships (other platforms, the web build) and the
+// local transformers.js download cache are left out, to stay under Vercel's 250 MB function limit.
+const ORT = "./node_modules/onnxruntime-node";
+const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/api/search": ["./models/**/*", `${ORT}/package.json`, `${ORT}/dist/**/*`, `${ORT}/bin/napi-v*/linux/x64/**/*`],
+  },
+  outputFileTracingExcludes: {
+    "/api/search": [
+      `${ORT}/bin/napi-v*/darwin/**/*`, `${ORT}/bin/napi-v*/win32/**/*`, `${ORT}/bin/napi-v*/linux/arm64/**/*`,
+      "./node_modules/onnxruntime-web/**/*", "./node_modules/@huggingface/transformers/.cache/**/*",
+      "./node_modules/@img/sharp-wasm32/**/*",
+    ],
+  },
+};
 
 export default nextConfig;

@@ -2,7 +2,9 @@
   "name": "moviegraph-web",
   "private": true,
   "scripts": {
+    "predev": "node scripts/fetch-model.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/fetch-model.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",

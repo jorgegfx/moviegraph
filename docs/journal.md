@@ -81,6 +81,21 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Log
 
+### 2026-12-26 (search route prepared for Vercel)
+
+- **Found:** transformers.js loads `onnxruntime-node` with `createRequire`, so Next's file tracer left the runtime out of the search route: on Vercel, search would have failed with a missing module. The model came along only by accident, from transformers.js's download cache in `node_modules`, and at request time Vercel's read-only file system would have stopped a download.
+- **Fix:**
+  - `web/scripts/fetch-model.mjs` (run by `predev` and `prebuild`) fetches the four model files into the git-ignored `web/models/` at revision `ea104dac`, checking pinned SHA-256s. The model is the same file the parity check used: its hash equals the Hub's LFS oid and the cached copy's.
+  - `lib/embed.ts` reads only from there (`allowRemoteModels: false`, `dtype: fp32`).
+  - `next.config.ts` lists the model and onnxruntime-node's Linux x64 files for `/api/search`, and excludes the other platforms' binaries, onnxruntime-web, the old cache and sharp's wasm build.
+- **Measured:** the route's traced files total 191 MB on a Windows build (model 133.8, onnxruntime-node 46.2, transformers.js 7.5, Next 1.6). On Vercel's Linux build sharp's libvips replaces the Windows binary; estimated 205–210 MB against the 250 MB limit. Not yet confirmed on Vercel itself.
+- **Checked:** with the old download cache moved away, `check:search-results` gives 77 of 77 identical top 10 (median 78 ms, p95 115 ms); the first query, which loads the model, took 2.2 s. typecheck and `next build` pass.
+
+### 2026-12-26 (Vercel project name: moviegraph-explorer)
+
+- The user is choosing the Vercel name before setting up R2's public access and CORS. Checked by plain requests to `<name>.vercel.app`: `moviegraph`, `movie-graph` (someone else's Next.js app) and `filmgraph` are taken; `moviegraph-app`, `moviegraph-explorer`, `moviegraph-demo`, `moviegraph-web` and others answer `DEPLOYMENT_NOT_FOUND`. That shows no live deployment, not that the name is free; Vercel's import screen is the final check.
+- **Decision (user): `moviegraph-explorer`** (site address `https://moviegraph-explorer.vercel.app`). The R2 CORS rule allows GET and HEAD from it and from `http://localhost:3000`. Not yet created on Vercel; Cloudflare was down, so R2's public access and CORS are still to do.
+
 ### 2026-12-26 (R2 credentials checked)
 
 - The user filled the R2 settings in the repo-root `.env`. Checked without printing values: account id, key id, secret and bucket (`moviegraph`) set; `R2_PUBLIC_BASE` empty.

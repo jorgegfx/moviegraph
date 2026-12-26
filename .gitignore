@@ -12,3 +12,4 @@ node_modules/
 .next/
 .env*.local
 web/next-env.d.ts
+web/models/
