@@ -1,7 +1,7 @@
 name: web-ci
 on:
-  push: { paths: ["web/**", "contracts/**", "pipeline/config/search.yaml"] }
-  pull_request: { paths: ["web/**", "contracts/**", "pipeline/config/search.yaml"] }
+  push: { paths: ["web/**", "contracts/**", "pipeline/config/search.yaml", ".github/workflows/web-ci.yml"] }
+  pull_request: { paths: ["web/**", "contracts/**", "pipeline/config/search.yaml", ".github/workflows/web-ci.yml"] }
 jobs:
   build:
     runs-on: ubuntu-latest
