@@ -11,6 +11,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }  # runs the .ts check scripts with built-in type stripping
       - run: npm install
+        # onnxruntime-node's postinstall downloads optional GPU binaries from NuGet; CI never runs the embedder, and
+        # the download failed a run with ENETUNREACH (2026-12-27), so skip it. The CPU binaries ship in the package.
+        env: { ONNXRUNTIME_NODE_INSTALL: skip }
       - run: npm run typecheck
       - run: npm run check:contracts
       - run: npm run check:search-parse   # the TS parser against the shared cases (the Python parity part needs data/, local only)
