@@ -14,8 +14,8 @@ Pipeline (run from `pipeline/`, needs `uv`; copy `.env.example` to `.env` at the
 uv sync --extra dev
 uv run pytest -q                                   # all tests (same as `make test`)
 uv run pytest tests/test_prompts.py::test_render_and_missing_input -q   # one test
-uv run ruff check src tests evals                  # lint (CI runs this)
-uv run moviegraph prompts                          # load + validate every prompt file (CI runs this)
+uv run ruff check src tests evals                  # lint (run by hand: no pipeline CI)
+uv run moviegraph prompts                          # load + validate every prompt file (run by hand)
 uv run moviegraph features && uv run moviegraph similars && uv run moviegraph evals   # baseline + scores (--variant X)
 uv run moviegraph co-rating-ci hybrid hand_built --baseline hand_built   # seed spread, bootstrap CI, paired difference (--year-matched)
 uv run moviegraph pairs llm_embedding_style hand_built --baseline llm_embedding_style   # must-include pairs, dev split (--resolve fills QIDs; --split test only at the step 3 pick)
@@ -41,7 +41,7 @@ npm run check:search-results  # route top 10 vs Python; needs npm run dev and th
 npm run dev
 ```
 
-CI (`.github/workflows/`) runs only on path changes: pipeline-ci on `pipeline/**` or `contracts/**` (ruff, pytest, `moviegraph prompts`); web-ci on `web/**` or `contracts/**` (typecheck, check:contracts).
+CI (`.github/workflows/`) is web-ci only, on changes to `web/**`, `contracts/**` or `pipeline/config/search.yaml` (typecheck, check:contracts, check:search-parse). There is no pipeline CI: run ruff, pytest and `moviegraph prompts` by hand before committing pipeline changes.
 
 ## Architecture
 

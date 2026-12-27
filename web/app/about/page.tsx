@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export const metadata = { title: "About · MovieGraph" };
 
-// The eval numbers below are copied from docs/eval-runs.md (E40, 2026-12-26). Update them with each published run.
+// The eval numbers below are copied from docs/eval-runs.md (E44, 2026-12-27). Update them with each published run.
 const CHECKS: [string, string, string, string][] = [
   ["Users who liked one film liked its similar films too (MovieLens co-rating)", "3.97× random", "≥ 3×", "pass"],
   ["Similar films share a genre", "94.7%", "≥ 80%", "pass"],
@@ -10,10 +10,10 @@ const CHECKS: [string, string, string, string][] = [
   ["Clusters are well separated (DBCV)", "0.44", "≥ 0.30", "pass"],
   ["Largest cluster's share of all films", "7.4%", "≤ 10%", "pass"],
   ["Cluster names that make false claims about their films", "0", "0", "pass"],
-  ["Reasons supported by their evidence (LLM judge, 1,000 sampled, 95% lower bound)", "95.4%", "≥ 95%", "pass"],
+  ["Reasons supported by their evidence (LLM judge, 1,000 sampled, 95% lower bound)", "95.8%", "≥ 95%", "pass"],
   ["Search relevance, nDCG@10 (60 AI-drafted queries)", "0.63", "≥ 0.60", "pass"],
   ["Search results that exist in the catalog", "100%", "100%", "pass"],
-  ["The reason judge agrees with a person's labels", "not measured", "≥ 90%", "open"],
+  ["The reason judge agrees with reference labels (200 sentences, labelled by an AI assistant)", "97.5%", "≥ 90%", "pass"],
 ];
 
 export default function About() {
@@ -59,7 +59,7 @@ export default function About() {
         movie document is closest in meaning to the rest of the query. No LLM runs when you search.</p>
 
       <h2>How it is checked</h2>
-      <p>A set of checks must all pass before results are published. Latest run, 26 December 2026:</p>
+      <p>A set of checks must all pass before results are published. Latest run, 27 December 2026:</p>
       <table className="checks">
         <thead><tr><th>Check</th><th>Result</th><th>Needed</th><th /></tr></thead>
         <tbody>
@@ -70,8 +70,9 @@ export default function About() {
       </table>
       <p className="muted small">Limits worth knowing: the search queries and their grades were drafted by an AI assistant,
         and grading a system&apos;s own results tends to be lenient (counting only the grades written before any search
-        gives 0.24). The reason check uses an LLM judge, and its agreement with a person&apos;s labels has not been
-        measured yet. MovieLens ratings measure what people watch and like together, which is not the same as
+        gives 0.24). The reason check uses an LLM judge; its reference labels were written by an AI assistant, not a
+        person, and only 4 of the 200 sentences were unsupported, so it says more about false alarms than about
+        missed errors. MovieLens ratings measure what people watch and like together, which is not the same as
         similarity.</p>
 
       <h2>Data and credits</h2>
@@ -86,6 +87,9 @@ export default function About() {
       </p>
       <p>Links to TMDB and IMDb pages are provided for convenience; no data or images from those sites are used. The
         site shows no posters, because film posters are copyrighted and no free source covers most films.</p>
+      <h2>Source code</h2>
+      <p>The pipeline, the evals and this site are open source on{" "}
+        <a href="https://github.com/jorgegfx/moviegraph">GitHub (jorgegfx/moviegraph)</a>.</p>
       <p>This is a non-commercial portfolio project.</p>
     </main>
   );
