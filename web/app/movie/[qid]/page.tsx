@@ -6,7 +6,12 @@ import { getCluster, getMovie } from "@/lib/cdn";
 
 export async function generateMetadata({ params }: PageProps<"/movie/[qid]">) {
   const movie = await getMovie((await params).qid);
-  return { title: movie ? `${movie.title} (${movie.year}) · MovieGraph` : "Not found · MovieGraph" };
+  if (!movie) return { title: "Not found · MovieGraph" };
+  const title = `${movie.title} (${movie.year}) · MovieGraph`;
+  const similar = movie.candidates.slice(0, 3).map((c) => c.title).join(", ");
+  const description = `Movies similar to ${movie.title}${similar ? `, such as ${similar}` : ""}, each with a reason.`;
+  // openGraph without images keeps the opengraph-image file next to this page as the preview image.
+  return { title, description, openGraph: { title, description, url: `/movie/${movie.qid}` } };
 }
 
 export default async function MoviePage({ params }: PageProps<"/movie/[qid]">) {

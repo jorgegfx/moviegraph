@@ -1,8 +1,20 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Script from "next/script";
 import "./globals.css";
 
-export const metadata = { title: "MovieGraph", description: "Find similar movies, explained." };
+// metadataBase makes the preview image URLs absolute, as Open Graph needs; the generated images come from the
+// opengraph-image files (app/ and app/movie/[qid]/). Previews and local dev also point at the production host, which
+// only matters if someone shares a preview URL.
+const SITE = "https://moviegraph-explorer.vercel.app";
+const DESCRIPTION = "Similar movies for 10,000 films, each with a one-sentence reason, grouped into clusters and drawn as a map. Built from Wikidata and Wikipedia with local open models.";
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
+  title: "MovieGraph",
+  description: DESCRIPTION,
+  openGraph: { siteName: "MovieGraph", type: "website", title: "MovieGraph: find similar movies, explained", description: DESCRIPTION },
+  twitter: { card: "summary_large_image" },
+};
 
 // Cloudflare Web Analytics: no cookies or local storage; the token is public (it is sent to every browser). Loaded only
 // on the production deploy (VERCEL_ENV is set by Vercel at build and run time), so local dev and previews are not counted.

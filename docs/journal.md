@@ -81,6 +81,11 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Log
 
+### 2026-12-27 (README and link previews)
+
+- README: the "scaffolding" status replaced with the v1 status, a link to the live site and its About page, the release's headline checks (E44), and how to run the web app. The feature list now says only the top 5 matches get a sentence.
+- Link previews: generated Open Graph cards with `next/og` (`app/opengraph-image.tsx` for the site, `app/movie/[qid]/opengraph-image.tsx` per film with its top 4 similar films; shared look in `lib/og.tsx`), `metadataBase`, a `summary_large_image` Twitter card, and per-movie title and description. Checked live with a crawler user agent: tags present, images 200 `image/png` 1200×630; the longest title in the catalog fits.
+
 ### 2026-12-27 (About page, CI, analytics)
 
 - About page: a Source code section linking https://github.com/jorgegfx/moviegraph (public, checked); check numbers updated to E44 (faithfulness 95.8%, judge agreement 97.5% with the labels named as an AI assistant's); a Privacy section.
