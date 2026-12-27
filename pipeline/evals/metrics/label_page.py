@@ -179,8 +179,10 @@ def write_page(out: Path, path: Path = LABELS, recheck: int | None = None,
     rows = [{"item_id": r["item_id"], "film_a": r["film_a"], "film_b": r["film_b"], "evidence": r["evidence"],
              "marks": marks(r["sentence"], r["evidence"])} for r in df.iter_rows(named=True)]
     # v2 (2026-12-26): the "both films" rule and per-film shading. v3 (2026-12-26, later): the same page with fresh
-    # saved progress and export, so neither earlier pass (v1 not merged; v2 200 `y` in 94 s, not merged) is loaded
-    title, key, export, intro = ("Reason labels", f"reason-labels-v3:{path.name}", "reason_labels_v3_export.csv", "")
+    # saved progress and export, so neither earlier pass (v1 not merged; v2 200 `y` in 94 s, not merged) is loaded.
+    # v4 (2026-12-27): fresh progress and export again; the v3 pass (200 `y`, merged, E41) is kept in
+    # data/labels/reason_labels_v3_merged.csv
+    title, key, export, intro = ("Reason labels", f"reason-labels-v4:{path.name}", "reason_labels_v4_export.csv", "")
     if judged is not None:  # the judge's rejections, each with its reason: labelled with the verdict in view
         rows = [r | {"judge": judged[r["item_id"]]} for r in rows if r["item_id"] in judged]
         title, key, export, intro = (f"Reason labels: the judge's {len(rows)} rejections",

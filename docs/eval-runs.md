@@ -25,6 +25,10 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 
 | Run | Variant | Catalog | Change since previous run | Co-rating × random | Genre coherence | Coverage | Films in MovieLens | Top-10 pairs scored |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `20261227-120423-llm_embedding_style_blend` | B9 | ingest v4 | Judge v4 re-run on the production 1,000 (`llm-job judge_reason`, run by the user): `reason_faithfulness` **0.958 (PASS)**, share 0.970; `judge_human_agreement` 0.975. All 10 gate checks pass with one judge behind both judge checks (E44) | 3.973 | 0.947 | 1.000 | 7,108 | |
+| `20261227-090709-llm_embedding_style_blend` | B9 | ingest v4 | Judge v4; a fresh label set of 200 production reason v7 sentences, AI labels from Claude made blind (196 `y`, 4 `n`): `judge_human_agreement` **0.975 (PASS)**. `reason_faithfulness` 0.954 is still judge v3's (E43) | 3.973 | 0.947 | 1.000 | 7,108 | |
+| `20261227-083653-llm_embedding_style_blend` | B9 | ingest v4 | No pipeline change; the 200 reason labels replaced by AI labels from Claude at the user's request (131 `y`, 69 `n`): `judge_human_agreement` **0.870 (FAIL)**, 5 false accepts, 18 false rejects, 3 no verdict. 9 of 10 checks pass (E42) | 3.973 | 0.947 | 1.000 | 7,108 | |
+| `20261227-074456-llm_embedding_style_blend` | B9 | ingest v4 | No pipeline change; the user's 200 reason labels (v3 page, all 200 `y`) merged and `judge_human_agreement` measured for the first time with judge v3: **0.585 (FAIL)**, 0 false accepts, 80 false rejects, 3 no verdict. 9 of 10 checks pass (E41) | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261226-123928-llm_embedding_style_blend` | B9 | ingest v4 | The search checks are measured for the first time (offline v1 search; AI-drafted queries, listed + pooled AI grades): `search_ndcg10` **0.632 (PASS)**, listed-only 0.237; `search_grounding` 1.000 (PASS). Every measured check passes; `judge_human_agreement` not measured (E40) | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261226-112854-llm_embedding_style_blend` | B9 | ingest v4 | After `llm-job cluster_name --recheck`: the retry check now runs the full claim check, and a rename that fails twice is repaired by code ("Romance Comedies", "Drama Films"). `cluster_name_false_claims_max` **0 (PASS)**. **Every measured check passes**; name fit reported, raw judge 0.912, uncalibrated (E39) | 3.973 | 0.947 | 1.000 | 7,108 | |
 | `20261226-112537-llm_embedding_style_blend` | B9 | ingest v4 | Names: cluster_name v9 run in full, with false claims fed back in the rename round (F47, F48), then judge v1. `cluster_name_false_claims_max` **2 (FAIL)**: Italian Neo-Realist Revival, Tamil Romantic Comedies (E38). Every other measured check passes | 3.973 | 0.947 | 1.000 | 7,108 | |
@@ -714,6 +718,58 @@ Each run has a folder `data/runs/<run_id>/` (local only) holding `run.json`, wit
 - **Fix:** the spot-check report now names the director's films that sit in the main list below the top 5, with their rank (`spotcheck_report`, test added; 74 tests pass). B9's regenerated report (`data/runs/20261222-122912-llm_embedding_style_blend/spotcheck.md`) has the line for 14 of the 47 titles.
 - **Reading:** by eye B9 is the best so far (38 against 37 and 36), consistent with co-rating and the pairs, though one list is within by-eye noise, as the user notes.
 - **Open (user's suggestion):** tune the v3/v5 split instead of 50/50. Possible on the dev pairs and co-rating only; the test split has been used for the pick (E20), so a re-tuned blend would have no untouched test.
+
+### E44. With judge v4 on the production 1,000, faithfulness is 0.958 and all 10 gate checks pass
+
+- Change: the user ran `uv run moviegraph llm-job judge_reason` with judge_reason v4 (queue fingerprint `a60c1fc8f73006b3`, done 2026-12-27 09:55) on the fixed hash sample of 1,000 production reasons. Nothing else changed since E43.
+- Scores: `reason_faithfulness` 0.9575 (share supported 0.970, 1,000 judged); `judge_human_agreement` 0.975 (run `...-085144`). Gate: 10 of 10 PASS.
+- v3 against v4 on the same 1,000 (queue outputs): both accept 954, both reject 17; v4 accepts 16 that v3 rejected and rejects 13 that v3 accepted (agreement 971 of 1,000). The flips were not read one by one.
+- Threats: the agreement check rests on AI labels from Claude, not human labels (E42, E43); the fresh label set has only 4 unsupported sentences, so it says little about the judge's recall on bad sentences; the spec asks for human labels, and the note on that needs the user's approval.
+
+### E43. Judge v4 on a fresh set of production reasons agrees 0.975 and passes; faithfulness must be re-judged with v4
+
+- **Run:** `20261227-090709-llm_embedding_style_blend`, 2026-12-27.
+- **What changed since E42:** judge_reason v4 (llm-findings Appendix A). `evals/datasets/reason_labels.csv` is now 200 production reason v7 sentences (hash sample seed 1, outside the judge's 1,000), labelled by Claude from evidence and sentence only before any judge saw them: 196 `y`, 4 `n` (notes "AI label (Claude)"). The old set (reason v4) is kept as `reason_labels_reason_v4.csv`.
+- **Scores:** `judge_human_agreement` **0.975** (PASS; 200 judged, 0 false accepts, 5 false rejects). Every other check unchanged and PASS. On the old set, v4 0.895 against v3 0.870 (benchmarks 2026-12-27).
+- **Reading:**
+  - The 5 false rejects are readings of a genre or theme as a setting ("medieval setting", "prison settings", "set within a social hierarchy") and two calls where the judge looks wrong ("musical dramas" with musical and drama both shared).
+  - The judge caught all 4 sentences Claude rejected.
+- **Threats:**
+  - Labels are Claude's, not human (journal 2026-12-27).
+  - Only 4 negatives: the set measures false rejects well, false accepts hardly at all. On the old set, with 69 negatives, v4 accepts 6.
+  - The set matches production (reason v7), which is easier than the v4 sentences of E41 and E42; the agreements are not comparable across sets.
+  - Claude wrote v4 after seeing the old set's disagreements, so the old-set gain is not a clean test; the fresh set is.
+  - `reason_faithfulness` (0.954) comes from judge v3 on the production 1,000. The gate now passes with two different judges; the faithfulness number must be redone with v4 before publish.
+- **Status:** 10 of 10 checks pass as measured, but publish waits for the v4 production judging.
+
+### E42. With AI labels from Claude the judge agrees on 0.870 and still fails; most disagreements are close paraphrases the judge rejects
+
+- **Run:** `20261227-083653-llm_embedding_style_blend`, 2026-12-27.
+- **What changed since E41:** nothing in the pipeline. The user said they could not review the 200 ("I'm not a movie expert") and asked for an AI review. Claude labelled the 200 from each row's evidence and sentence only (a text dump without judge verdicts or earlier labels), under the page's rule (a claim said of both films needs evidence for both; words may differ in form, not meaning). Export `data/labels/reason_labels_ai_claude_export.csv`, merged: 131 `y`, 69 `n`; every note starts "AI label (Claude)" and each `n` names the failed claim. The user's all-`y` pass is kept in `data/labels/reason_labels_v3_merged.csv`.
+- **Scores:** every other check unchanged and PASS. `judge_human_agreement` **0.870** (≥ 0.90, FAIL; 0.883 over the 197 with a verdict). Supported share 0.655. False accepts 5 (the judge accepts 5 of the 69 Claude rejects), false rejects 18 (of 131), no verdict 3.
+- **Reading:**
+  - The 18 false rejects are mostly near-synonyms the judge will not take: "historical romance" for "period drama, romance"; "mainstream Hollywood blockbuster" for "Hollywood blockbuster"; "South Korean" for "Korean"; "comic book-inspired" for "comic book"; "tragic love drama" for "tragic romance". Some look like plain judge errors: #62 (both styles are British kitchen-sink realism, drama shared), #140 (B's style is "American animated comedy tradition"), #167 (both premises say road trip), #119 (ghost is a shared genre).
+  - The 5 false accepts are a tone or detail given for one film only (#138 "adventurous", #170 "playful", #25 "lone", #196 "racial tensions") and #31 ("crime dramas" where only "crime" is shared).
+  - So the judge errs mostly toward rejecting; `reason_faithfulness` (0.954) is then more likely an underestimate than an overestimate.
+- **Threats:**
+  - These are AI labels, not the human labels the spec asks for; the check is now judge-versus-Claude agreement. Recorded as the user's decision (journal 2026-12-27).
+  - Claude had seen 5 judge rejects (F49) before labelling; 3 of those rows Claude also rejected, independently argued.
+  - Claude marked about a dozen calls borderline while labelling (rows 8, 12, 25, 31, 67, 68, 72, 110, 115, 117, 127, 144, 158). Many of the 18 false rejects are among them, so the score moves with how strictly paraphrase is read. The labels were not revised after seeing the disagreements, which would bias toward the judge.
+  - Agreement with the earlier AI-labelled copy (`movie_similarity_validated.csv`, 2026-12-24) is 196 of 200; that copy was not consulted. Both are Claude-family raters, so this is consistency, not independent confirmation.
+- **Status:** 9 of 10 gate checks pass; publish blocked by `judge_human_agreement` (0.870 against 0.90).
+
+### E41. Judge-human agreement is 0.585 and fails: the user marks all 200 reason sentences supported, the judge rejects 80
+
+- **Run:** `20261227-074456-llm_embedding_style_blend`, 2026-12-27.
+- **What changed since E40:** nothing in the pipeline. The user labelled the 200 sentences of `evals/datasets/reason_labels.csv` on the v3 page (no judge verdicts or AI labels shown; export `reason_labels_v3_export.csv`, 07:34) and they were merged (`label-page --merge`: 200 rows, 200 `y`, 0 `n`). `gate_agreement` reads judge v3 verdicts from the two benchmark runs of 2026-12-26 (benchmarks.md).
+- **Scores:** every other check is unchanged and PASS. `judge_human_agreement` **0.585** (≥ 0.90, FAIL): human supported share 1.00; judge valid verdicts 197 of 200; 0 false accepts, 80 false rejects, 3 with no verdict (counted as disagreements).
+- **Reading:** with every human label `y`, agreement equals the judge's accept share (117 of 200). All disagreement is the judge rejecting sentences the user accepts; the judge never accepts what the user rejects, because the user rejects nothing.
+- **Threats:**
+  - All-`y` labels with no notes cannot be told apart from pressing `y` straight through; an earlier pass (v2, 200 `y` in 94 s) was not used for that reason. Claude flagged this before the merge and the user chose to merge as is (journal 2026-12-27).
+  - One labeller, no second rater, no measured time spent.
+  - If the labels are right, the judge is too strict on this set; if some should be `n`, the judge's rejects may be partly right. This run cannot say which.
+  - **Checked after the run:** in 5 judge rejects drawn at random (seed 3), every sentence says "both" about a genre or tone that the evidence gives for one film only (for example Wimbledon and The Dink, "both romantic comedies": B's premise says sports comedy). Under the both-films rule the user agreed to, all 5 are `n`, so the judge looks right and the labels look wrong in these cases (F49).
+- **Status:** 9 of 10 gate checks pass; publish is blocked by `judge_human_agreement`.
 
 ### E40. The search checks pass on AI-drafted queries and pooled AI grades; judge-human agreement is the only unmeasured check
 

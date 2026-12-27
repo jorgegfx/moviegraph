@@ -805,6 +805,29 @@ The measures are automatic proxies, chosen because they are cheap and can be rep
 - **Reading:** feeding the false claim back fixes most cases. A code repair is the last resort and gives bland names ("Drama Films", "Romance Comedies"), which are true but say little. Descriptions are not checked and still say "in Italy and beyond" or "in Indian cinema".
 - **Threats:** the claim check's lexicon (F46); no labels on v9's names, so the reported fit (raw judge 0.912) is uncalibrated; one run.
 
+### F49. On the 200 label sentences judge v3 rejects 80 that the user accepts; in a random 5 of them the judge is right: each sentence states for "both" a genre or tone the evidence gives for one film
+
+- **Status:** open (2026-12-27).
+- **Evidence:** E41 (`judge_human_agreement` 0.585; human labels 200 `y`; judge 117 supported, 80 unsupported, 3 no verdict; runs `judge_reason-qwen3_8b-20261226-160751.jsonl` and `…-161402.jsonl`). The judge's `unsupported_claims` are almost all "Both films are <genre> with <tone>" claims. Random 5 rejects (seed 3) read against their evidence: Pink Panther 2 / Diabolik (A's genre and tone stated for both), When Marnie Was There / A Silent Voice (A's tone for both), Wimbledon / The Dink ("both romantic comedies"; B is a sports comedy), The Suicide Squad / Venom: The Last Dance (A's style line for both; B's is "American Comic Book"), The Banshees of Inisherin / Father Mother Sister Brother (A's tones for both). 5 of 5 are unsupported under the both-films rule.
+- **Reading:** reason v4 (the label set's source) often copies film A's premise genre and tone and says "both". The judge catches this; the user's all-`y` pass did not. The production reasons are v7, which has the line checks (E31), so the share there may differ.
+- **Threats:** 5 is a small sample; one reader (Claude) checked them; the judge's verdicts were seen before any relabel, so a relabel by the user is no longer blind to these 5 pairs.
+
+### F50. Judge v3 against Claude's labels of the 200: agreement 0.870, with 18 false rejects (mostly near-synonyms: "historical romance" for "period drama, romance") and 5 false accepts (one film's tone said of both)
+
+- **Status:** open (2026-12-27).
+- **Evidence:** E42. Labels: Claude, 131 `y`, 69 `n` (`data/labels/reason_labels_ai_claude_export.csv`). Judge: the two v3 runs of benchmarks 2026-12-26. Every disagreement is listed with the judge's `unsupported_claims` and Claude's note in E42's reading.
+- **Reading:** judge v3 reads wording more strictly than the label rule ("form, not meaning"): it rejects close paraphrases and, in a few cases, claims that the evidence states for both films. It misses a one-film tone in a long list of tones about 1 time in 14 (5 of 69). The gate's 0.90 is out of reach by 6 rows (174 of 200 → 180 needed).
+- **Options (not yet chosen):** a judge_reason v4 that accepts same-meaning wording and states the both-films rule. It would have to be scored on a fresh label set, since tuning on these 200 would turn them into training data. Or a spec decision on the check.
+- **Threats:** one AI rater; the borderline calls in E42 move the score by several points; "human" labels in the spec's sense do not exist yet.
+
+### F51. Judge v4 (same-meaning wording allowed, both-films rule stated, reasoning on) agrees 0.975 on fresh production sentences; on the old set it cuts false rejects from 18 to 13 at the cost of 1 more false accept
+
+- **Status:** provisional (2026-12-27).
+- **Evidence:** E43; benchmarks 2026-12-27. Fresh set: 200 valid, 0 false accepts (of 4), 5 false rejects (of 196). Old set: false rejects 18 → 13, false accepts 5 → 6, valid 197 → 198.
+- **Reading:** rules in the prompt work here, unlike v2 (F26), probably because reasoning is on. The remaining false rejects treat a genre or theme as a setting. On production sentences (shared-only evidence, reason v7) the judge's job is easy, and most of the value of the check is not rejecting good sentences.
+- **Threats:** one sampling each; Claude labels; 4 negatives in the fresh set; the old set was seen while writing v4.
+- Update (2026-12-27, E44): on the fixed 1,000 production reasons v4 gives `reason_faithfulness` 0.958 (v3: 0.954); the two agree on 971 verdicts (v4 newly accepts 16, newly rejects 13). The flips were not read.
+
 ## Threats to validity
 
 - **T1. Small samples:** 100 items per run. A count of 19 in 100 has a 95% interval of about 12–28.
@@ -925,6 +948,7 @@ The examples in v1 name Groundhog Day's premise and Arrival's kind, two of the s
 | v1 | `b115cd46f4f7b79c` | `max_tokens` 120. You check whether a sentence is fully supported by the evidence. / Evidence: / {{ evidence }} / Sentence: / {{ sentence }} / A claim is supported only if the evidence states it. General words like "both" or "similar" are fine. / List every claim that is not supported. / Answer with JSON only: {"supported": true or false, "unsupported_claims": ["..."]} |
 | v3 | `ed877fab034006da` | v1's text, `max_tokens` 4096 (reasoning used the whole 2048 on 9 of 200 items, F28). Runs with `think: true` from `models.yaml` `llm.prompt_options` (spec Decisions 2026-12-24). The working judge. |
 | v2 | `a0f3e93f53f9ae42` | `max_tokens` 200. You check whether a sentence about two films is fully supported by the evidence. / Evidence / Sentence as v1. / Split the sentence into its separate claims and check each one against the evidence: / - A claim that both films share something holds only if the evidence gives it for both films. A genre, kind, tone word, style or plot detail that the evidence gives for only one film is not shared. / - Shared genres, shared themes and shared people hold for both films. / - The same word or a plain rewording of it is fine; a different description is not. / - General words like "both" or "similar" are fine. / List every claim that is not supported. / Answer with JSON only (as v1). Not adopted (F26). |
+| v4 | `3051ea8e6b0dedcc` | `max_tokens` 4096, `think: true` (as v3). You check whether a sentence about two films (Film A and Film B) is fully supported by the evidence. / Evidence / Sentence as v1. / Rules: / - A claim is supported if the evidence states it, in the same or other words with the same meaning. Different word forms, singular or plural, word order, and close synonyms are fine (for example "thrillers" for "thriller", "Korean" for "South Korean", "light-hearted" for "lighthearted"). / - A claim the sentence makes about both films needs evidence for both films. A "Shared ..." line holds for both films. A line about one film (for example "Premise of A", "Style of B") holds only for that film. / - A claim that adds a detail no line states (a genre, tone, setting, person or event) is not supported, even if it is likely true. / - Linking words like "both", "share", "similar", "explore" or "feature" are not claims on their own. / List every claim that is not supported. If every claim is supported, the list is empty. / Answer with JSON only (as v1). Written 2026-12-27 after E42/F50 (v3 rejects near-synonyms); like v2's rules, but with reasoning on. Scored on a fresh label set (E43). |
 
 ## Appendix B: evidence index
 
@@ -1006,6 +1030,10 @@ Benchmark run files in `data/llm/benchmarks/` (local only):
 | `judge_reason-qwen3_8b-20261225-132725.jsonl` | judge_reason v3 (reasoning on) on the no-premise run, seed 1 | qwen3 (`think: true`) | F35 |
 | `judge_reason-qwen3_8b-20261226-160751.jsonl` | judge_reason v3 (reasoning on) on the 200 label sentences, reason v4 seed 0 (98 valid) | qwen3 (`think: true`) | judge_human_agreement (benchmarks 2026-12-26) |
 | `judge_reason-qwen3_8b-20261226-161402.jsonl` | judge_reason v3 (reasoning on) on the 200 label sentences, reason v4 seed 1 (99 valid) | qwen3 (`think: true`) | judge_human_agreement (benchmarks 2026-12-26) |
+| `judge_reason-qwen3_8b-20261227-085144.jsonl` | judge_reason v4 (reasoning on) on the fresh 200 production reason v7 sentences | qwen3 (`think: true`) | F51, E43 |
+| queue `judge_reason` fingerprint `a60c1fc8f73006b3` (2026-12-27 09:55) | judge_reason v4 (reasoning on) on the fixed 1,000 production sample, `llm-job` run by the user | qwen3 (`think: true`) | F51, E44 |
+| `judge_reason-qwen3_8b-20261227-085915.jsonl` | judge_reason v4 on the old 200, reason v4 seed 0 | qwen3 (`think: true`) | F51 |
+| `judge_reason-qwen3_8b-20261227-090645.jsonl` | judge_reason v4 on the old 200, reason v4 seed 1 | qwen3 (`think: true`) | F51 |
 | `data/llm/reasons.parquet` (production, queue fingerprint `3a34bfaf2d19c5f1`; log `data/logs/llm-reason-20261225-170238.log`) | reason v7, evidence without premise lines, line checks: 39,483 sentences | llama3.1 | F35, E31 |
 
 Full-run outputs: `data/llm/themes.parquet` (F2, F4), from queue fingerprint `02ff674b8710ad6e`, log `data/logs/llm-themes-20261220-112919.log`; `data/llm/reception_summary.parquet` (F10), from queue fingerprint `92cb45fe33ff147f`, log `data/logs/llm-reception_summary-20261220-164508.log`; `data/llm/premise.parquet` (F13, Q8), from queue fingerprint `f66a066dd094dccf`, log `data/logs/llm-premise-20261221-142530.log`, kept as `data/llm/premise-v2.parquet`; premise v3 (F14, E12) from queue fingerprint `d0c713d20f86c1df`, log `data/logs/llm-premise-20261221-173446.log`, kept as `data/llm/premise-v3.parquet`; premise v5 (F16, E15) in `data/llm/premise.parquet`, from queue fingerprint `1e96d81130e2e027`, log `data/logs/llm-premise-20261222-081844.log`, kept as `data/llm/premise-v5.parquet`; the work queue is in `data/llm/queue.db`. Similarity scores that use these outputs are in [eval-runs.md](eval-runs.md); F11 rests on eval-runs E5, E8 and E9.

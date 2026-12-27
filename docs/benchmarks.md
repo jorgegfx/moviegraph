@@ -8,6 +8,7 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 
 | Date | Kind | Prompt | Models | Items | Section |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 08:44 | Sample | judge_reason v4 (reasoning on) | qwen3 | 200 fresh (reason v7) + 200 old (reason v4) | [judge v4 on the fresh and old label sets](#2026-12-27-judge_reason-v4-on-the-fresh-v7-label-set-and-the-old-200) |
 | 2026-12-26 16:07 | Sample | judge_reason v3 (reasoning on) | qwen3 | 200 (the reason label sentences) | [judge v3 on the 200 label sentences](#2026-12-26-judge_reason-v3-on-the-200-label-sentences) |
 | 2026-12-26 11:07 | Sample | cluster_name v9 | llama3.1 | 14 (false-claim clusters) | [cluster_name v9, false claims](#2026-12-26-cluster_name-v9-on-the-14-false-claim-clusters) |
 | 2026-12-26 08:49 | Sample | cluster_name v8 | llama3.1 | 53 (the labelled clusters) | [cluster_name v8, 53 labelled](#2026-12-26-cluster_name-v8-on-the-53-labelled-clusters) |
@@ -50,6 +51,16 @@ Every LLM measurement made so far, newest first. Sample runs use `moviegraph ben
 | 2026-12-20 11:29–12:59 | Production | themes v2 | llama3.1 | 10,000 | [themes full run](#2026-12-20-themes-full-run-production-queue) |
 | 2026-12-20 10:57–10:58 | Sample | themes v1 | llama3.1, qwen3 | 100 each | [themes: llama3.1 vs. qwen3](#2026-12-20-themes-prompt-llama31-vs-qwen3) |
 | 2026-12-19 | Speed check | none (200-token generation) | llama3.1, qwen3 | 1 each | [Ollama speed check](#2026-12-19-ollama-speed-check-and-qwen3-thinking) |
+
+## 2026-12-27: judge_reason v4 on the fresh v7 label set and the old 200
+
+- **Why:** judge v3 agreed 0.870 with Claude's labels of the old 200 (E42), mostly by rejecting near-synonyms (F50). v4 states that same-meaning wording is fine and that a claim about both films needs evidence for both. Approved by the user (option 1, 2026-12-27).
+- **Commands** (from `pipeline/`): `uv run moviegraph benchmark --prompt judge_reason --source ../data/labels/reason_v7_sample200.jsonl --n 200`, then the two old sources as on 2026-12-26 (`--n 100` each).
+- **Setup:** judge_reason v4, fingerprint `3051ea8e6b0dedcc`, qwen3:8b Q4_K_M, reasoning on, temperature 0, 4 workers. The fresh source is 200 production reason v7 sentences (`data/llm/reasons.parquet`, hash sample seed 1, none in the judge's 1,000 production sample), labelled blind by Claude before this run (196 `y`, 4 `n`).
+- **Results:**
+  - Fresh: `judge_reason-qwen3_8b-20261227-085144.jsonl`, 200 valid, 0 token-limit hits, 473 s (about 1,520 an hour). Agreement **0.975** (0 false accepts, 5 false rejects).
+  - Old: `…-085915.jsonl` and `…-090645.jsonl`, 198 of 200 valid (1 hit each). Against Claude's old labels: agreement 0.904 over the 198 judged (0.895 counting the 2 as disagreements; v3 0.883 and 0.870), 6 false accepts (v3 5), 13 false rejects (v3 18).
+- **Decision:** v4 is the gated judge (current fingerprint); `judge_human_agreement` passes on the fresh set (E43). `reason_faithfulness` still comes from v3's production judgements and must be rerun with v4.
 
 ## 2026-12-26: judge_reason v3 on the 200 label sentences
 

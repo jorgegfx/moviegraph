@@ -4,8 +4,8 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Status
 
-**Current (2026-12-26, end of session 2):** the web app is built and checked locally; `moviegraph publish` is built; the search route is ready for Vercel. R2 is ready (credentials, public `r2.dev` URL in `.env`, CORS checked from both origins). Vercel project `moviegraph-explorer` exists with `NEON_DATABASE_URL`; nothing deployed. The gate's last open check, `judge_human_agreement`, is now computed by `moviegraph evals` (`gate_agreement`), judge v3 has run on the 200 label sentences (197 valid), and the label page v3 is ready. Waiting on the user's 200 labels.
-**Next:** (1) the user labels `data/labels/reason_labels.html` and exports `reason_labels_v3_export.csv`; (2) `uv run moviegraph label-page --merge <export>`; (3) `uv run moviegraph evals` (eval-runs row; unblind the judge's accept share then); (4) if the gate passes: `uv run moviegraph publish --dry-run`, then `make publish`; (5) `NEXT_PUBLIC_CDN_BASE` in Vercel and `npx vercel@latest deploy --prod` from `web/`; (6) smoke test. Details: "end of session 2 (labels pending)" below.
+**Current (2026-12-26, end of session 2):** the web app is built and checked locally; `moviegraph publish` is built; the search route is ready for Vercel. R2 is ready (credentials, public `r2.dev` URL in `.env`, CORS checked from both origins). Vercel project `moviegraph-explorer` exists with `NEON_DATABASE_URL`; nothing deployed. The gate's last open check, `judge_human_agreement`, is now computed by `moviegraph evals` (`gate_agreement`), judge v3 has run on the 200 label sentences (197 valid), and the label page v3 is ready. Judge v4 passes `judge_human_agreement` (0.975 on a fresh 200 of production reasons, Claude labels, E43); With v4 also on the production 1,000, `reason_faithfulness` is 0.958 and all 10 gate checks pass (E44).
+**Next:** the site is live at https://moviegraph-explorer.vercel.app (published 2026-12-27, run `20261227-121021-llm_embedding_style_blend`). Remaining: About page numbers; spec note on AI labels (user's approval); commit; Neon password reset.
 
 | Step | Covers (spec milestone) | Status | Notes |
 | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 | 4. Groups | 4 | Exit check passes again (2026-12-26): names v9, false membership claims 0 (E39); name fit reported, raw judge 0.912, uncalibrated | Clustering and 2D map built on B9 (E22): DBCV 0.44 and size pass; noise check dropped (spec 2026-12-23); sub-clusters settled (E23); cluster names: v1 0.894, v2 0.788, v4 0.871 (equal to v1 within noise), gate 0.90 (E24–E26); gated on the human-calibrated fit since 2026-12-24: 0.907, pass (E27), challenged 2026-12-25: a second review would set 13 of the 60 labels to `n`, giving 0.774, FAIL; names v5 (F36) judge 0.894, FAIL (E32); v6 with duplicate regeneration (F37) 0.903 on the raw judge share (E33); on 53 AI-drafted labels the user accepted, the calibrated fit is 0.423, FAIL (E34); next: names v7 or the judge's question; `clusters` table export built |
 | 5. Reasons and eval gate | 5 | Exit check passed (2026-12-25); open items | Reason faithfulness PASS: 967 of 1,000 supported, 95% low 0.954 (E31), with reason v7, evidence without per-film premise lines (F35), and the copied-name and mixed-line checks with a retry (F34). History: v5 0.691 (E28), v7 0.925 (E29), with the retry 0.9494 (E30). Open: `judge_human_agreement` left unmeasured by the user's decision (2026-12-26; no human labels; the reasoning judge agrees 0.906 with the AI-assisted labels, F28), so the full gate cannot pass yet; the eval harness in CI. The margin is 3 sentences |
 | 6. Search, graph, publish (Python) | 6, back half of 7 | Built; publish blocked by the gate | Graph (2026-12-24), search v1 and its checks PASS (E40), web search route matching Python 77/77, `moviegraph publish` (R2 + Neon, gated; dry run on E40 refuses only on `judge_human_agreement: missing`). R2 credentials checked; public URL and CORS still to set |
-| 7. Web, write-up | 7 | In progress (2026-12-26) | Web plan steps 1–5 built locally: site JSON and a dev CDN, the movie page, search (embedding parity checked: cosine 1.000000), the graph page, the cluster and about pages. Next: deploy (step 6), which waits on the gate |
+| 7. Web, write-up | 7 | In progress (2026-12-26) | Web plan steps 1–5 built locally: site JSON and a dev CDN, the movie page, search (embedding parity checked: cosine 1.000000), the graph page, the cluster and about pages. Step 6: deployed 2026-12-27 (gate passed, E44) |
 
 ### Step 0 checklist
 
@@ -80,6 +80,40 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 - [x] Spot-check of the winner reviewed by eye: about 38 of 47 (user, E21)
 
 ## Log
+
+### 2026-12-27 (site live on Vercel)
+
+- `NEXT_PUBLIC_CDN_BASE` set in Vercel production (public `r2.dev` base + run prefix `20261227-121021-llm_embedding_style_blend`); production deploy of `moviegraph-explorer` (user's approval): https://moviegraph-explorer.vercel.app
+- Two fixes on the way: (1) the first deploy failed with "No Output Directory named public": the project had no framework preset (made without import); `web/vercel.json` now sets `"framework": "nextjs"`. (2) `/api/search` returned 500, "Cannot find module .../onnxruntime-common/dist/cjs/index.js": onnxruntime-node's dependency is loaded with createRequire too, so `next.config.ts` lists `onnxruntime-common` (package.json, dist/cjs) by hand.
+- Smoke test: `/`, `/about`, `/graph`, `/cluster/0`, `/movie/Q132351` all 200; the movie page shows similar films with reasons from the CDN; the map renders (a few seconds to load `map.json`), no console errors; search "heist movies in the 90s" parses years 1990–1999 and returns heist/crime films; cold search 3–4 s, warm 0.2–0.3 s. The build log shows `fetch-model: Xenova/bge-small-en-v1.5@ea104dac ready`.
+- Next: About page numbers; spec note on AI labels (user's approval); commit; Neon password reset.
+
+### 2026-12-27 (published to R2 and Neon)
+
+- `make publish` (user's approval): evals rerun, gate passes; R2 run prefix `20261227-121021-llm_embedding_style_blend`, 20,244 files sent; Neon loaded in one transaction: 10,000 movies, 500,000 similar rows, 198 MB. One file fetched back from the public `r2.dev` URL: 200, `application/json`.
+- Next: `NEXT_PUBLIC_CDN_BASE` = public base + run prefix in Vercel production; `vercel deploy --prod` from `web/`; smoke test.
+
+### 2026-12-27 (gate passes with judge v4 throughout)
+
+- The user ran judge v4 on the production 1,000. `moviegraph evals` (E44): `reason_faithfulness` 0.958, `judge_human_agreement` 0.975; all 10 gate checks pass. v3 and v4 agree on 971 of the 1,000 verdicts.
+- Next: `publish --dry-run`, `make publish`, `NEXT_PUBLIC_CDN_BASE` in Vercel, deploy, smoke test; spec note on AI labels (user's approval).
+
+### 2026-12-27 (judge v4 passes the agreement check)
+
+- Option 1 (user): judge_reason v4 written; a fresh label set of 200 production reason v7 sentences (outside the judge's 1,000) labelled blind by Claude (196 `y`, 4 `n`); the old set kept as `reason_labels_reason_v4.csv`. `moviegraph evals` (E43): `judge_human_agreement` **0.975, PASS**. On the old set v4 0.895 vs v3 0.870 (F51).
+- Blocking publish: `reason_faithfulness` 0.954 is judge v3's. Next: the user runs `uv run moviegraph llm-job judge_reason --hours 2` (v4 on the production 1,000, about 40 min at 1,500 an hour), then `moviegraph evals`; if faithfulness is still ≥ 0.95, publish.
+
+### 2026-12-27 (AI labels from Claude; agreement 0.870)
+
+- **Decision (user):** the user cannot review the 200 reason sentences ("I'm not a movie expert") and asked for an AI review. Claude labelled the 200 from the evidence and sentence only (131 `y`, 69 `n`, notes "AI label (Claude): …") and merged them. `judge_human_agreement` now measures the judge against Claude, not a human, a departure from the spec's eval table not yet written into the spec.
+- `moviegraph evals` (E42): agreement **0.870, FAIL** (5 false accepts, 18 false rejects, 3 no verdict); the other 9 pass. The judge mostly rejects near-synonym wording (F50). Labels not revised after seeing the disagreements.
+- Next: the user's call. (a) judge_reason v4 (accept same-meaning wording; state the both-films rule), benchmark it, and score it on a fresh set of labels; (b) a spec decision on the check (threshold or what it measures; spec edit needs the user's approval).
+
+### 2026-12-27 (labels merged; judge-human agreement fails)
+
+- The user's 200 reason labels (v3 page) are all `y` with no notes. Claude flagged that this matches the unused v2 pass; the user chose to merge as is. `moviegraph evals` (E41): `judge_human_agreement` 0.585, FAIL (80 judge rejects the user accepts, 3 no verdict); the other 9 checks pass. Publish stays blocked.
+- Claude read 5 random judge rejects against their evidence: all 5 claim for "both" a genre or tone given for one film, so the judge looks right there (F49). Next: the user's call between relabelling (both-films rule) or another route.
+- The user chose to relabel. Label page v4 built (`data/labels/reason_labels.html`, storage key `reason-labels-v4`, export `reason_labels_v4_export.csv`; no judge verdicts on the page). The v3 labels (200 `y`) are kept in `data/labels/reason_labels_v3_merged.csv`, and `evals/datasets/reason_labels.csv` is blank again, so `judge_human_agreement` reads as unmeasured until the v4 merge.
 
 ### 2026-12-26 end of session 2 (labels pending): where to resume
 

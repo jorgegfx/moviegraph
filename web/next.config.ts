@@ -18,10 +18,14 @@ if (existsSync(rootEnv)) {
 // file tracer cannot follow, so the runtime is listed by hand, Linux x64 only (Vercel's platform); the model comes from
 // web/models/ (scripts/fetch-model.mjs). Everything else onnxruntime ships (other platforms, the web build) and the
 // local transformers.js download cache are left out, to stay under Vercel's 250 MB function limit.
+// onnxruntime-node's own dependency onnxruntime-common is loaded the same way and must be listed too (without it the
+// deployed route failed with "Cannot find module .../onnxruntime-common/dist/cjs/index.js", 2026-12-27).
 const ORT = "./node_modules/onnxruntime-node";
+const ORT_COMMON = "./node_modules/onnxruntime-common";
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
-    "/api/search": ["./models/**/*", `${ORT}/package.json`, `${ORT}/dist/**/*`, `${ORT}/bin/napi-v*/linux/x64/**/*`],
+    "/api/search": ["./models/**/*", `${ORT}/package.json`, `${ORT}/dist/**/*`, `${ORT}/bin/napi-v*/linux/x64/**/*`,
+      `${ORT_COMMON}/package.json`, `${ORT_COMMON}/dist/cjs/**/*`],
   },
   outputFileTracingExcludes: {
     "/api/search": [
