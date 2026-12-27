@@ -81,6 +81,12 @@ Where the project stands against the plan. Scope, thresholds and exit checks liv
 
 ## Log
 
+### 2026-12-27 (About page, CI, analytics)
+
+- About page: a Source code section linking https://github.com/jorgegfx/moviegraph (public, checked); check numbers updated to E44 (faithfulness 95.8%, judge agreement 97.5% with the labels named as an AI assistant's); a Privacy section.
+- CI: web-ci confirmed passing (GitHub runs on "First release", and locally: typecheck, contracts, search parse 8/8 and 77/77). pipeline-ci removed at the user's request (pipeline checks run by hand); CLAUDE.md updated.
+- Analytics: Cloudflare Web Analytics (free, no cookies), the beacon in `app/layout.tsx` with `next/script`, production deploy only (`VERCEL_ENV`). Checked in the browser: the beacon's post to `cloudflareinsights.com/cdn-cgi/rum` returns 204 (the first post, made minutes after the site was added, failed with a CORS error).
+
 ### 2026-12-27 (site live on Vercel)
 
 - `NEXT_PUBLIC_CDN_BASE` set in Vercel production (public `r2.dev` base + run prefix `20261227-121021-llm_embedding_style_blend`); production deploy of `moviegraph-explorer` (user's approval): https://moviegraph-explorer.vercel.app

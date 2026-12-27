@@ -90,6 +90,11 @@ export default function About() {
       <h2>Source code</h2>
       <p>The pipeline, the evals and this site are open source on{" "}
         <a href="https://github.com/jorgegfx/moviegraph">GitHub (jorgegfx/moviegraph)</a>.</p>
+      <h2>Privacy</h2>
+      <p>Visits are counted with{" "}
+        <a href="https://www.cloudflare.com/web-analytics/">Cloudflare Web Analytics</a>, which sets no cookies and
+        stores nothing in your browser. The site has no accounts and keeps no record of
+        who searched for what; the hosting provider (Vercel) keeps its usual short-lived request logs.</p>
       <p>This is a non-commercial portfolio project.</p>
     </main>
   );
