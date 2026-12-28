@@ -75,3 +75,8 @@ The architecture, every pipeline stage and what feeds the site: [docs/pipeline.m
 Film data comes from Wikidata (CC0) and Wikipedia (CC BY-SA 4.0); Wikipedia-derived text is shared under
 CC BY-SA 4.0. MovieLens ratings are used locally for evaluation only and are never published
 (Harper and Konstan, 2015). No TMDB or IMDb data is used. Non-commercial project.
+
+The code in this repository is released under the [MIT License](LICENSE). The license covers the code, not the
+data: text derived from Wikipedia, including the evaluation sets in `pipeline/evals/datasets/` (such as the labelled
+reason sentences), stays under CC BY-SA 4.0. The pipeline's outputs are not in the repository (`data/` is
+git-ignored).
